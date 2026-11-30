@@ -533,3 +533,53 @@ func TestQueryAfterForInHangsUnderItsLine(t *testing.T) {
 		}
 	}
 }
+
+// The LOOP at the end of a FOR header that spans several lines (`… WHERE x LOOP`) does not set the
+// indent of that line: it continues the query (with the control-flow rules on, the next run moved it back).
+func TestLoopAtEndOfHeaderLineKeepsItsIndent(t *testing.T) {
+	c := wsCfg(t, func(c *config.Config) {
+		c.Layout.Clauses.Break = config.BreakAlways
+		c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.BodyIndent = config.BodyIndentNone
+	})
+	in := "do $$\nbegin\n\t\tfor f in select p.oid\n\t\tfrom pg_proc as p\n\t\twhere p.proname = 'x' loop\n\t\t\t\tperform 1;\n\t\tend loop;\nend $$;\n"
+	formatTwice(t, c, in)
+}
+
+// indent.normalize: change with indent.type: tab rewrites a mixed indent ("\t  \t" → "\t\t  "); the
+// statement's indent must still be found in it on the next run (the row of VALUES moved one tab further).
+func TestMixedIndentInBodyStableWithTabNormalize(t *testing.T) {
+	c := wsCfg(t, func(c *config.Config) {
+		c.Layout.Indent.Type = config.IndentTypeTab
+		c.Layout.Indent.Size = 4
+		c.Layout.Indent.Normalize = config.IndentNormalizeChange
+		c.Layout.Clauses.Break = config.BreakAuto
+		c.Layout.Content.Break = config.BreakAuto
+	})
+	in := "do $$\nbegin\n\tloop\n\t  INSERT INTO t (a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q, r, s, tttttttttt, uuuuuuuuu)\n\t  VALUES\n\t  \t(1, 2, 3,\n\t  \t4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28,\n\t  \t29);\n\tend loop;\nend $$;\n"
+	formatTwice(t, c, in)
+}
+
+// A FOR header ending in `… WHERE x LOOP` inside an IF body with if.body_indent: indent: the line of LOOP
+// moves with the other lines of the body (it stayed behind, in the characters of the source).
+func TestLoopHeaderLineMovesWithIfBody(t *testing.T) {
+	c := wsCfg(t, func(c *config.Config) {
+		c.Layout.Clauses.Break = config.BreakAlways
+		c.Layout.DollarQuote.PLpgSQL.ControlFlow.If.BodyIndent = config.BodyIndentIndent
+	})
+	in := "do $$\nbegin\n\t\tif true then\n\t\t\t\tfor g in select * from t where a != 0 and b = 'x' loop\n\t\t\t\t\t\tperform 1;\n\t\t\t\tend loop;\n\t\tend if;\nend $$;\n"
+	formatTwice(t, c, in)
+}
+
+// indent.normalize: change on a body whose lines mix blanks and tabs (`   \tif` / `\t\t\t\t'a'`): the indents
+// are rewritten before the body is laid out, so the next run sees what this one saw.
+func TestMixedBlanksAndTabsInBodyStable(t *testing.T) {
+	c, err := config.Load("/nonexistent/.pg_procrustes.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Layout.Indent.Normalize = config.IndentNormalizeChange
+	c.Layout.ParenIndent.Mode = config.ParenIndentNone
+	c.Layout.DollarQuote.PLpgSQL.BeginBody.Indent = config.BodyIndentIndent
+	in := "create function f() returns trigger as $$\nbegin\n\tif tg_op = 'INSERT' then\n   \tif not exists (select from t where a = new.a) then\n      \tperform f(\n\t\t\t\t'a' || new.a || ' b');\n   \tend if;\n    \tif new.a <> old.a then\n    \tend if;\n\tend if;\nend;$$;\n"
+	formatTwice(t, c, in)
+}

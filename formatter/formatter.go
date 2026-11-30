@@ -3379,6 +3379,12 @@ func formatDollarQuoted(s string, cfg *config.Config, vars map[string]bool) (str
 	if oneLineBody {
 		cfgInner.StatementBreak = config.StatementBreakPreserve
 	}
+	if cfg.Layout.Indent.Normalize == config.IndentNormalizeChange && !layout.IsNoop(&cfg.Layout) {
+		// The indents of the body are rewritten at the end anyway (the layout's normalize pass); done
+		// first, every later step sees them as the next run will (a mixed "\t  \t" comes back as "\t\t  ",
+		// and the indent of a statement could not be found again in its lines).
+		body = layout.NormalizeIndent(body, &cfg.Layout)
+	}
 	if isPLpgSQLBody(body) {
 		body = moveSelectInto(body, cfg.PLpgSQLInto)
 		body = normalizeAssignments(body, cfg.PLpgSQLAssignment)
@@ -3410,6 +3416,11 @@ func formatDollarQuoted(s string, cfg *config.Config, vars map[string]bool) (str
 		indentUnit := indentUnitFromCfg(cfg)
 		resultBody = applyBodyIndent(resultBody, indentUnit, dqCfg.SQL.BodyIndent)
 		resultBody = applyBodySectionBlanks(resultBody, dqCfg.SQL.BlankLineBefore, dqCfg.SQL.BlankLineAfter)
+	}
+
+	if cfg.Layout.Indent.Normalize == config.IndentNormalizeChange && !layout.IsNoop(&cfg.Layout) {
+		// (and again on the result: the statements were put back with the indent of their line in front)
+		resultBody = layout.NormalizeIndent(resultBody, &cfg.Layout)
 	}
 
 	// Apply dollar boundary (newline_after_open, newline_before_close).
@@ -3885,7 +3896,7 @@ func applyLayoutPerStatement(body string, cfg *config.Config, vars map[string]bo
 		// sees FROM users already at 4sp, preserves it, then reindentLines
 		// prepends another 4sp giving double indentation).
 		rawText := sqlText
-		sqlText = stripLeadingIndent(sqlText, contIndent, baseIndent)
+		sqlText = stripLeadingIndent(sqlText, normalizedTabWidth(cfg), cfg.Layout.Indent.Type == config.IndentTypeTab, contIndent, baseIndent)
 
 		// Phase 1: apply full formatter rules (alias detection, casing) now that we have
 		// a valid SQL statement that pg_query.Parse can handle.
@@ -4238,12 +4249,24 @@ func lastLineIndent(s string) string {
 // stripLeadingIndent removes indent from the start of every non-first line of sql.
 // This undoes the body's base indentation before layout/normalize so that
 // reindentLines can re-add it exactly once.
-func stripLeadingIndent(sql string, indents ...string) string {
+func stripLeadingIndent(sql string, tabWidth int, useTabs bool, indents ...string) string {
 	if len(indents) == 0 || indents[0] == "" && len(indents) == 1 {
 		return sql
 	}
 	lines := strings.SplitAfter(sql, "\n")
 	inside := linesInsideTokens(sql, len(lines)) // (the lines of a string constant are data)
+	width := func(ws string) int {
+		n := 0
+		for _, c := range ws {
+			if c == '\t' {
+				n += tabWidth
+			} else {
+				n++
+			}
+		}
+		return n
+	}
+NextLine:
 	for i := 1; i < len(lines); i++ {
 		if inside[i] {
 			continue
@@ -4252,11 +4275,43 @@ func stripLeadingIndent(sql string, indents ...string) string {
 		for _, indent := range indents {
 			if indent != "" && strings.HasPrefix(lines[i], indent) {
 				lines[i] = lines[i][len(indent):]
-				break
+				continue NextLine
+			}
+		}
+		// indent.normalize: change writes an indent in the fewest characters: a statement indented
+		// "\t  " has lines indented "\t\t  ", which do not start with it. Compared by width (tabWidth
+		// columns per tab) they still do; what is left over is written as normalize writes it.
+		if tabWidth > 0 {
+			rest := strings.TrimLeft(lines[i], " \t")
+			if rest == "" || rest == "\n" {
+				continue
+			}
+			wl := width(lines[i][:len(lines[i])-len(rest)])
+			for _, indent := range indents {
+				if wi := width(indent); indent != "" && wl >= wi {
+					left, lead := wl-wi, ""
+					if useTabs {
+						lead, left = strings.Repeat("\t", left/tabWidth), left%tabWidth
+					}
+					lines[i] = lead + strings.Repeat(" ", left) + rest
+					break
+				}
 			}
 		}
 	}
 	return strings.Join(lines, "")
+}
+
+// normalizedTabWidth is the width of a tab when indent.normalize: change rewrites the indents of the
+// lines (indent.size, 4 when unset), else 0: the indents are compared as written.
+func normalizedTabWidth(cfg *config.Config) int {
+	if cfg.Layout.Indent.Normalize != config.IndentNormalizeChange {
+		return 0
+	}
+	if n := cfg.Layout.Indent.Size; n > 0 {
+		return n
+	}
+	return 4
 }
 
 // reindentLines prepends baseIndent to every line in sql except the first and
@@ -4313,6 +4368,25 @@ func controlFlowIsNoop(cfg config.ControlFlowCfg) bool {
 // END IF, LOOP/END LOOP and CASE/END CASE constructs within a PL/pgSQL begin body.
 // lineLength is used for auto-break decisions within CASE branches.
 // It is called after applyBodyIndent so all lines already carry their base indent.
+// loopEndsContinuationLine reports whether the LOOP of a FOR / WHILE header stands at the end of a line
+// that continues the header (`WHERE … LOOP` after `FOR r IN SELECT …` / `FROM …`): the indent of that
+// line belongs to the query, not to LOOP. line is the text of the line in front of LOOP.
+func loopEndsContinuationLine(isLoop bool, line string) bool {
+	if !isLoop {
+		return false
+	}
+	t := strings.ToLower(strings.TrimLeft(line, " \t"))
+	if t == "" || strings.HasPrefix(t, "<<") {
+		return false
+	}
+	for _, w := range []string{"for", "while", "foreach"} {
+		if strings.HasPrefix(t, w) && (len(t) == len(w) || t[len(w)] == ' ' || t[len(w)] == '\t') {
+			return false
+		}
+	}
+	return true
+}
+
 func reformatControlFlow(body, indentUnit string, cfg config.ControlFlowCfg, lineLength int, flush bool) string {
 	if controlFlowIsNoop(cfg) {
 		return body
@@ -4890,7 +4964,14 @@ func reformatControlFlow(body, indentUnit string, cfg config.ControlFlowCfg, lin
 
 		if segMode != "" && segMode != config.BodyIndentPreserve {
 			targetBodyStr := indentAt(segBodyDepth)
-			bodyContent = normalizeBodyLines(bodyContent, targetBodyStr, segMode)
+			if lastNL >= 0 && loopEndsContinuationLine(ev.kind == evLOOP, kwIndentStr) {
+				// `… WHERE x LOOP`: the line of LOOP is a line of the body's statement and moves with it
+				all := normalizeBodyLines(bodyContent+kwIndentStr, targetBodyStr, segMode)
+				nl := strings.LastIndexByte(all, '\n')
+				bodyContent, kwIndentStr = all[:nl+1], all[nl+1:]
+			} else {
+				bodyContent = normalizeBodyLines(bodyContent, targetBodyStr, segMode)
+			}
 		}
 
 		// Replace only the leading whitespace of the keyword line with the target indent.
@@ -4919,7 +5000,7 @@ func reformatControlFlow(body, indentUnit string, cfg config.ControlFlowCfg, lin
 			// preserve or no-newline case: leave as-is
 		} else {
 			kwDepth := kwDepthForEvent(ev)
-			if kwDepth > 0 && lastNL >= 0 { // (a keyword in the middle of a line has no indent to set)
+			if kwDepth > 0 && lastNL >= 0 && !loopEndsContinuationLine(ev.kind == evLOOP, kwIndentStr) { // (a keyword in the middle of a line has no indent to set)
 				rest := strings.TrimLeft(kwIndentStr, " \t")
 				oldIndent := kwIndentStr[:len(kwIndentStr)-len(rest)]
 				kwIndentStr = indentAt(kwDepth) + rest

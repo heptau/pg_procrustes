@@ -2363,6 +2363,12 @@ func findCaseKeywordAny(toks []rawTok, from, to int) int {
 	return to
 }
 
+// NormalizeIndent rewrites the indent of the lines of s as indent.type / indent.size / indent.remainder
+// say (what indent.normalize: change does to the whole text); the lines of string constants stay.
+func NormalizeIndent(s string, cfg *config.LayoutConfig) string {
+	return normalizeIndent(s, cfg)
+}
+
 func normalizeIndent(s string, cfg *config.LayoutConfig) string {
 	lines := strings.Split(s, "\n")
 	data := stringDataLines(s)
