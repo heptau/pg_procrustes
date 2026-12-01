@@ -1390,13 +1390,16 @@ func isOnlyHorizontalWS(s string) bool {
 // (indent.type: tab with indent.normalize: change) after the comments were aligned: columns of
 // lines indented with tabs cannot be told, so they are not aligned in the first place.
 func tabIndentAfterLayout(cfg *config.Config) bool {
-	return cfg.Layout.Indent.Type == config.IndentTypeTab && cfg.Layout.Indent.Normalize == config.IndentNormalizeChange
+	// (the river, clauses.align: right, writes the indents with blanks: see layout.NormalizeIndent)
+	return cfg.Layout.Indent.Type == config.IndentTypeTab && cfg.Layout.Indent.Normalize == config.IndentNormalizeChange &&
+		cfg.Layout.Clauses.Align != config.AlignRight
 }
 
 // blankIndentTabWidth is the width of a tab when the layout turns the tabs of the lines into
 // blanks (indent.type: spaces with indent.normalize: change) after the comments were aligned, else 0.
 func blankIndentTabWidth(cfg *config.Config) int {
-	if cfg.Layout.Indent.Type != config.IndentTypeTab && cfg.Layout.Indent.Normalize == config.IndentNormalizeChange {
+	if (cfg.Layout.Indent.Type != config.IndentTypeTab || cfg.Layout.Clauses.Align == config.AlignRight) &&
+		cfg.Layout.Indent.Normalize == config.IndentNormalizeChange {
 		if n := cfg.Layout.Indent.Size; n > 0 {
 			return n
 		}
@@ -3336,7 +3339,8 @@ func applyDollarBoundary(body string, afterOpen, beforeClose config.BlankLineAct
 
 func indentUnitFromCfg(cfg *config.Config) string {
 	lc := cfg.Layout
-	if lc.Indent.Type == config.IndentTypeTab {
+	if lc.Indent.Type == config.IndentTypeTab && !(lc.Clauses.Align == config.AlignRight && lc.Indent.Normalize == config.IndentNormalizeChange) {
+		// (the river writes its indents with blanks: see layout.NormalizeIndent)
 		return "\t"
 	}
 	size := lc.Indent.Size
@@ -3391,6 +3395,7 @@ func formatDollarQuoted(s string, cfg *config.Config, vars map[string]bool) (str
 	}
 	cfgInner.Nested = true
 	cfgInner.OwnLineParen = cfg.OwnLineParen || cfg.Layout.ParenIndent.Open == config.ParenOpenOwnLine
+	cfgInner.BodyIndentUnit = indentUnitFromCfg(cfg)
 	vars = plpgsqlVarNames(body, vars)
 	formatted, err := formatBody(body, &cfgInner, vars)
 	if err != nil {
@@ -3861,6 +3866,12 @@ func applyLayoutPerStatement(body string, cfg *config.Config, vars map[string]bo
 			// RETURN QUERY SELECT …: the statement does not start its line, so there is no
 			// edge to pad its keyword to
 			lc.Clauses.Align = config.AlignSame
+			if lc.Indent.Type == config.IndentTypeTab && lc.Indent.Normalize == config.IndentNormalizeChange {
+				lc.Indent.Type = config.IndentTypeSpaces // (the river writes the indents of the file with blanks)
+				if lc.Indent.Size <= 0 {
+					lc.Indent.Size = 4
+				}
+			}
 		}
 		if lc.Clauses.Align == config.AlignRight {
 			// The blanks in front of the statement may be the river padding of a former run:
@@ -3896,7 +3907,7 @@ func applyLayoutPerStatement(body string, cfg *config.Config, vars map[string]bo
 		// sees FROM users already at 4sp, preserves it, then reindentLines
 		// prepends another 4sp giving double indentation).
 		rawText := sqlText
-		sqlText = stripLeadingIndent(sqlText, normalizedTabWidth(cfg), cfg.Layout.Indent.Type == config.IndentTypeTab, contIndent, baseIndent)
+		sqlText = stripLeadingIndent(sqlText, normalizedTabWidth(cfg), tabIndentAfterLayout(cfg), contIndent, baseIndent)
 
 		// Phase 1: apply full formatter rules (alias detection, casing) now that we have
 		// a valid SQL statement that pg_query.Parse can handle.
@@ -5465,7 +5476,14 @@ func finishWholeText(result string, cfg *config.Config, addSemicolon bool) strin
 	}
 
 	if cfg.StatementBreak == config.StatementBreakAlways {
-		result = breakSameLineStatements(result)
+		unit := ""
+		if cfg.Nested {
+			// (inside a PL/pgSQL body: DECLARE a int; b int; is broken too, by the unit of the file's layout)
+			if unit = cfg.BodyIndentUnit; unit == "" {
+				unit = indentUnitFromCfg(cfg)
+			}
+		}
+		result = breakSameLineStatements(result, unit)
 	}
 	if n, err := cfg.BlankLinesBetween(); err == nil && n >= 0 {
 		result = separateStatements(result, n)

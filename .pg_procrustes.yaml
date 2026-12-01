@@ -188,6 +188,8 @@ layout:
                                 #               FROM accounts AS a
                                 #              WHERE a.id > 1
                                 #           Only broken clauses join the river; each query of a UNION has its own width.
+                                #           With indent.type: tab and normalize: change the indents are written with blanks
+                                #           (tabs cannot hold the river's columns).
     # per-clause overrides (inherit clauses.break / clauses.align when omitted):
     # into:       { break: auto, align: same }
     # from:       { break: auto, align: same }

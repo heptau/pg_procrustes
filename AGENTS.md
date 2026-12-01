@@ -15,13 +15,19 @@ The formatter runs first; layout runs on its output.
 
 | File | Purpose |
 |---|---|
-| `config/config.go` | All config structs, defaults (`defaultLayout`, `defaultFormatter`), `Validate()` |
-| `formatter/formatter.go` | `formatTolerant()`/`formatParsed()` — the token loop; routes to sub-formatters |
+| `config/config.go` | All config structs, defaults (`defaultConfig`, `defaultLayout`), `Validate()` |
+| `formatter/formatter.go` | Most of the formatter: `formatTolerant()`/`formatParsed()` (the token loop), AST pre-scan (`collectASTPositions`, `walkNode`, `walkSetTargetList`, `resolveOnConflictCols`), token classification (`classify()` plus the overrides in the token loop), operator / cast / paren spacing (`processGap`), dollar-quoted bodies (`formatDollarQuoted`, `applyLayoutPerStatement`, `applyPLpgSQLDollarQuoteConfig`, `restructurePLpgSQL`, `reformatControlFlow`), `finishWholeText` |
 | `formatter/syntax.go` | `Format()` / `FormatWithDiagnostics()` entry points: syntax check, `syntax_errors` policy (fail/skip/ignore), statement chunking, `SyntaxErrors` |
-| `formatter/plpgsql.go` | Dollar-quote detection; `reformatPLpgSQL`; `reformatControlFlow` (event scanner); `restructurePLpgSQL` |
-| `formatter/keywords.go` | Keyword and identifier classification and case rewriting |
-| `formatter/operators.go` | Operator normalization (spacing, `!=`/`<>`, cast style) |
-| `internal/layout/layout.go` | `Apply()` — all layout logic including `rebuildStatement`, `splitAtAndOr`, `reformatCaseExprs` |
+| `formatter/whitespace.go` | Whole-text whitespace rules: line endings, blank lines, `statement_break` (`breakSameLineStatements`, also DECLARE lines of a body), `compactGaps`, `gluesUnchanged` |
+| `formatter/assignment.go` | `plpgsql_assignment` (`normalizeAssignments`) |
+| `formatter/selectinto.go` | `plpgsql_into` (`moveSelectInto`) |
+| `formatter/getdiagnostics.go` | `GET [STACKED] DIAGNOSTICS` as PL/pgSQL keywords (`isGetDiagnosticsWord`) |
+| `formatter/arithmetic.go` | `arithmetic_spacing`: which `+ - * / % ^` are binary (`binaryArithmetic`) |
+| `formatter/astgeneric.go`, `formatter/builtins.go` | Generic AST walk for nodes `walkNode` has no case for; the list of built-in functions (`builtin_functions.case`) |
+| `formatter/rangefmt.go`, `formatter/verbatim.go`, `formatter/space.go` | `--lines` range formatting (`FormatRange`); `-- pg_procrustes: off/on`; SQL white space (`trimSQLSpace`) |
+| `internal/layout/layout.go` | `Apply()` — the clause layout: `rebuildStatement`, `splitAtAndOr`, `splitValues`, `reformatCaseExprs`, `normalizeIndent` (exported as `NormalizeIndent` for PL/pgSQL bodies) |
+| `internal/layout/ddl.go`, `ddl_more.go` | `layout.ddl.*`: CREATE TABLE and the other DDL statements |
+| `internal/layout/river.go`, `align.go`, `wrap.go`, `parenopen.go`, `preserve.go`, `maskstr.go` | `clauses.align: right`; `align_aliases` / `align_set`; `wrap_expressions`; `paren_indent.open: own_line`; detection for `preserve` values; multi-line strings masked during layout |
 | `formatter/*_test.go` | Formatter tests (keyword, PL/pgSQL, operators, …) |
 | `internal/layout/case_test.go` | Layout CASE expression tests |
 | `internal/layout/subquery.go` | `layout.subquery.break`: `flattenSubqueries` (before the clause layout) joins each outermost `(select …)` onto one line, `expandSubqueries` (after it) opens them and re-runs `applyCore` on the body one level deeper |
@@ -40,7 +46,7 @@ Every enum option is a `type XMode string` with `const` values named `XModeValue
 - `config.BodyIndentMode`: `BodyIndentPreserve | BodyIndentNone | BodyIndentIndent`
 - `config.CaseMode`: `CaseModeUpper | CaseModeLower | CaseModePreserve`
 
-Adding a new enum: define the type + constants in `config.go`, add to the relevant struct field, set a default in `defaultLayout()` or `defaultFormatter()`, validate in `validate()`.
+Adding a new enum: define the type + constants in `config.go`, add to the relevant struct field, set a default in `defaultLayout()` or `defaultConfig()`, validate in `validate()`.
 
 ### Tokenization
 
@@ -94,7 +100,7 @@ Splits a WHERE/HAVING/JOIN content string at top-level AND/OR. Tracks both `pare
 ### Formatter tests
 
 - Each feature has its own `_test.go` file.
-- Tests use `mustFormat(t, input, cfg)` helper.
+- Tests call `formatter.Format(input, cfg)`; `formatTwice(t, cfg, input)` (`systematic_test.go`) also checks idempotence, `wsCfg(t, mutate)` (`whitespace_test.go`) builds a config.
 - Always test: `preserve` (no change), the active value(s), idempotence (two passes produce identical output).
 - PL/pgSQL tests are in `formatter/plpgsql_test.go` and cover IF/ELSIF/ELSE, LOOP, FOR, WHILE, CASE (simple and searched), nested blocks, EXCEPTION section.
 
@@ -124,7 +130,7 @@ func assertLayoutFormat(t *testing.T, sql string, cfg *config.LayoutConfig, want
 - **Don't call `reformatControlFlow` on plain SQL** — it expects PL/pgSQL body content (the text between `$$` delimiters). The `formatDollarQuoted` function already selects the right code path.
 - **Dollar-quote delimiter detection**: `formatDollarQuoted` finds the closing delimiter with `strings.Index(s[1:], "$")` to handle named delimiters like `$func$`. Don't change this to a simple `$$` search.
 - **PL/pgSQL keyword scanner**: keyword detection uses `strings.HasPrefix(trimmedLine, "KEYWORD")` after uppercasing. Adding a new keyword: ensure it doesn't prefix-match another valid keyword (e.g., `END` must check for `END IF` before `END`).
-- **CASE statement vs CASE expression**: PL/pgSQL `CASE` (a statement, ends with `END CASE;`) is handled in `formatter/plpgsql.go`. SQL `CASE` expressions (end with `END`) are handled in `layout/layout.go` via `reformatCaseExprs`. They are completely separate code paths.
+- **CASE statement vs CASE expression**: PL/pgSQL `CASE` (a statement, ends with `END CASE;`) is handled by `reformatControlFlow` in `formatter/formatter.go`. SQL `CASE` expressions (end with `END`) are handled in `layout/layout.go` via `reformatCaseExprs`. They are completely separate code paths.
 
 ## Formatter internals — detailed code map
 
@@ -143,7 +149,7 @@ type rawToken struct {
 
 ### tokenClass and classification priority
 
-Every token gets a `tokenClass` in `classifyToken()` (`keywords.go`). Priority (first match wins):
+Every token gets a `tokenClass` from `classify()` and the overrides after it in the token loop (`formatter/formatter.go`). Priority (first match wins):
 
 1. `classSchema` / `classTable` / `classFunction*` — byte offset in the corresponding `pos.*` map
 2. `classAlias` — offset in `pos.aliases`
@@ -195,7 +201,7 @@ ON CONFLICT conflict-target columns (`ON CONFLICT (col1, col2) DO UPDATE`) appea
 
 ### restructurePLpgSQL and trimHWS
 
-`restructurePLpgSQL` in `plpgsql.go` rewrites DECLARE/BEGIN/EXCEPTION/END keyword indentation. The `trimHWS` closure strips trailing horizontal whitespace from the `strings.Builder` before writing each keyword; without it, whitespace left by `indentBodyLines` accumulates and the keyword gets extra indentation on every pass (idempotence failure).
+`restructurePLpgSQL` in `formatter/formatter.go` rewrites DECLARE/BEGIN/EXCEPTION/END keyword indentation. The `trimHWS` closure strips trailing horizontal whitespace from the `strings.Builder` before writing each keyword; without it, whitespace left by the body re-indentation (`applyBodyIndent`) accumulates and the keyword gets extra indentation on every pass (idempotence failure).
 
 ```go
 var sb strings.Builder
@@ -230,7 +236,7 @@ Format(sql, cfg):
                                    indent normalization, paren indent
 ```
 
-Dollar-quoted blocks are processed inside step 5: the body is extracted, `reformatPLpgSQL()` is called (which calls `reformatControlFlow()` and `restructurePLpgSQL()`), and the result is spliced back before the token loop continues after the closing `$$`.
+Dollar-quoted blocks are processed inside step 5 by `formatDollarQuoted()`: the body is extracted, its indents are normalized first when `indent.normalize: change` (so every later step sees what the next run sees), `moveSelectInto` / `normalizeAssignments` run, the body is formatted (`formatBody`), laid out per statement (`applyLayoutPerStatement`), then `applyPLpgSQLDollarQuoteConfig()` (which calls `restructurePLpgSQL()` and `reformatControlFlow()`), and the result is spliced back before the token loop continues after the closing `$$`.
 
 ### Multi-token type sequences
 
@@ -239,7 +245,7 @@ Dollar-quoted blocks are processed inside step 5: the body is extracted, `reform
 ### Adding a new formatter option
 
 1. Define `type XMode string` + constants in `config/config.go`.
-2. Add the field to the relevant config struct and set a default in `defaultFormatter()` / `defaultLayout()`.
+2. Add the field to the relevant config struct and set a default in `defaultConfig()` / `defaultLayout()`.
 3. Add validation in `validate()` if needed.
 4. Consume the value in the token loop (formatter) or `layout.go` (layout).
 5. Update `layout.IsNoop()` if the new option lives in `LayoutConfig`.

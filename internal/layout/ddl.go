@@ -239,7 +239,22 @@ func reindentContinuation(item, indent string) string {
 			least = w
 		}
 	}
-	if least < 0 || least >= len(indent) {
+	if least < 0 {
+		return item
+	}
+	if least >= len(indent) {
+		// as many characters as the indent, or more, but not the indent itself (`  x` under a tab): the
+		// lines are moved onto it, keeping how they stand to each other
+		for _, ln := range parts[1:] {
+			if trimSQLSpace(ln) != "" && !strings.HasPrefix(ln, indent) {
+				for j := 1; j < len(parts); j++ {
+					if trimSQLSpace(parts[j]) != "" {
+						parts[j] = indent + parts[j][least:]
+					}
+				}
+				return strings.Join(parts, "\n")
+			}
+		}
 		return item
 	}
 	shift := indent[:len(indent)-least]

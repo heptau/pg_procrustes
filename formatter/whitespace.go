@@ -222,20 +222,74 @@ func separateStatements(text string, n int) string {
 // breakSameLineStatements starts every statement that shares a line with the previous
 // one on a line of its own. A comment on the same line as the previous ';' stays with
 // that statement; blank lines and statements that already start a line are untouched.
-func breakSameLineStatements(text string) string {
+func breakSameLineStatements(text, declUnit string) string {
 	chunks, err := splitStatements(text)
 	if err != nil || len(chunks) < 2 {
 		return text
 	}
 	var b strings.Builder
+	declIndent := "" // the indent of a DECLARE whose declarations were broken onto lines below it
+	inDecl := false
 	for i, ch := range chunks {
 		s := ch.text
 		if i > 0 && !chunks[i-1].meta && strings.HasSuffix(strings.TrimRight(chunks[i-1].text, " \t\r\n"), ";") {
-			s = breakLead(s, currentLineIndent(b.String()))
+			indent := currentLineIndent(b.String())
+			if inDecl && startsWithWord(s, "begin") {
+				indent, inDecl = declIndent, false // BEGIN goes back to the level of DECLARE
+			}
+			s = breakLead(s, indent)
+		}
+		if declUnit != "" {
+			// `DECLARE a int; b int;` of a PL/pgSQL body: the declarations go onto lines of their own one
+			// level under DECLARE (broken one by one, they would stand at its level, the first beside it)
+			if out, ind, ok := breakDeclareLine(s, declUnit); ok {
+				s, declIndent, inDecl = out, ind, true
+			}
 		}
 		b.WriteString(s)
 	}
 	return b.String()
+}
+
+// breakDeclareLine finds the line of s that starts with DECLARE and has a declaration after it
+// (`  declare n int;`) and puts the declaration on the next line, one unit deeper. It returns the
+// new text and the indent of DECLARE.
+func breakDeclareLine(s, unit string) (string, string, bool) {
+	start := 0
+	for {
+		nl := strings.IndexByte(s[start:], '\n')
+		lineEnd := len(s)
+		if nl >= 0 {
+			lineEnd = start + nl
+		}
+		line := s[start:lineEnd]
+		ind := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
+		rest := line[len(ind):]
+		if startsWithWord(rest, "declare") {
+			after := strings.TrimLeft(rest[len("declare"):], " \t")
+			if after == "" || strings.HasPrefix(after, "--") || strings.HasPrefix(after, "/*") || startsWithWord(after, "begin") {
+				return s, "", false
+			}
+			return s[:start] + ind + rest[:len("declare")] + "\n" + ind + unit + after + s[lineEnd:], ind, true
+		}
+		if trimSQLSpace(line) != "" || nl < 0 {
+			return s, "", false // (only the first line with code: the chunk's statement)
+		}
+		start = lineEnd + 1
+	}
+}
+
+// startsWithWord reports whether s (after blanks and line breaks) starts with the word w, any case.
+func startsWithWord(s, w string) bool {
+	t := strings.TrimLeft(s, " \t\r\n")
+	if len(t) < len(w) || !strings.EqualFold(t[:len(w)], w) {
+		return false
+	}
+	if len(t) == len(w) {
+		return true
+	}
+	c := t[len(w)]
+	return !(c == '_' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c >= 0x80)
 }
 
 // currentLineIndent is the leading whitespace of the last line of text (the line the next

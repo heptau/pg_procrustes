@@ -583,3 +583,111 @@ func TestMixedBlanksAndTabsInBodyStable(t *testing.T) {
 	in := "create function f() returns trigger as $$\nbegin\n\tif tg_op = 'INSERT' then\n   \tif not exists (select from t where a = new.a) then\n      \tperform f(\n\t\t\t\t'a' || new.a || ' b');\n   \tend if;\n    \tif new.a <> old.a then\n    \tend if;\n\tend if;\nend;$$;\n"
 	formatTwice(t, c, in)
 }
+
+// The river (clauses.align: right) with indent.type: tab and normalize: change: the indents are written
+// with blanks (tabs cannot hold the river's columns, and the river moved on every run).
+func TestRiverWithTabIndentStable(t *testing.T) {
+	c := wsCfg(t, func(c *config.Config) {
+		c.Layout.Indent.Type = config.IndentTypeTab
+		c.Layout.Indent.Normalize = config.IndentNormalizeChange
+		c.Layout.Clauses.Break = config.BreakAuto
+		c.Layout.Clauses.Align = config.AlignRight
+		c.Layout.Content.Break = config.BreakAuto
+	})
+	in := "select prop,\n       pg_index_has_property('onek_hundred'::regclass, prop) as btree,\n       pg_index_has_property('hash_i4_index'::regclass, prop) as hash\n  from unnest(array['clusterable', 'index_scan', 'bitmap_scan',\n                    'backward_scan',\n                    'bogus']::text[])\n         with ordinality as u(prop,ord)\n order by ord;\n"
+	got := formatTwice(t, c, in)
+	if strings.Contains(got, "\t") {
+		t.Errorf("tabs in a river:\n%s", got)
+	}
+}
+
+// paren_indent.open: own_line with close_first_on_line: after and mode: indent: a "(" on a line of its
+// own stands in the column of its ")" (it stood one level left of it, and moved on the next run).
+func TestOwnLineParenWithCloseAfterStable(t *testing.T) {
+	c := wsCfg(t, func(c *config.Config) {
+		c.Layout.ParenIndent.Mode = config.ParenIndentIndent
+		c.Layout.ParenIndent.CloseFirst = config.ParenCloseAfter
+		c.Layout.ParenIndent.Open = config.ParenOpenOwnLine
+	})
+	in := "SELECT q.val FROM b LEFT JOIN (\n  SELECT (q1.z IS NOT NULL) AS val\n  FROM b LEFT JOIN (\n    SELECT (t1.b_id IS NOT NULL) AS z FROM a t1 LEFT JOIN a t2 USING (id)\n    ) AS q1\n  ON true\n) AS q ON true;\n"
+	formatTwice(t, c, in)
+}
+
+// A continuation line of an ALTER TABLE action indented with blanks under an item indented with a tab
+// (indent.type: tab, remainder: remove): it is moved onto the item's indent in the first run already.
+func TestAlterTableContinuationUnderTabIndent(t *testing.T) {
+	c := wsCfg(t, func(c *config.Config) {
+		c.Layout.Indent.Type = config.IndentTypeTab
+		c.Layout.Indent.Size = 4
+		c.Layout.Indent.Normalize = config.IndentNormalizeChange
+		c.Layout.Indent.Remainder = config.IndentRemainderRemove
+		c.Layout.DDL.AlterTable.Break = config.BreakAlways
+	})
+	in := "alter table fkest add constraint fk\n  foreign key (x, x10b, x100) references fkest (x, x10, x100);\n"
+	formatTwice(t, c, in)
+}
+
+// The same in a PL/pgSQL body: the query of FOR … IN is laid out without the river (it does not start
+// its line), and its indents are written with blanks like the rest of the body.
+func TestRiverWithTabIndentForQueryStable(t *testing.T) {
+	c := wsCfg(t, func(c *config.Config) {
+		c.Layout.Indent.Type = config.IndentTypeTab
+		c.Layout.Indent.Normalize = config.IndentNormalizeChange
+		c.Layout.Clauses.Break = config.BreakAuto
+		c.Layout.Clauses.Align = config.AlignRight
+		c.Layout.Content.Break = config.BreakAuto
+	})
+	in := "do $$\nbegin\n    for vat in select * from sadzby_dph where\n    outset>=(select outset from sadzby_dph where outset<=current_date order by outset desc limit 1)\n    and (outset<(select outset from sadzby_dph where outset>current_date order by outset limit 1)\n      or not exists (select true from sadzby_dph where outset>current_date order by outset limit 1))\n    loop\n      perform 1;\n    end loop;\nend $$;\n"
+	formatTwice(t, c, in)
+}
+
+// wrap_expressions: wrap with indent.type: tab and normalize: change, a clause at "\t " (`\t WHERE`): the
+// content's indent is found again in its lines, written tabs first (the wrapped arguments moved on every run).
+func TestWrapUnderTabAndBlankIndentStable(t *testing.T) {
+	c, err := config.Load("/nonexistent/.pg_procrustes.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Layout.Indent.Type = config.IndentTypeTab
+	c.Layout.Indent.Normalize = config.IndentNormalizeChange
+	c.Layout.Clauses.Break = config.BreakAuto
+	c.Layout.Content.Break = config.BreakAuto
+	c.Layout.Content.WrapExpressions = config.WrapWrap
+	in := "CREATE RULE zapisy_noinsert AS\n    ON INSERT TO accounting.records\n   WHERE ((NULLIF((new.accounting_amount)::numeric, (0)::numeric) IS NULL) AND (NULLIF((new.amount)::numeric, (0)::numeric) IS NULL) AND (NULLIF((new.quantity)::numeric, (0)::numeric) IS NULL)) DO INSTEAD NOTHING;\n"
+	formatTwice(t, c, in)
+}
+
+// The river with wrap_expressions and indent.type: tab: the layout's indent unit is the blanks the river
+// writes, not a tab (the wrapped arguments moved on every run).
+func TestRiverWrapWithTabIndentStable(t *testing.T) {
+	c, err := config.Load("/nonexistent/.pg_procrustes.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Layout.Indent.Type = config.IndentTypeTab
+	c.Layout.Indent.Normalize = config.IndentNormalizeChange
+	c.Layout.Clauses.Break = config.BreakAuto
+	c.Layout.Clauses.Align = config.AlignRight
+	c.Layout.Content.Break = config.BreakAuto
+	c.Layout.Content.WrapExpressions = config.WrapWrap
+	in := "CREATE RULE zapisy_noinsert AS\n    ON INSERT TO accounting.records\n   WHERE ((NULLIF((new.accounting_amount)::numeric, (0)::numeric) IS NULL) AND (NULLIF((new.amount)::numeric, (0)::numeric) IS NULL) AND (NULLIF((new.quantity)::numeric, (0)::numeric) IS NULL)) DO INSTEAD NOTHING;\n"
+	formatTwice(t, c, in)
+}
+
+// A VALUES row broken over lines indented with blanks, indent.type: tab: the row's lines are compared
+// by width (four blanks are one tab once written), so they move one level in the first run already.
+func TestValuesRowUnderTabIndentStable(t *testing.T) {
+	c, err := config.Load("/nonexistent/.pg_procrustes.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Layout.Indent.Type = config.IndentTypeTab
+	c.Layout.Indent.Size = 4
+	c.Layout.Indent.Normalize = config.IndentNormalizeChange
+	c.Layout.Clauses.Break = config.BreakAuto
+	c.Layout.Clauses.Align = config.AlignIndent
+	c.Layout.Content.Break = config.BreakAuto
+	c.Layout.Content.Align = config.AlignSame
+	in := "INSERT INTO testxmlschema.test2 VALUES (55, 'abc', 'def',\n    98.6, 2, 999, 0,\n    '21:07', '21:11 +05', '2009-06-08 21:07:30', '2009-06-08 21:07:30 -07', '2009-06-08',\n    NULL, 'ABC', true, 'XYZ');\n"
+	formatTwice(t, c, in)
+}

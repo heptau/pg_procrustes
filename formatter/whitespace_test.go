@@ -818,3 +818,20 @@ func TestNestedBlockCommentAfterSemicolonStaysWhole(t *testing.T) {
 		}
 	}
 }
+
+// statement_break: always on `DECLARE a int; b int;` of a PL/pgSQL body: the declarations go onto lines
+// of their own one level under DECLARE, BEGIN stays at its level; the SQL DECLARE of a cursor is no such line.
+func TestStatementBreakDeclareLine(t *testing.T) {
+	c := wsCfg(t, func(c *config.Config) {
+		c.StatementBreak = config.StatementBreakAlways
+		c.Layout.Indent.Size = 2
+	})
+	in := "do $$\ndeclare n int; g int;\nbegin\n  perform 1;\nend $$;\ndeclare c cursor for select 1; fetch c;\n"
+	got := formatTwice(t, c, in)
+	low := strings.ToLower(got)
+	for _, want := range []string{"do $$\ndeclare\n  n integer;\n  g integer;\nbegin\n", "declare c cursor for select 1;\nfetch c;"} {
+		if !strings.Contains(low, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+}

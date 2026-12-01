@@ -984,6 +984,10 @@ type Config struct {
 	// OwnLineParen is set for the inner passes over a PL/pgSQL body (whose layout is applied later): the
 	// layout of the file puts the "(" after a keyword on a line of its own (paren_indent.open: own_line).
 	OwnLineParen bool `yaml:"-"`
+
+	// BodyIndentUnit is the indent unit of the layout of the file, set for the inner passes over a
+	// PL/pgSQL body (whose own Layout is empty): statement_break uses it for broken DECLARE lines.
+	BodyIndentUnit string `yaml:"-"`
 }
 
 // defaultConfig is what an empty .pg_procrustes.yaml means: every rule is

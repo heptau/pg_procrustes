@@ -875,3 +875,24 @@ func TestKeywordOfSeveralWordsIsJoined(t *testing.T) {
 		}
 	}
 }
+
+// A VALUES row broken over lines: its other lines stand one level deeper than the row.
+func TestValuesRowContinuationIndented(t *testing.T) {
+	c, err := config.Load("../../templates/ai.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := &c.Layout
+	in := "insert into t (a, b, c, d, e, f, g)\nvalues (aaaaaaaaaaaaaaaa, bbbbbbbbbbbbbbbbbb, cccccccccccccccccc, dddddddddddddddddd, eeeeeeeeeee,\nffffffffffffffff, ggggggggggggggggg);"
+	want := "\nvalues\n  (aaaaaaaaaaaaaaaa, bbbbbbbbbbbbbbbbbb, cccccccccccccccccc, dddddddddddddddddd, eeeeeeeeeee,\n    ffffffffffffffff, ggggggggggggggggg);"
+	got, err := layout.Apply(in, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(got, want) {
+		t.Errorf("got:\n%s\nwant the end:\n%s", got, want)
+	}
+	if again, _ := layout.Apply(got, cfg); again != got {
+		t.Errorf("not idempotent:\n%s", again)
+	}
+}

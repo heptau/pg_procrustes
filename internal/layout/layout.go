@@ -107,11 +107,11 @@ func applyAll(sql string, cfg *config.LayoutConfig, indentUnit string) string {
 	result := applyCore(sql, cfg, indentUnit)
 
 	if cfg.Indent.Normalize == config.IndentNormalizeChange {
-		result = normalizeIndent(result, cfg)
+		result = normalizeIndent(result, riverIndentCfg(cfg))
 	}
 
 	if cfg.ParenIndent.Mode != config.ParenIndentPreserve && cfg.ParenIndent.Mode != "" {
-		result = applyParenIndent(result, indentUnit, cfg.ParenIndent.Mode, cfg.ParenIndent.CloseFirst)
+		result = applyParenIndent(result, indentUnit, cfg.ParenIndent.Mode, cfg.ParenIndent.CloseFirst, cfg.ParenIndent.Open == config.ParenOpenOwnLine)
 	}
 
 	if cfg.ParenIndent.Open == config.ParenOpenOwnLine {
@@ -492,6 +492,10 @@ func detectClause(tokens []rawTok, i int) (clauseKind, int) {
 
 func indentUnitStr(cfg *config.LayoutConfig) string {
 	if cfg.Indent.Type == config.IndentTypeTab {
+		if cfg.Indent.Normalize == config.IndentNormalizeChange && cfg.Clauses.Align == config.AlignRight {
+			// the river writes its indents with blanks, a tab as indent.size of them (riverIndentCfg)
+			return strings.Repeat(" ", riverIndentCfg(cfg).Indent.Size)
+		}
 		return "\t"
 	}
 	size := cfg.Indent.Size
@@ -1021,12 +1025,23 @@ func rebuildStatement(sql string, tokens []rawTok, stmt statement, cfg *config.L
 			continue
 		}
 
+		// with indent.type: tab and normalize: change the indents are rewritten tabs first ("\t \t" →
+		// "\t\t "): a line stands under an indent when it is at least as wide, whatever its characters
+		tabNormalized := cfg.Indent.Normalize == config.IndentNormalizeChange && cfg.Indent.Type == config.IndentTypeTab && cfg.Clauses.Align != config.AlignRight
+		tabW := cfg.Indent.Size
+		if tabW <= 0 {
+			tabW = 1
+		}
 		contentIndent := clauseIndent + indentUnit
 		if contentAlign == config.AlignSame {
 			contentIndent = clauseIndent
 		}
 		if riverHang != "" {
 			contentIndent = riverHang
+		} else if cfg.Indent.Normalize == config.IndentNormalizeChange && cfg.Indent.Type == config.IndentTypeTab && cfg.Clauses.Align != config.AlignRight {
+			// the content's indent as normalize will write it (a clause at "\t " gives "\t \t", written
+			// "\t\t "): the next run must find it again in the lines
+			contentIndent = tabIndentOf(contentIndent, cfg)
 		}
 
 		// MERGE WHEN [NOT] MATCHED … THEN action: the action goes on its own indented line.
@@ -1300,6 +1315,29 @@ func rebuildStatement(sql string, tokens []rawTok, stmt statement, cfg *config.L
 				}
 				return strings.Join(parts, "\n")
 			}
+			// A VALUES row broken over lines (`(1, 2,` / `3)`): its other lines stand one level deeper than
+			// the row; when they stand at the row's own indent they are shifted one level.
+			if cl.kind == clauseValues && rowContinuesAt(item) != "-" {
+				// (widths, not characters: four blanks are one tab once normalize has written them)
+				w := tabW
+				if !tabNormalized && w <= 1 {
+					w = 4
+				}
+				parts := strings.Split(item, "\n")
+				least := -1
+				for _, ln := range parts[1:] {
+					if lw := indentWidth(ln, w); least < 0 || lw < least {
+						least = lw
+					}
+				}
+				if deeper := contentIndent + indentUnit; least < indentWidth(deeper, w) {
+					for j := 1; j < len(parts); j++ {
+						t := strings.TrimLeft(parts[j], " \t")
+						parts[j] = deeper + strings.Repeat(" ", indentWidth(parts[j], w)-least) + t
+					}
+					return strings.Join(parts, "\n")
+				}
+			}
 			// Judge by the first non-blank continuation line; a blank line right after
 			// the first newline must not make every pass add another level of indent.
 			// Lone parentheses say little about the item's indent (paren_indent.open: own_line
@@ -1354,7 +1392,7 @@ func rebuildStatement(sql string, tokens []rawTok, stmt statement, cfg *config.L
 			if judge == "" {
 				judge = judgeOf(false, false)
 			}
-			if judge != "" && strings.HasPrefix(judge, contentIndent) {
+			if judge != "" && (strings.HasPrefix(judge, contentIndent) || tabNormalized && indentWidth(judge, tabW) >= indentWidth(contentIndent, tabW)) {
 				return indentAfterComments(item, contentIndent)
 			}
 			if cfg.ParenIndent.Open == config.ParenOpenOwnLine && strings.HasPrefix(trimSQLSpace(judge), "(") {
@@ -1662,6 +1700,32 @@ func openParenBodyIndent(item string) (string, bool) {
 		depth += d
 	}
 	return first, seen
+}
+
+// rowContinuesAt returns the indent of the second line of a VALUES row that opens its parenthesis on
+// the first line and closes it at the end of the last (`(1, 2,` / `3)`), every line starting right inside
+// it, or "-" for any other shape (one line, a `)` on a line of its own, a line inside a nested parenthesis
+// such as a CASE broken over lines, a subquery in it, a comment anywhere: comments have rules of their own).
+func rowContinuesAt(item string) string {
+	lines := strings.Split(item, "\n")
+	if len(lines) < 2 || !strings.HasPrefix(trimSQLSpace(lines[0]), "(") || subqueryOpen.MatchString(item) ||
+		strings.Contains(item, "--") || strings.Contains(item, "/*") {
+		return "-"
+	}
+	depth := 0
+	for j, ln := range lines {
+		t := trimSQLSpace(ln)
+		if j > 0 && (t == "" || isCommentLine(ln) || depth != 1 || strings.HasPrefix(t, ")")) {
+			return "-"
+		}
+		d, _ := parenScanLine(ln)
+		depth += d
+	}
+	if depth != 0 {
+		return "-"
+	}
+	t := strings.TrimLeft(lines[1], " \t")
+	return lines[1][:len(lines[1])-len(t)]
 }
 
 var subqueryOpen = regexp.MustCompile(`(?i)\(\s*(select|with|values)\b`)
@@ -2366,7 +2430,78 @@ func findCaseKeywordAny(toks []rawTok, from, to int) int {
 // NormalizeIndent rewrites the indent of the lines of s as indent.type / indent.size / indent.remainder
 // say (what indent.normalize: change does to the whole text); the lines of string constants stay.
 func NormalizeIndent(s string, cfg *config.LayoutConfig) string {
-	return normalizeIndent(s, cfg)
+	return normalizeIndent(s, riverIndentCfg(cfg))
+}
+
+// riverIndentCfg is cfg for normalizeIndent: the river (clauses.align: right) aligns its keywords on
+// columns no tab can express, so with indent.type: tab the indents are written with blanks
+// (indent.size per tab) — tabs made the river move on every run.
+func riverIndentCfg(cfg *config.LayoutConfig) *config.LayoutConfig {
+	if cfg.Clauses.Align != config.AlignRight || cfg.Indent.Type != config.IndentTypeTab {
+		return cfg
+	}
+	c := *cfg
+	c.Indent.Type = config.IndentTypeSpaces
+	if c.Indent.Size <= 0 {
+		c.Indent.Size = 4
+	}
+	return &c
+}
+
+// indentWidth is the width of the indent line starts with, a tab tabW columns wide.
+func indentWidth(line string, tabW int) int {
+	n := 0
+	for _, c := range line {
+		switch c {
+		case '\t':
+			n += tabW
+		case ' ':
+			n++
+		default:
+			return n
+		}
+	}
+	return n
+}
+
+// tabIndentOf writes the indent leading (tabs and blanks, a tab indent.size columns wide) as
+// indent.normalize: change writes it with indent.type: tab: tabs first, then the remainder as
+// indent.remainder says.
+func tabIndentOf(leading string, cfg *config.LayoutConfig) string {
+	size := cfg.Indent.Size
+	if size <= 0 {
+		size = 1
+	}
+	spaceCount := 0
+	tabCount := 0
+	for _, ch := range leading {
+		if ch == '\t' {
+			tabCount++
+		} else if ch == ' ' {
+			spaceCount++
+		}
+	}
+	totalSpaces := tabCount*size + spaceCount
+	tabs := totalSpaces / size
+	remainder := totalSpaces % size
+	switch cfg.Indent.Remainder {
+	case config.IndentRemainderAdd:
+		if remainder > 0 {
+			tabs++
+			remainder = 0
+		}
+	case config.IndentRemainderRemove:
+		remainder = 0
+	case config.IndentRemainderRound:
+		// Standard "round half up": round up when remainder >= half the size.
+		// Use remainder*2 >= size to avoid integer-division truncation
+		// (e.g. size=3: 3/2=1 would round up for ANY remainder, but 1*2=2 < 3 → truncate).
+		if remainder*2 >= size {
+			tabs++
+		}
+		remainder = 0
+	}
+	return strings.Repeat("\t", tabs) + strings.Repeat(" ", remainder)
 }
 
 func normalizeIndent(s string, cfg *config.LayoutConfig) string {
@@ -2391,40 +2526,7 @@ func normalizeIndent(s string, cfg *config.LayoutConfig) string {
 		if cfg.Indent.Type == config.IndentTypeSpaces {
 			newLeading = strings.ReplaceAll(leading, "\t", strings.Repeat(" ", cfg.Indent.Size))
 		} else {
-			size := cfg.Indent.Size
-			if size <= 0 {
-				size = 1
-			}
-			spaceCount := 0
-			tabCount := 0
-			for _, ch := range leading {
-				if ch == '\t' {
-					tabCount++
-				} else if ch == ' ' {
-					spaceCount++
-				}
-			}
-			totalSpaces := tabCount*size + spaceCount
-			tabs := totalSpaces / size
-			remainder := totalSpaces % size
-			switch cfg.Indent.Remainder {
-			case config.IndentRemainderAdd:
-				if remainder > 0 {
-					tabs++
-					remainder = 0
-				}
-			case config.IndentRemainderRemove:
-				remainder = 0
-			case config.IndentRemainderRound:
-				// Standard "round half up": round up when remainder >= half the size.
-				// Use remainder*2 >= size to avoid integer-division truncation
-				// (e.g. size=3: 3/2=1 would round up for ANY remainder, but 1*2=2 < 3 → truncate).
-				if remainder*2 >= size {
-					tabs++
-				}
-				remainder = 0
-			}
-			newLeading = strings.Repeat("\t", tabs) + strings.Repeat(" ", remainder)
+			newLeading = tabIndentOf(leading, cfg)
 		}
 		lines[i] = newLeading + rest
 	}
@@ -2435,7 +2537,7 @@ func normalizeIndent(s string, cfg *config.LayoutConfig) string {
 // It replaces the leading whitespace of each non-skipped line with exactly
 // depth * indentUnit, where depth is the number of unclosed parentheses at
 // the start of that line. Lines inside dollar-quoted strings are left unchanged.
-func applyParenIndent(text, indentUnit string, mode config.ParenIndentMode, closeFirst config.ParenCloseMode) string {
+func applyParenIndent(text, indentUnit string, mode config.ParenIndentMode, closeFirst config.ParenCloseMode, openOwnLine bool) string {
 	lines := strings.Split(text, "\n")
 	n := len(lines)
 	if n == 0 {
@@ -2495,6 +2597,11 @@ func applyParenIndent(text, indentUnit string, mode config.ParenIndentMode, clos
 		if closesFirst && closeFirst != config.ParenCloseAfter {
 			d = max(0, d-1)
 		}
+		if openOwnLine && closeFirst == config.ParenCloseAfter && isLoneOpenParen(stripped) {
+			// open: own_line puts a "(" in the column of its ")", and close_first_on_line: after puts that
+			// ")" at the depth of the content: the "(" goes there too (one level less moved it on every run)
+			d++
+		}
 
 		switch mode {
 		case config.ParenIndentIndent:
@@ -2530,6 +2637,16 @@ func applyParenIndent(text, indentUnit string, mode config.ParenIndentMode, clos
 	}
 
 	return strings.Join(result, "\n")
+}
+
+// isLoneOpenParen reports whether a line (without its indent) is a "(" alone, a comment after it aside.
+func isLoneOpenParen(stripped string) bool {
+	t := strings.TrimSpace(stripped)
+	if !strings.HasPrefix(t, "(") {
+		return false
+	}
+	rest := strings.TrimSpace(t[1:])
+	return rest == "" || strings.HasPrefix(rest, "--")
 }
 
 // parenScanLine counts the net parentheses on a single line, respecting
