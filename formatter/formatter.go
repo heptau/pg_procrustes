@@ -346,6 +346,8 @@ type astPositions struct {
 	pendingAliases       []pendingAlias
 	subselectAliases     map[string]bool // lower-cased aliases of derived tables (FROM (SELECT …) x)
 	functionAliases      map[string]bool // lower-cased aliases of table functions (FROM unnest(…) AS a(x, y))
+	typeLocs             []typeLoc       // TypeName nodes (resolved to pos.types by resolveTypes)
+	types                map[int]bool    // tokens that are the name of a built-in data type (`a name`, `x::regclass`)
 	sortByDefaultLocs    []int
 	castFuncLocs         []int
 	castKeepParens       map[int]bool    // CAST(x AS t) at these offsets: x is no operand :: binds to as a whole
@@ -1568,6 +1570,7 @@ func formatParsedVars(sql string, cfg *config.Config, parsed *pg_query.ParseResu
 	resolveSubselectAliases(tokens, pos)
 	resolveFunctionAliases(tokens, pos)
 	resolveOnConflictCols(tokens, pos)
+	pos.resolveTypes(tokens)
 	resolveAliasColumns(tokens, pos)
 	resolveRoutineNames(tokens, pos)
 	resolveIndexCols(tokens, pos)
@@ -2139,6 +2142,8 @@ func formatParsedVars(sql string, cfg *config.Config, parsed *pg_query.ParseResu
 			class = classAlias
 		case pos.columns[tok.start]:
 			class = classColumn
+		case pos.types[tok.start]:
+			class = classDataType
 		case prevTokenText == "." && pos.schemas[tok.start]:
 			class = classSchema
 		case prevTokenText == "." && pos.tables[tok.start]:
@@ -2241,7 +2246,8 @@ func formatParsedVars(sql string, cfg *config.Config, parsed *pg_query.ParseResu
 		case classKeyword:
 			buf.WriteString(applyCaseEx(tokenText, cfg.Keywords.Case, cfg.Keywords.Exceptions))
 		case classDataType:
-			if cfg.DataTypes.Form == config.TypeFormPreserve {
+			// (after a dot — pg_catalog.int8 — the name is the one of that schema: bigint is no type there)
+			if cfg.DataTypes.Form == config.TypeFormPreserve || prevTokenText == "." {
 				buf.WriteString(applyCaseEx(tokenText, cfg.DataTypes.Case, cfg.DataTypes.Exceptions))
 			} else {
 				out, consumed := normalizeType(tokens, i, skip, cfg.DataTypes.Form, cfg.DataTypes.Case)
@@ -2382,6 +2388,7 @@ func collectASTPositions(sql string, result *pg_query.ParseResult) *astPositions
 			walkNode(stmt.Stmt, pos)
 		}
 	}
+	collectTypeNames(result.ProtoReflect(), pos)
 	return pos
 }
 
