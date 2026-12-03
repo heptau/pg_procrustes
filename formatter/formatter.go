@@ -1991,6 +1991,17 @@ func formatParsedVars(sql string, cfg *config.Config, parsed *pg_query.ParseResu
 	arithStart, arithEnd := map[int]bool{}, map[int]bool{}
 	if cfg.ArithmeticSpacing == config.ArithmeticSpacingNormalize || cfg.ArithmeticSpacing == config.ArithmeticSpacingCompact {
 		arithStart, arithEnd = binaryArithmetic(tokens)
+		if parsed != nil {
+			// the tree knows which of them are operators (a sign, `t*` of an inheritance are not)
+			ops := map[int]bool{}
+			astBinaryArithmetic(parsed.ProtoReflect(), ops)
+			for k := range arithStart {
+				if !ops[k] {
+					delete(arithStart, k)
+					delete(arithEnd, k+1) // (the operators are one character)
+				}
+			}
+		}
 	}
 
 	for i, tok := range tokens {

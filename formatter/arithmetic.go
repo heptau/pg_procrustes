@@ -4,7 +4,38 @@ import (
 	"strings"
 
 	pg_query "github.com/pganalyze/pg_query_go/v6"
+	"google.golang.org/protobuf/reflect/protoreflect"
 )
+
+// astBinaryArithmetic collects the byte offsets of the operators of the binary arithmetic
+// expressions (+ - * / % ^) of a parse tree: the operator of an A_Expr that has both operands. The
+// token scan (binaryArithmetic) cannot tell `a -1` from `FETCH ABSOLUTE -1` or `SET STATISTICS -1`
+// (a sign), nor `t*` after a table (inheritance) from a product; the tree can.
+func astBinaryArithmetic(m protoreflect.Message, out map[int]bool) {
+	if ae, ok := m.Interface().(*pg_query.A_Expr); ok {
+		if ae.Kind == pg_query.A_Expr_Kind_AEXPR_OP && len(ae.Name) == 1 && ae.Lexpr != nil && ae.Rexpr != nil && ae.Location >= 0 {
+			switch ae.Name[0].GetString_().GetSval() {
+			case "+", "-", "*", "/", "%", "^":
+				out[int(ae.Location)] = true
+			}
+		}
+	}
+	m.Range(func(fd protoreflect.FieldDescriptor, v protoreflect.Value) bool {
+		switch {
+		case fd.IsMap():
+		case fd.IsList():
+			if fd.Message() != nil {
+				l := v.List()
+				for i := 0; i < l.Len(); i++ {
+					astBinaryArithmetic(l.Get(i).Message(), out)
+				}
+			}
+		case fd.Message() != nil:
+			astBinaryArithmetic(v.Message(), out)
+		}
+		return true
+	})
+}
 
 // binaryArithmetic scans tokens and returns the byte offsets at which a binary
 // arithmetic operator (+ - * / % ^) starts and ends. An operator is binary only

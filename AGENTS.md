@@ -24,7 +24,7 @@ The formatter runs first; layout runs on its output.
 | `formatter/assignment.go` | `plpgsql_assignment` (`normalizeAssignments`) |
 | `formatter/selectinto.go` | `plpgsql_into` (`moveSelectInto`) |
 | `formatter/getdiagnostics.go` | `GET [STACKED] DIAGNOSTICS` as PL/pgSQL keywords (`isGetDiagnosticsWord`) |
-| `formatter/arithmetic.go` | `arithmetic_spacing`: which `+ - * / % ^` are binary (`binaryArithmetic`) |
+| `formatter/arithmetic.go` | `arithmetic_spacing`: which `+ - * / % ^` are binary (`binaryArithmetic` proposes them from the tokens, `astBinaryArithmetic` keeps those of two-operand `A_Expr` nodes when the text parsed as a whole) |
 | `formatter/astgeneric.go`, `formatter/builtins.go` | Generic AST walk for nodes `walkNode` has no case for; the list of built-in functions (`builtin_functions.case`) |
 | `formatter/rangefmt.go`, `formatter/verbatim.go`, `formatter/space.go` | `--lines` range formatting (`FormatRange`); `-- pg_procrustes: off/on`; SQL white space (`trimSQLSpace`) |
 | `internal/layout/layout.go` | `Apply()` — the clause layout: `rebuildStatement`, `splitAtAndOr`, `splitValues`, `reformatCaseExprs`, `normalizeIndent` (exported as `NormalizeIndent` for PL/pgSQL bodies) |
