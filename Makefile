@@ -11,7 +11,7 @@ LDFLAGS := -ldflags "-s -w -X main.version=$(APP_VERSION)"
 
 .DEFAULT_GOAL := help
 
-.PHONY: builder-templates builder-examples help build test test-update bench lint fmt install install-hooks clean \
+.PHONY: builder-templates builder-examples help build test test-update sweep sweep-full sweep-failures corpus-select bench lint fmt install install-hooks clean \
         build-darwin-arm64 build-darwin-amd64 \
         build-linux-amd64 build-linux-arm64 \
         build-windows-amd64 build-windows-arm64 \
@@ -46,6 +46,23 @@ test: ## Run all tests
 
 test-update: ## Regenerate golden want.sql files (run after intentional formatter changes)
 	go test ./formatter/... -run TestGolden -update
+
+sweep: ## Option sweep, pairwise cover of all options on the small corpus (seconds)
+	go test ./internal/sweep/ -count=1 -short
+
+sweep-full: ## Option sweep, also every single option value
+	go test ./internal/sweep/ -count=1
+
+sweep-failures: ## Only the shrunk failures saved by earlier sweeps (internal/sweep/testdata/failures)
+	go test ./internal/sweep/ -count=1 -run FailuresOnly -v
+
+# Rebuilds the corpus of the sweep from big .sql collections (needs a coverage-instrumented build):
+#   make corpus-select DIRS="pg=$$HOME/Code/pg/src/test schema=/path/to/sql"
+CORPUS_PKG := github.com/heptau/pg_procrustes
+corpus-select: ## Pick the statements of DIRS ("label=dir ...") that reach all the code → internal/sweep/testdata/corpus
+	@test -n "$(DIRS)" || { echo 'usage: make corpus-select DIRS="label=dir label=dir"'; exit 2; }
+	go build -cover -covermode=atomic -coverpkg=$(CORPUS_PKG)/formatter,$(CORPUS_PKG)/internal/layout,$(CORPUS_PKG)/config,command-line-arguments -o $(OUTDIR)/corpus_select scripts/corpus_select.go
+	GOCOVERDIR=$$(mktemp -d) $(OUTDIR)/corpus_select $(DIRS)
 
 bench: ## Run benchmarks
 	go test ./formatter/... -run '^$$' -bench=. -benchmem

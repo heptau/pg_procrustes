@@ -271,7 +271,11 @@ Every user-visible change (code, docs, or website) gets an entry in `CHANGELOG.m
 
 `go run scripts/stmt_matrix.go <dir> <max-reports> <config.yaml>...` runs every single statement of a corpus through the given configs (bare and wrapped in `DO $$ … $$`) and reports output that does not parse or is not idempotent; single statements make small test cases.
 
-### Systematic sweep over the options
+### Fast option sweep (`internal/sweep`) — the loop to use after a change
+
+`go test ./internal/sweep/ -short` (`make sweep`, seconds) formats the small corpus `internal/sweep/testdata/corpus` with a pairwise cover of all options (read from the comments of `.pg_procrustes.yaml`, so a new documented option is covered at once; `make sweep-full` also runs every single option value) and checks: output parses, is idempotent, string constants are unchanged, parse tree unchanged. A failure is shrunk to a minimal statement + config and saved in `internal/sweep/testdata/failures/<kind>-<hash>.{sql,yaml}`; `go test ./internal/sweep -run FailuresOnly -v` (`make sweep-failures`) replays only those (instant), so: fix → replay the saved failures → rerun the sweep. Saved cases are kept after the fix as regression tests. The corpus is chosen by `scripts/corpus_select.go` (coverage-based set cover, `make corpus-select DIRS="label=dir …"`); rerun it after a big formatter change or when the big corpora below find something the corpus misses, and never commit statements with customer data. The big sweeps below are for nightly/pre-release runs only.
+
+### Systematic sweep over the options (big corpora, slow)
 
 `stmt_matrix.go` also checks that the string constants (and dollar-quoted texts that are no function body) come out exactly as they went in (`data-changed`) — the parse-tree fingerprint ignores constant values — and `stmt_matrix.go -check <config> <file.sql>` prints what is wrong with one file. To cover the option space instead of random configs:
 

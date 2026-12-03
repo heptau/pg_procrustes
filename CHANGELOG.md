@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Fast option sweep as a normal Go test (`internal/sweep`, `make sweep`): a pairwise cover of all ~95 options (read from the comments of `.pg_procrustes.yaml`; `make sweep-full` adds every single option value) is run over a small corpus (`internal/sweep/testdata/corpus`) that `scripts/corpus_select.go` picks from big real-world collections by code coverage (greedy set cover; `make corpus-select DIRS="label=dir …"`). A failure is shrunk to a minimal statement and config and saved in `internal/sweep/testdata/failures`, which `go test ./internal/sweep -run FailuresOnly` (`make sweep-failures`) replays in a second as regression cases. `scripts/stmt_matrix.go` uses the same checks.
+
 ## [0.6.2] — 2026-11-27
 
 ### Added
