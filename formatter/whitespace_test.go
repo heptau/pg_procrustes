@@ -835,3 +835,21 @@ func TestStatementBreakDeclareLine(t *testing.T) {
 		}
 	}
 }
+
+// begin_body.indent moves the lines of the body, but the lines inside a string constant are data:
+// when the body starts on the line of BEGIN, the first line break of it is inside the string.
+func TestBodyIndentKeepsMultiLineStringOnTheBeginLine(t *testing.T) {
+	c := wsCfg(t, func(c *config.Config) {
+		c.Layout.DollarQuote.PLpgSQL.BeginBody.Indent = config.BodyIndentIndent
+	})
+	for _, str := range []string{"'x\n\n\n\ny'", "'x\n   y'", "'a\n  b\n c'"} {
+		in := "create function f() returns text language plpgsql as $$ begin return " + str + "; end $$;"
+		got, err := formatter.Format(in, c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(got, str) {
+			t.Errorf("string constant changed: want %q in\n%q", str, got)
+		}
+	}
+}

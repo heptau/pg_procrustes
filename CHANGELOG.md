@@ -7,7 +7,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `output_check: fail | off` (default `fail`, `--output-check`): after formatting, the parse tree of the result — made by PostgreSQL's own parser — is compared with that of the input, positions aside; if they differ, `Format` returns an `OutputChangedError` naming the statement and the difference (e.g. `/SelectStmt/…/A_Const: 'x⏎  y' → 'x⏎    y'`) and nothing is written, so a formatter bug can no longer change what the SQL means. Function bodies are compared too (`ParsePlPgSqlToJSON` for PL/pgSQL, each query in it as a tree; code the PL/pgSQL parser rejects, which needs a catalog, by its constants). Spellings that an option rewrites on purpose are accepted only while that option is on (`order_asc`, `data_types.form`, `not_in`, `schema_qualification: remove_public`). The option sweep checks the tree for every config now, not only for those that rewrite no tokens. Tests in `formatter/verify_test.go`
 - Fast option sweep as a normal Go test (`internal/sweep`, `make sweep`): a pairwise cover of all ~95 options (read from the comments of `.pg_procrustes.yaml`; `make sweep-full` adds every single option value) is run over a small corpus (`internal/sweep/testdata/corpus`) that `scripts/corpus_select.go` picks from big real-world collections by code coverage (greedy set cover; `make corpus-select DIRS="label=dir …"`). A failure is shrunk to a minimal statement and config and saved in `internal/sweep/testdata/failures`, which `go test ./internal/sweep -run FailuresOnly` (`make sweep-failures`) replays in a second as regression cases. `scripts/stmt_matrix.go` uses the same checks.
+
+### Fixed
+
+- `layout.dollar_quote.plpgsql.begin_body.indent: indent` changed the text of a multi-line string constant when the body starts on the line of `BEGIN` (`BEGIN RETURN 'x⏎   y'; END` gave `'x⏎  y'`): the body was split at its first line break, which lies inside the string, so the rest was read as starting in the middle of it. Found by `output_check` (the AST fingerprint of the old tests ignores constants). Test `TestBodyIndentKeepsMultiLineStringOnTheBeginLine`
+- `layout.subquery.break: auto` with `layout.indent.normalize: change` measured the line of a subquery with the indent it had in the source, but the line ends up with the normalized one, so the first run broke `join (values (1)) v(b)` and the second joined it again (15 blanks in the source, 3 tabs of 4 after). The indent is left out of the measure, as it already was with `paren_indent`. Regression case `internal/sweep/testdata/failures/not-idempotent-97364e75`
 
 ## [0.6.2] — 2026-11-27
 

@@ -230,7 +230,7 @@ func expandSubqueries(sql string, cfg *config.LayoutConfig, indentUnit string) s
 	lastIndent, expanded := "", false
 	for _, sq := range subs {
 		openEnd := tokens[sq.open].end
-		if mode == config.BreakAuto && !subqueryLineTooLong(sql, tokens[sq.open].start, tokens[sq.close].end, cfg.LineLength, cfg.ParenIndent.Open == config.ParenOpenOwnLine, indentUnit, cfg.CommaSpacing == config.CommaSpacingCompact, cfg.IndentSetLater || cfg.ParenIndent.Mode != config.ParenIndentPreserve && cfg.ParenIndent.Mode != "") {
+		if mode == config.BreakAuto && !subqueryLineTooLong(sql, tokens[sq.open].start, tokens[sq.close].end, cfg.LineLength, cfg.ParenIndent.Open == config.ParenOpenOwnLine, indentUnit, cfg.CommaSpacing == config.CommaSpacingCompact, cfg.IndentSetLater || cfg.Indent.Normalize == config.IndentNormalizeChange || cfg.ParenIndent.Mode != config.ParenIndentPreserve && cfg.ParenIndent.Mode != "") {
 			continue
 		}
 		inner := trimSQLSpace(sql[openEnd:tokens[sq.close].start])
@@ -316,7 +316,7 @@ func subqueryLineTooLong(sql string, start, end, lineLength int, ownLineParen bo
 		front = front[i+1:]
 	}
 	if setLater {
-		// paren_indent sets the indentation of the lines afterwards: the blanks in front of this one
+		// paren_indent / indent.normalize: change set the indentation of the lines afterwards: the blanks in front of this one
 		// are not the ones it ends up with (a second run would measure those)
 		front = strings.TrimLeft(front, " \t")
 	}

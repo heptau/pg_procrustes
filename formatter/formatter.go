@@ -3154,7 +3154,7 @@ func isDollarQuoted(s string) bool {
 // applySectionIndent is applyBodyIndent for the text after a keyword (DECLARE, BEGIN): what
 // follows the keyword on its own line (`DECLARE x int;`) stays where it is.
 func applySectionIndent(content, indentUnit string, mode config.BodyIndentMode) string {
-	nl := strings.IndexByte(content, '\n')
+	nl := firstBreakOutsideTokens(content)
 	switch {
 	case nl < 0 && trimSQLSpace(content) != "":
 		return content // all on the line of the keyword
@@ -3225,6 +3225,22 @@ func reindentContinuation(seg, oldIndent, newIndent string) string {
 		}
 	}
 	return strings.Join(lines, "\n")
+}
+
+// firstBreakOutsideTokens is the offset of the first line break of text that is no part of a token
+// (a line break inside a string constant is data and ends no line), -1 when there is none.
+func firstBreakOutsideTokens(text string) int {
+	lines := strings.Split(text, "\n")
+	inside := linesInsideTokens(text, len(lines))
+	off := 0
+	for k := 0; k+1 < len(lines); k++ {
+		off += len(lines[k])
+		if !inside[k+1] {
+			return off
+		}
+		off++
+	}
+	return -1
 }
 
 // linesInsideTokens reports, for each of the n lines of text, whether the line starts inside a

@@ -139,6 +139,9 @@ func formatDiagnostics(sql string, cfg *config.Config) (string, []SyntaxError, e
 	parsed, perr := pg_query.Parse(sql)
 	if perr == nil {
 		out, err := formatParsed(sql, cfg, parsed)
+		if err == nil {
+			err = checkOutput(cfg, sql, out)
+		}
 		return out, nil, err
 	}
 
@@ -166,12 +169,14 @@ func formatDiagnostics(sql string, cfg *config.Config) (string, []SyntaxError, e
 	}
 	if len(diags) == 0 {
 		// Only psql meta-commands made the whole script unparsable.
-		return formatChunks(sql, chunks, valid, cfg), nil, nil
+		out, err := formatChunks(sql, chunks, valid, cfg)
+		return out, nil, err
 	}
 	if mode == config.SyntaxErrorFail {
 		return "", diags, nil
 	}
-	return formatChunks(sql, chunks, valid, cfg), diags, nil
+	out, err := formatChunks(sql, chunks, valid, cfg)
+	return out, diags, err
 }
 
 // chunk is one statement (with its leading whitespace/comments and its terminating
@@ -346,7 +351,7 @@ func syntaxErrorAt(text string, base int, err error, full ...string) SyntaxError
 
 // formatChunks formats the valid chunks one by one, copies the others verbatim and
 // applies the whole-text settings to the result.
-func formatChunks(sql string, chunks []chunk, valid []bool, cfg *config.Config) string {
+func formatChunks(sql string, chunks []chunk, valid []bool, cfg *config.Config) (string, error) {
 	per := *cfg
 	per.BlankLines = config.BlankLinesPreserve
 	per.Semicolons = config.SemicolonPreserve
@@ -360,9 +365,13 @@ func formatChunks(sql string, chunks []chunk, valid []bool, cfg *config.Config) 
 			b.WriteString(ch.text)
 			continue
 		}
-		b.WriteString(formatChunk(sql, ch, &per))
+		out, err := formatChunk(sql, ch, &per)
+		if err != nil {
+			return "", err
+		}
+		b.WriteString(out)
 	}
-	return finishWholeText(b.String(), cfg, lastValid)
+	return finishWholeText(b.String(), cfg, lastValid), nil
 }
 
 // formatChunk formats one chunk of sql that is known to parse. A chunk that starts in the
@@ -370,7 +379,18 @@ func formatChunks(sql string, chunks []chunk, valid []bool, cfg *config.Config) 
 // previous statement — begins with the blanks that separate the two. They are no indentation:
 // the chunk is formatted with the indentation of its line instead (as when the script is
 // formatted as a whole) and the separator is put back in front.
-func formatChunk(sql string, ch chunk, cfg *config.Config) string {
+func formatChunk(sql string, ch chunk, cfg *config.Config) (string, error) {
+	out := formatChunkText(sql, ch, cfg)
+	if out == ch.text {
+		return out, nil
+	}
+	if err := checkOutput(cfg, ch.text, out); err != nil {
+		return "", err
+	}
+	return out, nil
+}
+
+func formatChunkText(sql string, ch chunk, cfg *config.Config) string {
 	if ch.start == 0 || sql[ch.start-1] == '\n' {
 		out, err := formatParsed(ch.text, cfg, ch.parsed)
 		if err != nil {

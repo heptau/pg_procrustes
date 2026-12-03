@@ -289,6 +289,10 @@ cat query.sql | pg_procrustes --lines 10:25
 # Format what parses, leave broken statements as written (default is to refuse them)
 pg_procrustes -w --syntax-errors skip migrations/*.sql
 
+# The result is checked against the input with PostgreSQL's own parser (same parse tree, else nothing is written);
+# switch that off for one run
+pg_procrustes -w --output-check off query.sql
+
 # Save original before overwriting (default extension: .bak)
 pg_procrustes -w --backup query.sql
 pg_procrustes -w --backup=.orig query.sql
@@ -487,6 +491,17 @@ syntax_errors: fail          # fail | skip | ignore
                              #           warn about them (psql meta-commands such as \set are always left as written)
                              #   ignore: token-level formatting without any syntax check (output is only guaranteed
                              #           safe for valid SQL). Override per run with --syntax-errors.
+
+output_check: fail           # fail | off
+                             #   fail:   after formatting, the parse tree of the result (made by PostgreSQL's own
+                             #           parser) is compared with that of the input; if they differ the formatter
+                             #           would have changed what the SQL means, so nothing is written and the
+                             #           statement and the difference are reported (a bug of pg_procrustes: please
+                             #           report it). Function bodies are compared as well (PL/pgSQL through the
+                             #           PL/pgSQL parser). Spellings an option rewrites on purpose are accepted only
+                             #           while that option is on: order_asc, data_types.form, not_in,
+                             #           schema_qualification (default)
+                             #   off:    no comparison. Override per run with --output-check.
 
 comma_spacing: normalize     # preserve | normalize | compact
                              #   normalize: one space after comma, none before

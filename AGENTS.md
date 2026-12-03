@@ -18,6 +18,7 @@ The formatter runs first; layout runs on its output.
 | `config/config.go` | All config structs, defaults (`defaultConfig`, `defaultLayout`), `Validate()` |
 | `formatter/formatter.go` | Most of the formatter: `formatTolerant()`/`formatParsed()` (the token loop), AST pre-scan (`collectASTPositions`, `walkNode`, `walkSetTargetList`, `resolveOnConflictCols`), token classification (`classify()` plus the overrides in the token loop), operator / cast / paren spacing (`processGap`), dollar-quoted bodies (`formatDollarQuoted`, `applyLayoutPerStatement`, `applyPLpgSQLDollarQuoteConfig`, `restructurePLpgSQL`, `reformatControlFlow`), `finishWholeText` |
 | `formatter/syntax.go` | `Format()` / `FormatWithDiagnostics()` entry points: syntax check, `syntax_errors` policy (fail/skip/ignore), statement chunking, `SyntaxErrors` |
+| `formatter/verify.go` | `output_check`: after formatting, `treeDiff` compares the normalized parse trees (`ParseToJSON`, positions dropped; function bodies through `ParsePlPgSqlToJSON`, queries in them as trees) of input and result and `Format` returns `*OutputChangedError`. Hooked in `formatDiagnostics` (whole script) and `formatChunk` (per statement); never in `formatTolerant` (fragments). Spellings an option rewrites on purpose (`order_asc`, `data_types.form`, `not_in`, `schema_qualification`) are canonicalized in `treeNorm.canonicalize`, each only while its option is on |
 | `formatter/whitespace.go` | Whole-text whitespace rules: line endings, blank lines, `statement_break` (`breakSameLineStatements`, also DECLARE lines of a body), `compactGaps`, `gluesUnchanged` |
 | `formatter/assignment.go` | `plpgsql_assignment` (`normalizeAssignments`) |
 | `formatter/selectinto.go` | `plpgsql_into` (`moveSelectInto`) |
@@ -123,6 +124,8 @@ func assertLayoutFormat(t *testing.T, sql string, cfg *config.LayoutConfig, want
 3. **Case depth in splitAtAndOr**: forgetting `caseDepth` causes AND/OR inside CASE to be incorrectly treated as WHERE condition separators.
 4. **reformatCaseExprs in verbatim path**: when clauses do not break, content is written via `originalText()`. CASE reformatting must also be applied in this path — not only in the clause-breaking path.
 5. **IsNoop()**: must return true only when the config is a true no-op (all values are `preserve`). Used to skip layout entirely when nothing would change. Add new fields here when adding new layout options.
+
+6. **Output check (`output_check`)**: the formatter must never change the parse tree. When you add an option that rewrites tokens so that the tree changes (not just its text: `ASC` written out, `NOT IN` ↔ `<> ALL`, `public.` removed), teach `treeNorm.canonicalize` that spelling **and only while the option is on**, and add a case to `formatter/verify_test.go`. A failure of the check is a formatter bug (this is how `begin_body.indent` corrupted multi-line strings): fix the formatter, do not widen the check. `go test ./internal/sweep` runs it for every option pair/value. Never `return treeDiff(...)` from a function that returns `error` (typed nil).
 
 ## What to be careful about
 

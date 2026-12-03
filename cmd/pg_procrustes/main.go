@@ -160,6 +160,7 @@ func main() {
 		backupExt     string
 		outDir        string
 		syntaxErrors  string
+		outputCheck   string
 		printConfig   bool
 		listTemplates bool
 		installTmpls  bool
@@ -184,6 +185,7 @@ func main() {
 	flag.BoolVar(&lspMode, "lsp", false, "run as a Language Server (LSP over stdio): formatting, range formatting and syntax-error diagnostics")
 	flag.StringVar(&templatesFrom, "templates-from", "", "with --install-templates: take the templates from this URL (zip), .zip file or directory instead")
 	flag.StringVar(&syntaxErrors, "syntax-errors", "", "what to do with SQL that does not parse: fail | skip | ignore (default: syntax_errors from the config, else fail)")
+	flag.StringVar(&outputCheck, "output-check", "", "check that the result has the same parse tree as the input: fail | off (default: output_check from the config, else fail)")
 	flag.StringVar(&linesRange, "lines", "", "format only the statements that touch lines START:END (or one line N) of a single input; the rest is copied as written")
 	flag.StringVar(&stdinFilepath, "stdin-filepath", "", "when reading stdin: the path the text belongs to; the config is looked up from its directory (the file need not exist)")
 	flag.Usage = usage
@@ -269,6 +271,12 @@ func main() {
 			c.SyntaxErrors = config.SyntaxErrorMode(syntaxErrors)
 			if err := config.Validate(c); err != nil {
 				die("--syntax-errors: %v", err)
+			}
+		}
+		if outputCheck != "" {
+			c.OutputCheck = config.OutputCheckMode(outputCheck)
+			if err := config.Validate(c); err != nil {
+				die("--output-check: %v", err)
 			}
 		}
 		cache[path] = c
@@ -715,6 +723,7 @@ Flags:
                      (with --diff the changes are printed as well)
   --diff             print unified diff of changes without writing
   --syntax-errors <m> what to do with SQL that does not parse: fail (default), skip, ignore
+  --output-check <m>  check that formatting kept the parse tree: fail (default), off
                      fail:   report every bad statement (file:line:col) and exit 1
                      skip:   format the valid statements, leave bad ones as written, warn
                      ignore: format everything at token level without checking

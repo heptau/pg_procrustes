@@ -1,0 +1,15 @@
+aliases:
+    as: remove
+data_types:
+    form: preserve
+keyword_paren_spacing: remove
+layout:
+    indent:
+        normalize: change
+        remainder: remove
+        size: 4
+        type: tab
+    line_length: 40
+    subquery:
+        break: auto
+syntax_errors: skip

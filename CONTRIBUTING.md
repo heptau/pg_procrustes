@@ -11,6 +11,7 @@ pg_procrustes/
 ├── formatter/
 │   ├── formatter.go        # Token loop (casing, operators, spacing)
 │   ├── syntax.go           # Format() entry point, syntax_errors policy, statement chunking
+│   ├── verify.go           # output_check: parse tree of the result vs. the input
 │   ├── keywords.go         # Keyword/identifier casing
 │   ├── operators.go        # Operator normalization
 │   ├── plpgsql.go          # Dollar-quote detection, PL/pgSQL reformatter

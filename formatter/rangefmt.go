@@ -78,7 +78,11 @@ func formatRange(sql string, cfg *config.Config, startLine, endLine int) (string
 			continue
 		}
 		ch.parsed = parsed
-		b.WriteString(formatChunk(masked, ch, &per))
+		out, err := formatChunk(masked, ch, &per)
+		if err != nil {
+			return "", nil, err
+		}
+		b.WriteString(out)
 	}
 	diags = shiftDiagnostics(diags, regions)
 	if len(diags) > 0 && mode == config.SyntaxErrorFail {

@@ -41,6 +41,18 @@ const (
 	SyntaxErrorIgnore SyntaxErrorMode = "ignore"
 )
 
+// OutputCheckMode controls the check that formatting did not change what the SQL means.
+type OutputCheckMode string
+
+const (
+	// OutputCheckFail compares the parse tree of the result with that of the input (PostgreSQL's own
+	// parser) and refuses to produce a result whose tree differs: nothing is written, an error names
+	// the statement and what changed (default).
+	OutputCheckFail OutputCheckMode = "fail"
+	// OutputCheckOff does not compare.
+	OutputCheckOff OutputCheckMode = "off"
+)
+
 // TypeForm controls canonical form of data type names.
 type TypeForm string
 
@@ -959,6 +971,7 @@ type Config struct {
 	QuotedIdents        QuotedIdentMode     `yaml:"quoted_identifiers"`
 	TrailingNewline     TrailingNewlineMode `yaml:"trailing_newline"`
 	SyntaxErrors        SyntaxErrorMode     `yaml:"syntax_errors"`
+	OutputCheck         OutputCheckMode     `yaml:"output_check"`
 	LineEndings         LineEndingMode      `yaml:"line_endings"`
 	Comments            CommentsCfg         `yaml:"comments"`
 	// BlankLinesBetweenStatements is "preserve" (default) or the exact number of blank
@@ -1018,6 +1031,7 @@ func defaultConfig() *Config {
 		QuotedIdents:                QuotedIdentPreserve,
 		TrailingNewline:             TrailingNewlinePreserve,
 		SyntaxErrors:                SyntaxErrorFail,
+		OutputCheck:                 OutputCheckFail,
 		LineEndings:                 LineEndingPreserve,
 		Comments:                    CommentsCfg{SpaceAfterMarker: CommentSpacePreserve, AlignTrailing: CommentAlignPreserve},
 		BlankLinesBetweenStatements: "preserve",
@@ -1210,6 +1224,12 @@ func validate(cfg *Config) error {
 	case SyntaxErrorFail, SyntaxErrorSkip, SyntaxErrorIgnore, "":
 	default:
 		return fmt.Errorf("syntax_errors must be fail|skip|ignore, got %q", cfg.SyntaxErrors)
+	}
+
+	switch cfg.OutputCheck {
+	case OutputCheckFail, OutputCheckOff, "":
+	default:
+		return fmt.Errorf("output_check must be fail|off, got %q", cfg.OutputCheck)
 	}
 
 	switch cfg.LineEndings {

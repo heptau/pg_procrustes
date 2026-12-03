@@ -6,6 +6,7 @@
 package sweep
 
 import (
+	"errors"
 	"strings"
 
 	pg_query "github.com/pganalyze/pg_query_go/v6"
@@ -19,7 +20,7 @@ const (
 	Unparseable   = "unparseable"    // the output is no valid SQL
 	NotIdempotent = "not-idempotent" // the second run gives another text
 	DataChanged   = "data-changed"   // a string constant changed
-	TreeChanged   = "tree-changed"   // the parse tree changed (only checked when fp is set)
+	TreeChanged   = "tree-changed"   // the parse tree changed (output_check, which Format does itself)
 	Skip          = "skip"           // the input is not a case (does not parse, Format refuses it)
 )
 
@@ -31,6 +32,10 @@ func Check(cfg *config.Config, fp bool, in string) string {
 		return Skip
 	}
 	out, err := formatter.Format(in, cfg)
+	var changed *formatter.OutputChangedError
+	if errors.As(err, &changed) {
+		return TreeChanged // (output_check: the parse tree of the result is not that of the input)
+	}
 	if err != nil {
 		return Skip
 	}

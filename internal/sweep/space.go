@@ -28,8 +28,10 @@ var (
 )
 
 // skipped options: they change the parse tree / the line ends on purpose, or are fixed by Base.
+// output_check stays on (its default) in every config: it is the check the sweep relies on for the tree.
 var skipped = map[string]bool{
 	"data_types.form": true, "syntax_errors": true, "line_endings": true, "schema_qualification": true,
+	"output_check": true,
 }
 
 // LoadSpace reads the option space from the reference config.
