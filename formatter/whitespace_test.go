@@ -990,3 +990,28 @@ func TestAlignedItemsWithCommentsAreStable(t *testing.T) {
 		}
 	}
 }
+
+// case.*.body_break: auto leaves the single statement of a branch on the line of its THEN, where only
+// the token rules apply to it, so a statement that stood on its own line must not be laid out as a
+// line-start statement first: keyword_paren_spacing: remove joined VALUES and its "(" in the next run
+// only.
+func TestCaseBodyAutoSingleStatementStable(t *testing.T) {
+	c := wsCfg(t, func(c *config.Config) {
+		c.KeywordParenSpacing = config.ParenSpacingRemove
+		c.Layout.Clauses.Break = config.BreakAuto
+		c.Layout.Content.Break = config.BreakAuto
+		c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.BodyBreak = config.BreakAuto
+	})
+	in := "CREATE FUNCTION f() RETURNS trigger LANGUAGE plpgsql AS $$\nBEGIN\n    CASE TG_OP\n        WHEN 'INSERT' THEN\n\n            INSERT INTO schema_name.some_table_with_a_long_name\n            (\n                id_opportunity,\n                id_data_provider,\n                ext_id,\n                ext_specs,\n                changed_at,\n                id_parent_opportunity\n            )\n            VALUES\n            (\n                NEW.id_opportunity,\n                NEW.id_data_provider,\n                NEW.ext_id,\n                NEW.ext_specs,\n                NEW.changed_at,\n                NEW.id_parent_opportunity\n            );\n\n        WHEN 'DELETE' THEN\n            DELETE FROM schema_name.some_table_with_a_long_name WHERE id_opportunity = OLD.id_opportunity;\n    END CASE;\n    RETURN NEW;\nEND\n$$;\n"
+	first, err := formatter.Format(in, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := formatter.Format(first, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first != second {
+		t.Errorf("not idempotent:\n%s\n--\n%s", first, second)
+	}
+}

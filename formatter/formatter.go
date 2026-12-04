@@ -3990,7 +3990,7 @@ func applyLayoutPerStatement(body string, cfg *config.Config, vars map[string]bo
 		// line of its own to take an indent from: broken up, its lines would land at the margin and
 		// move on every run. It keeps its place; only the token rules above apply to it.
 		before := body[:lastEnd+len(prefix)] // (prefix is body[lastEnd:start of the statement])
-		if lastLine := before[strings.LastIndexByte(before, '\n')+1:]; strings.HasSuffix(strings.TrimRight(lastLine, " \t"), ";") || endsWithOpenerWord(lastLine) && !caseBranchMovesBody(before, body[len(before):], cfg) || caseBranchJoinsBody(before, cfg) {
+		if lastLine := before[strings.LastIndexByte(before, '\n')+1:]; strings.HasSuffix(strings.TrimRight(lastLine, " \t"), ";") || endsWithOpenerWord(lastLine) && !caseBranchMovesBody(before, body[len(before):], cfg) || caseBranchJoinsBody(before, body[len(before):], cfg) {
 			if cfg.Layout.ParenIndent.Open == config.ParenOpenOwnLine {
 				// paren_indent.open: own_line is no line breaking: the "(" that ends its line goes to a line of
 				// its own here too (the token pass may just have joined it to its keyword)
@@ -4245,10 +4245,11 @@ func caseBranchMovesBody(text, rest string, cfg *config.Config) bool {
 }
 
 // caseBranchJoinsBody reports whether text (a PL/pgSQL body up to a statement) ends in the `WHEN … THEN`
-// of a CASE branch whose body case.*.body_break: never puts on the line of the THEN afterwards: the
-// statement is treated as the one that follows words on its line, as it is by the next run (laid out
-// where it stands now, it got alignment padding the next run took off).
-func caseBranchJoinsBody(text string, cfg *config.Config) bool {
+// of a CASE branch whose body case.*.body_break: never — or auto, for a branch of one statement — puts on
+// the line of the THEN afterwards: the statement is treated as the one that follows words on its line, as
+// it is by the next run (laid out where it stands now, it got what the next run took off again:
+// alignment padding, a line break before a parenthesis). rest is the text from the statement on.
+func caseBranchJoinsBody(text, rest string, cfg *config.Config) bool {
 	t := strings.ToLower(strings.TrimRight(text, " \t\r\n"))
 	if !strings.HasSuffix(t, "then") {
 		return false
@@ -4258,7 +4259,18 @@ func caseBranchJoinsBody(text string, cfg *config.Config) bool {
 		return false
 	}
 	c := cfg.Layout.DollarQuote.PLpgSQL.ControlFlow.Case
-	return c.Simple.BodyBreak == config.BreakNever || c.Searched.BodyBreak == config.BreakNever
+	if c.Simple.BodyBreak == config.BreakNever || c.Searched.BodyBreak == config.BreakNever {
+		return true
+	}
+	if c.Simple.BodyBreak == config.BreakAuto || c.Searched.BodyBreak == config.BreakAuto {
+		// auto breaks the body of a branch of more than one statement and leaves one statement on the line
+		end := branchEnd.FindStringIndex(strings.ToLower(rest))
+		if end == nil {
+			return false
+		}
+		return strings.Count(stringConst.ReplaceAllString(rest[:end[0]], "''"), ";") <= 1
+	}
+	return false
 }
 
 var (
