@@ -3,6 +3,7 @@ package formatter
 import (
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"unicode/utf8"
 
@@ -18,6 +19,9 @@ type SyntaxError struct {
 	Line    int    // 1-based line of the error
 	Col     int    // 1-based column (in characters) of the error
 	Message string // parser message, e.g. `syntax error at or near "from"`
+	// Warning marks a statement that was left as written because formatting it would have changed
+	// its parse tree (output_check: skip): no error of the input, the rest was formatted.
+	Warning bool
 }
 
 func (e SyntaxError) Error() string {
@@ -48,8 +52,16 @@ func Format(sql string, cfg *config.Config) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if len(diags) > 0 && syntaxMode(cfg) == config.SyntaxErrorFail {
-		return "", SyntaxErrors(diags)
+	if syntaxMode(cfg) == config.SyntaxErrorFail {
+		var errs SyntaxErrors
+		for _, d := range diags {
+			if !d.Warning {
+				errs = append(errs, d)
+			}
+		}
+		if len(errs) > 0 {
+			return "", errs
+		}
 	}
 	return out, nil
 }
@@ -140,7 +152,10 @@ func formatDiagnostics(sql string, cfg *config.Config) (string, []SyntaxError, e
 	if perr == nil {
 		out, err := formatParsed(sql, cfg, parsed)
 		if err == nil {
-			err = checkOutput(cfg, sql, out)
+			if err = checkOutput(cfg, sql, out); err != nil && cfg.OutputCheck == config.OutputCheckSkip {
+				// the statement that changes is found by formatting them one by one
+				return formatStatementwise(sql, cfg, err)
+			}
 		}
 		return out, nil, err
 	}
@@ -169,14 +184,14 @@ func formatDiagnostics(sql string, cfg *config.Config) (string, []SyntaxError, e
 	}
 	if len(diags) == 0 {
 		// Only psql meta-commands made the whole script unparsable.
-		out, err := formatChunks(sql, chunks, valid, cfg)
-		return out, nil, err
+		out, warns, err := formatChunks(sql, chunks, valid, cfg)
+		return out, warns, err
 	}
 	if mode == config.SyntaxErrorFail {
 		return "", diags, nil
 	}
-	out, err := formatChunks(sql, chunks, valid, cfg)
-	return out, diags, err
+	out, warns, err := formatChunks(sql, chunks, valid, cfg)
+	return out, mergeDiagnostics(diags, warns), err
 }
 
 // chunk is one statement (with its leading whitespace/comments and its terminating
@@ -351,13 +366,14 @@ func syntaxErrorAt(text string, base int, err error, full ...string) SyntaxError
 
 // formatChunks formats the valid chunks one by one, copies the others verbatim and
 // applies the whole-text settings to the result.
-func formatChunks(sql string, chunks []chunk, valid []bool, cfg *config.Config) (string, error) {
+func formatChunks(sql string, chunks []chunk, valid []bool, cfg *config.Config) (string, []SyntaxError, error) {
 	per := *cfg
 	per.BlankLines = config.BlankLinesPreserve
 	per.Semicolons = config.SemicolonPreserve
 	per.TrailingNewline = config.TrailingNewlinePreserve
 
 	var b strings.Builder
+	var warns []SyntaxError
 	lastValid := true
 	for i, ch := range chunks {
 		lastValid = valid[i]
@@ -367,11 +383,68 @@ func formatChunks(sql string, chunks []chunk, valid []bool, cfg *config.Config) 
 		}
 		out, err := formatChunk(sql, ch, &per)
 		if err != nil {
-			return "", err
+			var changed *OutputChangedError
+			if !errors.As(err, &changed) || cfg.OutputCheck != config.OutputCheckSkip {
+				return "", nil, err
+			}
+			// output_check: skip — this statement stays as written
+			warns = append(warns, outputWarning(sql, ch, changed))
+			out = ch.text
 		}
 		b.WriteString(out)
 	}
-	return finishWholeText(b.String(), cfg, lastValid), nil
+	return finishWholeText(b.String(), cfg, lastValid), warns, nil
+}
+
+// formatStatementwise formats a script that parses as a whole statement by statement (the whole was
+// refused by output_check: skip): the statements whose result would have another tree stay as
+// written and are reported. whole is the error of the check of the whole, returned when the script
+// cannot be split.
+func formatStatementwise(sql string, cfg *config.Config, whole error) (string, []SyntaxError, error) {
+	chunks, err := splitStatements(sql)
+	if err != nil {
+		return "", nil, whole
+	}
+	valid := make([]bool, len(chunks))
+	for i, ch := range chunks {
+		if ch.meta {
+			valid[i] = true
+			continue
+		}
+		res, err := pg_query.Parse(ch.text)
+		if err != nil {
+			return "", nil, whole
+		}
+		chunks[i].parsed = res
+		valid[i] = true
+	}
+	return formatChunks(sql, chunks, valid, cfg)
+}
+
+// outputWarning is the warning for a statement left as written by output_check: skip.
+func outputWarning(sql string, ch chunk, e *OutputChangedError) SyntaxError {
+	lead := len(ch.text) - len(strings.TrimLeft(ch.text, " \t\r\n"))
+	abs := ch.start + lead
+	if abs > len(sql) {
+		abs = len(sql)
+	}
+	return SyntaxError{
+		Offset:  abs,
+		Line:    1 + strings.Count(sql[:abs], "\n"),
+		Col:     1 + utf8.RuneCountInString(sql[strings.LastIndexByte(sql[:abs], '\n')+1:abs]),
+		Message: "left as written, formatting would change its meaning (" + e.Detail + "): a bug in pg_procrustes, please report it",
+		Warning: true,
+	}
+}
+
+// mergeDiagnostics joins syntax errors and warnings in the order of the text.
+func mergeDiagnostics(a, b []SyntaxError) []SyntaxError {
+	if len(b) == 0 {
+		return a
+	}
+	out := append(append([]SyntaxError{}, a...), b...)
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Offset < out[j].Offset })
+	return out
 }
 
 // formatChunk formats one chunk of sql that is known to parse. A chunk that starts in the

@@ -49,6 +49,9 @@ const (
 	// parser) and refuses to produce a result whose tree differs: nothing is written, an error names
 	// the statement and what changed (default).
 	OutputCheckFail OutputCheckMode = "fail"
+	// OutputCheckSkip compares per statement: a statement whose result would have another tree is
+	// left exactly as written and reported as a warning; the others are formatted.
+	OutputCheckSkip OutputCheckMode = "skip"
 	// OutputCheckOff does not compare.
 	OutputCheckOff OutputCheckMode = "off"
 )
@@ -1227,9 +1230,9 @@ func validate(cfg *Config) error {
 	}
 
 	switch cfg.OutputCheck {
-	case OutputCheckFail, OutputCheckOff, "":
+	case OutputCheckFail, OutputCheckSkip, OutputCheckOff, "":
 	default:
-		return fmt.Errorf("output_check must be fail|off, got %q", cfg.OutputCheck)
+		return fmt.Errorf("output_check must be fail|skip|off, got %q", cfg.OutputCheck)
 	}
 
 	switch cfg.LineEndings {

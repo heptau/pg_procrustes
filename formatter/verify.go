@@ -86,10 +86,17 @@ func (e *OutputChangedError) Error() string {
 		e.Statement, e.Snippet, e.Detail)
 }
 
+// corruptForTest, set by tests only, changes the text the check sees (never the result), to make a
+// formatter bug the check must find.
+var corruptForTest func(out string) string
+
 // checkOutput is treeDiff as an error, nil when the trees are the same or the check is off.
 func checkOutput(cfg *config.Config, in, out string) error {
 	if cfg.OutputCheck == config.OutputCheckOff {
 		return nil
+	}
+	if corruptForTest != nil {
+		out = corruptForTest(out)
 	}
 	if d := treeDiff(cfg, in, out); d != nil {
 		return d // (not "return treeDiff(…)": a nil *OutputChangedError is no nil error)

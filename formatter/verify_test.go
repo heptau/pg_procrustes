@@ -135,3 +135,78 @@ func TestFormatWithCheckGivesNoError(t *testing.T) {
 		t.Errorf("skip mode: %v", err)
 	}
 }
+
+// output_check: skip leaves the statement whose result would have another tree as written, formats
+// the others and reports the first as a warning.
+func TestOutputCheckSkipLeavesOnlyTheBadStatement(t *testing.T) {
+	t.Cleanup(func() { formatter.SetCorruptForTest(nil) })
+	formatter.SetCorruptForTest(func(out string) string { return strings.ReplaceAll(out, "'bad'", "'worse'") })
+	cfg := wsCfg(t, func(c *config.Config) { c.OutputCheck = config.OutputCheckSkip })
+	in := "select  1 ;\nselect   'bad'  from t ;\nselect  2 ;\n"
+	out, diags, err := formatter.FormatWithDiagnostics(in, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "SELECT  1 ;\nselect   'bad'  from t ;\nSELECT  2 ;\n"; out != want {
+		t.Errorf("got %q want %q", out, want)
+	}
+	if len(diags) != 1 || !diags[0].Warning || diags[0].Line != 2 || diags[0].Col != 1 || !strings.Contains(diags[0].Message, "left as written") {
+		t.Errorf("diagnostics: %+v", diags)
+	}
+	// Format itself gives the text (the warning is for FormatWithDiagnostics)
+	if got, err := formatter.Format(in, cfg); err != nil || got != out {
+		t.Errorf("Format: %q, %v", got, err)
+	}
+	// fail refuses the whole script, off does not look
+	cfg.OutputCheck = config.OutputCheckFail
+	var changed *formatter.OutputChangedError
+	if _, err := formatter.Format(in, cfg); !errors.As(err, &changed) {
+		t.Errorf("fail: got %v", err)
+	}
+	cfg.OutputCheck = config.OutputCheckOff
+	if got, err := formatter.Format(in, cfg); err != nil || !strings.Contains(got, "'bad'") {
+		t.Errorf("off: %q, %v", got, err)
+	}
+}
+
+// With syntax_errors: skip as well, the syntax error and the warning both come, in the order of the text.
+func TestOutputCheckSkipWithSyntaxErrorsSkip(t *testing.T) {
+	t.Cleanup(func() { formatter.SetCorruptForTest(nil) })
+	formatter.SetCorruptForTest(func(out string) string { return strings.ReplaceAll(out, "'bad'", "'worse'") })
+	cfg := wsCfg(t, func(c *config.Config) {
+		c.OutputCheck = config.OutputCheckSkip
+		c.SyntaxErrors = config.SyntaxErrorSkip
+	})
+	in := "select 'bad';\nselect from from;\nselect 2;\n"
+	out, diags, err := formatter.FormatWithDiagnostics(in, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "select 'bad';\nselect from from;\nSELECT 2;\n"; out != want {
+		t.Errorf("got %q want %q", out, want)
+	}
+	if len(diags) != 2 || !diags[0].Warning || diags[1].Warning || diags[0].Line != 1 || diags[1].Line != 2 {
+		t.Errorf("diagnostics: %+v", diags)
+	}
+	// and with syntax_errors: fail the warning alone is no failure
+	cfg.SyntaxErrors = config.SyntaxErrorFail
+	if _, err := formatter.Format("select 'bad';\nselect 2;\n", cfg); err != nil {
+		t.Errorf("a warning made Format fail: %v", err)
+	}
+}
+
+func TestOutputCheckSkipInRangeFormatting(t *testing.T) {
+	t.Cleanup(func() { formatter.SetCorruptForTest(nil) })
+	formatter.SetCorruptForTest(func(out string) string { return strings.ReplaceAll(out, "'bad'", "'worse'") })
+	cfg := wsCfg(t, func(c *config.Config) { c.OutputCheck = config.OutputCheckSkip })
+	out, diags, err := formatter.FormatRange("select  1;\nselect  'bad';\nselect  3;\n", cfg, 1, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "SELECT  1;\nselect  'bad';\nselect  3;\n"; out != want {
+		t.Errorf("got %q want %q", out, want)
+	}
+	if len(diags) != 1 || !diags[0].Warning || diags[0].Line != 2 {
+		t.Errorf("diagnostics: %+v", diags)
+	}
+}

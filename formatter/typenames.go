@@ -95,3 +95,59 @@ func (p *astPositions) resolveTypes(tokens []rawToken) {
 		p.types[tokens[i].start] = true
 	}
 }
+
+// resolveDeclareTypes marks the built-in types of the declarations of a PL/pgSQL body
+// (`DECLARE x name; y constant regclass := …;`): the declaration section is no SQL, so the tree has
+// no TypeName for them. The type is the word after the variable (and CONSTANT), up to a dot (a
+// schema, or t.c%TYPE).
+func resolveDeclareTypes(tokens []rawToken, pos *astPositions) {
+	isComment := func(t rawToken) bool {
+		return strings.HasPrefix(t.text, "--") || strings.HasPrefix(t.text, "/*")
+	}
+	next := func(i int) int { // the next token that is no comment
+		for i++; i < len(tokens) && isComment(tokens[i]); i++ {
+		}
+		return i
+	}
+	declaring, itemStart := false, false
+	for i := 0; i < len(tokens); i++ {
+		if isComment(tokens[i]) {
+			continue
+		}
+		switch w := strings.ToLower(tokens[i].text); {
+		case w == "declare":
+			declaring, itemStart = true, true
+			continue
+		case w == "begin":
+			declaring, itemStart = false, false
+			continue
+		case w == ";":
+			itemStart = declaring
+			continue
+		}
+		if !declaring || !itemStart {
+			continue
+		}
+		itemStart = false
+		j := next(i) // the word after the variable
+		if j >= len(tokens) {
+			return
+		}
+		if strings.EqualFold(tokens[j].text, "constant") {
+			j = next(j)
+		}
+		if j >= len(tokens) {
+			return
+		}
+		if k := next(j); k < len(tokens) && tokens[k].text == "." {
+			continue // a schema-qualified name or t.c%TYPE
+		}
+		low := strings.ToLower(tokens[j].text)
+		if builtinTypeNames[low] || dataTypeNames[low] {
+			if pos.types == nil {
+				pos.types = map[int]bool{}
+			}
+			pos.types[tokens[j].start] = true
+		}
+	}
+}

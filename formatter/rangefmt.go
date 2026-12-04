@@ -1,6 +1,7 @@
 package formatter
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -80,13 +81,26 @@ func formatRange(sql string, cfg *config.Config, startLine, endLine int) (string
 		ch.parsed = parsed
 		out, err := formatChunk(masked, ch, &per)
 		if err != nil {
-			return "", nil, err
+			var changed *OutputChangedError
+			if !errors.As(err, &changed) || cfg.OutputCheck != config.OutputCheckSkip {
+				return "", nil, err
+			}
+			diags = append(diags, outputWarning(masked, ch, changed))
+			out = ch.text // (output_check: skip: the statement stays as written)
 		}
 		b.WriteString(out)
 	}
 	diags = shiftDiagnostics(diags, regions)
-	if len(diags) > 0 && mode == config.SyntaxErrorFail {
-		return "", diags, nil
+	if mode == config.SyntaxErrorFail {
+		var errs []SyntaxError
+		for _, d := range diags {
+			if !d.Warning {
+				errs = append(errs, d)
+			}
+		}
+		if len(errs) > 0 {
+			return "", errs, nil
+		}
 	}
 	out := b.String()
 	if len(regions) > 0 {

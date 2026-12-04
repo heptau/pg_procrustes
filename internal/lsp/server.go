@@ -442,7 +442,13 @@ func (s *server) format(m *message) {
 	}
 	// Syntax errors are shown as diagnostics; a document that does not parse is not touched.
 	// An empty result for a non-empty document is never an edit that wipes the buffer.
-	if (len(diags) > 0 && cfg.SyntaxErrors != config.SyntaxErrorSkip && cfg.SyntaxErrors != config.SyntaxErrorIgnore) ||
+	errs := 0
+	for _, d := range diags {
+		if !d.Warning {
+			errs++
+		}
+	}
+	if (errs > 0 && cfg.SyntaxErrors != config.SyntaxErrorSkip && cfg.SyntaxErrors != config.SyntaxErrorIgnore) ||
 		(out == "" && strings.TrimSpace(src) != "") {
 		s.reply(m.ID, []textEdit{})
 		return
@@ -557,9 +563,13 @@ func (s *server) diagnose(uri, text string) []diagnostic {
 		if e.Line == 1 && strings.HasPrefix(text, "\uFEFF") {
 			e.Col++ // the byte order mark is a character of the first line for the editor
 		}
+		esev := sev
+		if e.Warning {
+			esev = severityWarning
+		}
 		list = append(list, diagnostic{
 			Range:    errorRange(lines, e),
-			Severity: sev,
+			Severity: esev,
 			Source:   "pg_procrustes",
 			Message:  e.Message,
 		})

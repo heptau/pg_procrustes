@@ -492,7 +492,7 @@ syntax_errors: fail          # fail | skip | ignore
                              #   ignore: token-level formatting without any syntax check (output is only guaranteed
                              #           safe for valid SQL). Override per run with --syntax-errors.
 
-output_check: fail           # fail | off
+output_check: fail           # fail | skip | off
                              #   fail:   after formatting, the parse tree of the result (made by PostgreSQL's own
                              #           parser) is compared with that of the input; if they differ the formatter
                              #           would have changed what the SQL means, so nothing is written and the
@@ -501,6 +501,9 @@ output_check: fail           # fail | off
                              #           PL/pgSQL parser). Spellings an option rewrites on purpose are accepted only
                              #           while that option is on: order_asc, data_types.form, not_in,
                              #           schema_qualification (default)
+                             #   skip:   the same comparison per statement: a statement whose result would have another
+                             #           tree is left exactly as written and reported as a warning (file:line:col),
+                             #           the others are formatted. Fits an editor or a batch run better than fail.
                              #   off:    no comparison. Override per run with --output-check.
 
 comma_spacing: normalize     # preserve | normalize | compact

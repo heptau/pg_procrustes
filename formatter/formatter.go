@@ -1571,6 +1571,9 @@ func formatParsedVars(sql string, cfg *config.Config, parsed *pg_query.ParseResu
 	resolveFunctionAliases(tokens, pos)
 	resolveOnConflictCols(tokens, pos)
 	pos.resolveTypes(tokens)
+	if parsed == nil {
+		resolveDeclareTypes(tokens, pos) // (a PL/pgSQL body: its DECLARE section is no SQL the tree has seen)
+	}
 	resolveAliasColumns(tokens, pos)
 	resolveRoutineNames(tokens, pos)
 	resolveIndexCols(tokens, pos)
@@ -2170,6 +2173,13 @@ func formatParsedVars(sql string, cfg *config.Config, parsed *pg_query.ParseResu
 			if class == classDataType && lower == "trigger" && isTriggerKeywordContext(prevTokenText) {
 				class = classKeyword
 			}
+			// AT TIME ZONE / SET [LOCAL | SESSION] TIME ZONE: TIME is a keyword of the phrase, no type
+			if class == classDataType && lower == "time" && i+1 < len(tokens) && strings.EqualFold(tokens[i+1].text, "zone") {
+				switch strings.ToLower(prevTokenText) {
+				case "at", "set", "local", "session":
+					class = classKeyword
+				}
+			}
 			if class == classOther && dataTypeNames[lower] {
 				class = classDataType
 			}
@@ -2599,6 +2609,9 @@ func (p *astPositions) mergeShifted(src *astPositions, off int) {
 	}
 	for _, l := range src.castFuncLocs {
 		p.castFuncLocs = append(p.castFuncLocs, l+off)
+	}
+	for _, tl := range src.typeLocs {
+		p.typeLocs = append(p.typeLocs, typeLoc{loc: tl.loc + off})
 	}
 	for n := range src.subselectAliases {
 		p.subselectAliases[n] = true

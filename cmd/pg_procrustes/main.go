@@ -185,7 +185,7 @@ func main() {
 	flag.BoolVar(&lspMode, "lsp", false, "run as a Language Server (LSP over stdio): formatting, range formatting and syntax-error diagnostics")
 	flag.StringVar(&templatesFrom, "templates-from", "", "with --install-templates: take the templates from this URL (zip), .zip file or directory instead")
 	flag.StringVar(&syntaxErrors, "syntax-errors", "", "what to do with SQL that does not parse: fail | skip | ignore (default: syntax_errors from the config, else fail)")
-	flag.StringVar(&outputCheck, "output-check", "", "check that the result has the same parse tree as the input: fail | off (default: output_check from the config, else fail)")
+	flag.StringVar(&outputCheck, "output-check", "", "check that the result has the same parse tree as the input: fail | skip (leave a statement that would change as written, warn) | off (default: output_check from the config, else fail)")
 	flag.StringVar(&linesRange, "lines", "", "format only the statements that touch lines START:END (or one line N) of a single input; the rest is copied as written")
 	flag.StringVar(&stdinFilepath, "stdin-filepath", "", "when reading stdin: the path the text belongs to; the config is looked up from its directory (the file need not exist)")
 	flag.Usage = usage
@@ -492,6 +492,20 @@ func formatRangeSource(name, src string, cfg *config.Config, start, end int) (st
 		fmt.Fprintf(os.Stderr, "pg_procrustes: %s: %v\n", name, err)
 		return "", false
 	}
+	// statements left as written by output_check: skip are warnings, whatever syntax_errors says
+	var warns []formatter.SyntaxError
+	kept := diags[:0:0]
+	for _, d := range diags {
+		if d.Warning {
+			warns = append(warns, d)
+		} else {
+			kept = append(kept, d)
+		}
+	}
+	diags = kept
+	if len(warns) > 0 {
+		reportSyntax(name, src, warns, true)
+	}
 	if len(diags) > 0 {
 		if cfg.SyntaxErrors == config.SyntaxErrorSkip {
 			reportSyntax(name, src, diags, true)
@@ -723,7 +737,7 @@ Flags:
                      (with --diff the changes are printed as well)
   --diff             print unified diff of changes without writing
   --syntax-errors <m> what to do with SQL that does not parse: fail (default), skip, ignore
-  --output-check <m>  check that formatting kept the parse tree: fail (default), off
+  --output-check <m>  check that formatting kept the parse tree: fail (default), skip, off
                      fail:   report every bad statement (file:line:col) and exit 1
                      skip:   format the valid statements, leave bad ones as written, warn
                      ignore: format everything at token level without checking
