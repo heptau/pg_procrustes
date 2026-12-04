@@ -1,6 +1,7 @@
 package formatter_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/heptau/pg_procrustes/config"
@@ -42,5 +43,20 @@ func TestArithmeticSpacingKnowsSignsFromTheTree(t *testing.T) {
 	}
 	if want := "select a + 1, -2, b * c, a - -1 from t;\n"; got != want {
 		t.Errorf("got %q want %q", got, want)
+	}
+}
+
+// The same inside a PL/pgSQL body: the statements of it whose tree was read know their signs.
+func TestArithmeticSpacingKnowsSignsInPLpgSQLBody(t *testing.T) {
+	cfg := treeArithCfg(t, config.ArithmeticSpacingNormalize)
+	in := "do $$\nbegin\n  alter table t alter b set statistics -1;\n  create sequence s minvalue -5 increment -1;\n  select * from b_star* x;\n  perform a+1, b*c;\nend\n$$;\n"
+	got, err := formatter.Format(in, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"set statistics -1;", "minvalue -5 increment -1;", "from b_star* x;", "PERFORM a + 1, b * c;"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in\n%s", want, got)
+		}
 	}
 }

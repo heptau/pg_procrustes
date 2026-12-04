@@ -152,3 +152,14 @@ func canStartOperand(t rawToken) bool {
 	}
 	return false
 }
+
+// arithKnows reports whether a tree was read for the text around offset k, so that pos.arithOps says
+// whether the operator there is a binary one.
+func (p *astPositions) arithKnows(k int) bool {
+	for _, r := range p.arithCovered {
+		if k >= r[0] && k < r[1] {
+			return true
+		}
+	}
+	return false
+}

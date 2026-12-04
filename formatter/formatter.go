@@ -346,6 +346,8 @@ type astPositions struct {
 	pendingAliases       []pendingAlias
 	subselectAliases     map[string]bool // lower-cased aliases of derived tables (FROM (SELECT …) x)
 	functionAliases      map[string]bool // lower-cased aliases of table functions (FROM unnest(…) AS a(x, y))
+	arithOps             map[int]bool    // operators of the binary arithmetic of the parsed text (A_Expr)
+	arithCovered         [][2]int        // the ranges of the text a tree was read for (arithOps is complete there)
 	typeLocs             []typeLoc       // TypeName nodes (resolved to pos.types by resolveTypes)
 	types                map[int]bool    // tokens that are the name of a built-in data type (`a name`, `x::regclass`)
 	sortByDefaultLocs    []int
@@ -1994,15 +1996,11 @@ func formatParsedVars(sql string, cfg *config.Config, parsed *pg_query.ParseResu
 	arithStart, arithEnd := map[int]bool{}, map[int]bool{}
 	if cfg.ArithmeticSpacing == config.ArithmeticSpacingNormalize || cfg.ArithmeticSpacing == config.ArithmeticSpacingCompact {
 		arithStart, arithEnd = binaryArithmetic(tokens)
-		if parsed != nil {
-			// the tree knows which of them are operators (a sign, `t*` of an inheritance are not)
-			ops := map[int]bool{}
-			astBinaryArithmetic(parsed.ProtoReflect(), ops)
-			for k := range arithStart {
-				if !ops[k] {
-					delete(arithStart, k)
-					delete(arithEnd, k+1) // (the operators are one character)
-				}
+		// where a tree was read, it knows which of them are operators (a sign, `t*` of an inheritance are not)
+		for k := range arithStart {
+			if pos.arithKnows(k) && !pos.arithOps[k] {
+				delete(arithStart, k)
+				delete(arithEnd, k+1) // (the operators are one character)
 			}
 		}
 	}
@@ -2410,6 +2408,9 @@ func collectASTPositions(sql string, result *pg_query.ParseResult) *astPositions
 		}
 	}
 	collectTypeNames(result.ProtoReflect(), pos)
+	pos.arithOps = map[int]bool{}
+	astBinaryArithmetic(result.ProtoReflect(), pos.arithOps)
+	pos.arithCovered = [][2]int{{0, len(sql)}}
 	return pos
 }
 
@@ -2612,6 +2613,15 @@ func (p *astPositions) mergeShifted(src *astPositions, off int) {
 	}
 	for _, tl := range src.typeLocs {
 		p.typeLocs = append(p.typeLocs, typeLoc{loc: tl.loc + off})
+	}
+	for k := range src.arithOps {
+		if p.arithOps == nil {
+			p.arithOps = map[int]bool{}
+		}
+		p.arithOps[k+off] = true
+	}
+	for _, r := range src.arithCovered {
+		p.arithCovered = append(p.arithCovered, [2]int{r[0] + off, r[1] + off})
 	}
 	for n := range src.subselectAliases {
 		p.subselectAliases[n] = true
@@ -3444,10 +3454,22 @@ func formatDollarQuoted(s string, cfg *config.Config, vars map[string]bool) (str
 	cfgInner.OwnLineParen = cfg.OwnLineParen || cfg.Layout.ParenIndent.Open == config.ParenOpenOwnLine
 	cfgInner.BodyIndentUnit = indentUnitFromCfg(cfg)
 	vars = plpgsqlVarNames(body, vars)
-	formatted, err := formatBody(body, &cfgInner, vars)
-	if err != nil {
-		formatted = body
+	// With body_indent set for a SQL body, the blanks right after the opening delimiter (`$$ select …`)
+	// are the indentation of its first line, no spacing between tokens: inline_spacing must not
+	// collapse them (the body indent measures the other lines against them, so they moved by a blank
+	// on every run). Without body_indent they are inline spacing like any other.
+	lead := ""
+	if !isPLpgSQLBody(body) && dqCfg.SQL.BodyIndent != config.BodyIndentPreserve && dqCfg.SQL.BodyIndent != "" {
+		lead = body[:len(body)-len(strings.TrimLeft(body, " \t"))]
+		if rest := body[len(lead):]; rest == "" || rest[0] == '\n' || rest[0] == '\r' {
+			lead = ""
+		}
 	}
+	formatted, err := formatBody(body[len(lead):], &cfgInner, vars)
+	if err != nil {
+		formatted = body[len(lead):]
+	}
+	formatted = lead + formatted
 
 	var resultBody string
 	if oneLineBody {

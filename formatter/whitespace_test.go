@@ -853,3 +853,46 @@ func TestBodyIndentKeepsMultiLineStringOnTheBeginLine(t *testing.T) {
 		}
 	}
 }
+
+// body_indent: indent with a SQL body that starts on the line of the opening $$: the first line is
+// indented like the others but does not take part in the minimum they are measured against (a
+// space rule collapsed its blanks, so the other lines moved by one blank on every run).
+func TestSQLBodyIndentStableWhenBodyStartsBesideDelimiter(t *testing.T) {
+	c := wsCfg(t, func(c *config.Config) {
+		c.Layout.DollarQuote.SQL.BodyIndent = config.BodyIndentIndent
+		c.InlineSpacing = config.InlineSpacingNormalize
+	})
+	in := "CREATE FUNCTION f(uuid) RETURNS varbit AS\n$$ SELECT ('x' || substr($1::text, 15, 4) ||\n           substr($1::text, 1, 8))::bit(80)\n          & x'0FFF' $$\nLANGUAGE SQL;\n"
+	first, err := formatter.Format(in, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := formatter.Format(first, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first != second {
+		t.Errorf("not idempotent:\n%s\n--\n%s", first, second)
+	}
+}
+
+// The continuation of an ALTER TABLE action (a column constraint on the line after ADD COLUMN),
+// indented with a tab inside a PL/pgSQL body: the lines are moved onto the action indent, no mix of
+// blanks and a tab is left that the next run reads as another indent.
+func TestAlterTableActionContinuationUnderTabsStable(t *testing.T) {
+	for _, brk := range []config.BreakMode{config.BreakAlways, config.BreakAuto} {
+		c := wsCfg(t, func(c *config.Config) { c.Layout.DDL.AlterTable.Break = brk })
+		in := "DO $$\nBEGIN\n\tIF NOT EXISTS (SELECT 1) THEN\n\t\tALTER TABLE s.t\n\t\t\tADD COLUMN a TEXT NOT NULL DEFAULT 'x'\n\t\t\tCONSTRAINT t_a_chk CHECK (a IN ('x', 'y'));\n\tEND IF;\nEND\n$$;\n"
+		first, err := formatter.Format(in, c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		second, err := formatter.Format(first, c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if first != second {
+			t.Errorf("break %s: not idempotent:\n%q\n--\n%q", brk, first, second)
+		}
+	}
+}

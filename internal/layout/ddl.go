@@ -257,10 +257,12 @@ func reindentContinuation(item, indent string) string {
 		}
 		return item
 	}
-	shift := indent[:len(indent)-least]
+	// fewer characters than the indent: the lines are moved onto it (what they have in front of them, a
+	// tab perhaps, is no part of it: indent[:n] + "\t" would be another text on the next run, when the
+	// two characters count as the indent)
 	for j := 1; j < len(parts); j++ {
 		if trimSQLSpace(parts[j]) != "" {
-			parts[j] = shift + parts[j]
+			parts[j] = indent + parts[j][least:]
 		}
 	}
 	return strings.Join(parts, "\n")
