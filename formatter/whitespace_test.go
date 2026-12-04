@@ -896,3 +896,41 @@ func TestAlterTableActionContinuationUnderTabsStable(t *testing.T) {
 		}
 	}
 }
+
+// INSERT INTO t WITH x AS (select …) select …: the "(" of the CTE is no column list of the INSERT,
+// so its body is not split at the commas like one (it came out at another indent on the next run).
+func TestInsertWithCTEIsNoColumnList(t *testing.T) {
+	c := wsCfg(t, func(c *config.Config) {
+		c.Layout.Clauses.Break = config.BreakAlways
+		c.Layout.Content.Break = config.BreakAlways
+		c.Layout.Subquery.Break = config.BreakNever
+	})
+	for _, in := range []string{
+		"INSERT INTO t\nWITH x AS\n(\n    SELECT 'a' AS c1,\n           'b' AS c2\n),\na AS\n(\n    SELECT c1 FROM x\n)\nSELECT c1 FROM a;\n",
+		"INSERT INTO t WITH x AS (SELECT 1 AS c1, 2 AS c2) SELECT c1 FROM x;\n",
+		"INSERT INTO t (SELECT 1 AS c1, 2 AS c2);\n",
+	} {
+		first, err := formatter.Format(in, c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		second, err := formatter.Format(first, c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if first != second {
+			t.Errorf("not idempotent:\n%s\n--\n%s", first, second)
+		}
+		if strings.Contains(first, "1 AS c1,\n") || strings.Contains(first, "'a' AS c1,\n") {
+			t.Errorf("the body of the subquery was split like a column list:\n%s", first)
+		}
+	}
+	// a real column list is still one item per line
+	got, err := formatter.Format("INSERT INTO t (a, b) VALUES (1, 2);\n", c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "a,\n") {
+		t.Errorf("column list not broken:\n%s", got)
+	}
+}

@@ -2735,8 +2735,23 @@ func findInsertColumnParen(tokens []rawTok, from, to int) (int, int) {
 	depth := 0
 	for i := from; i < to; i++ {
 		t := tokens[i].text
+		if depth == 0 {
+			// `INSERT INTO t WITH x AS (select …) select …`, `INSERT INTO t SELECT (…)`: what stands
+			// between the table and a "(" is a query, so the "(" is no column list
+			switch strings.ToLower(t) {
+			case "with", "select", "values", "table", "default":
+				return -1, -1
+			}
+		}
 		if t == "(" {
 			if depth == 0 {
+				if n := i + 1; n < to {
+					// (`INSERT INTO t (select …)`: a query in parentheses, no column list)
+					switch strings.ToLower(tokens[n].text) {
+					case "select", "with", "values", "table":
+						return -1, -1
+					}
+				}
 				// Found the column list opening paren; now find its matching close.
 				for j := i + 1; j < to; j++ {
 					switch tokens[j].text {
