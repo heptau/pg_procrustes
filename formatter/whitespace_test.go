@@ -934,3 +934,59 @@ func TestInsertWithCTEIsNoColumnList(t *testing.T) {
 		t.Errorf("column list not broken:\n%s", got)
 	}
 }
+
+// case.*.body_break: never puts the statement of a branch on the line of its THEN. That statement is
+// no line-start statement for the layout (it follows words), so one that stood on its own line must not
+// be laid out as one either: align_set padded its `=`, and the next run, which sees the statement after
+// THEN, took the padding off (inline_spacing: normalize) without laying it out again.
+func TestCaseBodyNeverStaysStableWithAlignSet(t *testing.T) {
+	c := wsCfg(t, func(c *config.Config) {
+		c.InlineSpacing = config.InlineSpacingNormalize
+		c.Layout.Clauses.Break = config.BreakAlways
+		c.Layout.Content.Break = config.BreakAlways
+		c.Layout.Content.AlignSet = config.AlignItemsAlign
+		c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.BodyBreak = config.BreakNever
+	})
+	in := "CREATE FUNCTION f() RETURNS trigger LANGUAGE plpgsql AS $$\nBEGIN\n    CASE TG_OP\n        WHEN 'UPDATE' THEN\n            UPDATE t\n            SET a = NEW.a,\n                long_column_name = NEW.b,\n                c = NEW.c\n            WHERE id = OLD.id;\n    END CASE;\n    RETURN NEW;\nEND\n$$;\n"
+	first, err := formatter.Format(in, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := formatter.Format(first, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first != second {
+		t.Errorf("not idempotent:\n%s\n--\n%s", first, second)
+	}
+}
+
+// A block comment between the comma and the code of an item (`,/* c */ x AS y`) goes to a line of its
+// own above the comma line; the item is the code behind it for the alignment (it was left out while
+// the comment stood in it, and aligned with the others by the next run), and a comment line below an
+// item is no second line of it (its alignment padding was taken off).
+func TestAlignedItemsWithCommentsAreStable(t *testing.T) {
+	selectIn := "SELECT\n        c.id_client::bigint                        AS client_id\n    ,   cah.client_action_history_time::date       AS registration_date\n    ,   COALESCE(ci.client_tag,'')::varchar        AS promo_code\n    ,/* about the next */'na.'::varchar    AS btag_code\n    ,   COALESCE(id_client_patron,0)::bigint       AS client_id_parent\nFROM clients c;\n"
+	setIn := "UPDATE t\nSET\n        a = 1\n    ,/* about the next */ long_column_name = 2\n    ,   c = 3\nWHERE id = 1;\n"
+	for _, brk := range []config.BreakMode{config.BreakAlways, config.BreakAuto} {
+		c := wsCfg(t, func(c *config.Config) {
+			c.Layout.Clauses.Break = config.BreakAuto
+			c.Layout.Content.Break = brk
+			c.Layout.Content.AlignAliases = config.AlignItemsAlign
+			c.Layout.Content.AlignSet = config.AlignItemsAlign
+		})
+		for name, in := range map[string]string{"select": selectIn, "set": setIn} {
+			first, err := formatter.Format(in, c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			second, err := formatter.Format(first, c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if first != second {
+				t.Errorf("%s, content.break %s: not idempotent:\n%s\n--\n%s", name, brk, first, second)
+			}
+		}
+	}
+}

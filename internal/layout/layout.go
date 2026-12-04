@@ -1172,13 +1172,17 @@ func rebuildStatement(sql string, tokens []rawTok, stmt statement, cfg *config.L
 		if contentFirstItem != config.FirstItemInline {
 			switch {
 			case cl.kind == clauseSelect && cfg.Content.AlignAliases == config.AlignItemsAlign:
-				items = alignItems(items, "as", runeLen(contentIndent), wrapLimit(cfg), cfg.CommaSpacing == config.CommaSpacingCompact, subqueryMode(cfg) == config.BreakAlways || subqueryMode(cfg) == config.BreakAuto)
+				items = withLeadingCommentsApart(items, commaStart, func(it []string) []string {
+					return alignItems(it, "as", runeLen(contentIndent), wrapLimit(cfg), cfg.CommaSpacing == config.CommaSpacingCompact, subqueryMode(cfg) == config.BreakAlways || subqueryMode(cfg) == config.BreakAuto)
+				})
 			case cl.kind == clauseSelect && cfg.Content.AlignAliases == config.AlignItemsNone:
-				items = unpadItems(items, "as")
+				items = withLeadingCommentsApart(items, commaStart, func(it []string) []string { return unpadItems(it, "as") })
 			case cl.kind == clauseSet && cfg.Content.AlignSet == config.AlignItemsAlign:
-				items = alignItems(items, "=", runeLen(contentIndent), wrapLimit(cfg), cfg.CommaSpacing == config.CommaSpacingCompact, subqueryMode(cfg) == config.BreakAlways || subqueryMode(cfg) == config.BreakAuto)
+				items = withLeadingCommentsApart(items, commaStart, func(it []string) []string {
+					return alignItems(it, "=", runeLen(contentIndent), wrapLimit(cfg), cfg.CommaSpacing == config.CommaSpacingCompact, subqueryMode(cfg) == config.BreakAlways || subqueryMode(cfg) == config.BreakAuto)
+				})
 			case cl.kind == clauseSet && cfg.Content.AlignSet == config.AlignItemsNone:
-				items = unpadItems(items, "=")
+				items = withLeadingCommentsApart(items, commaStart, func(it []string) []string { return unpadItems(it, "=") })
 			}
 		}
 		// lineIndent is the indent of line ii: with comma_position: start the comma sits
@@ -1782,7 +1786,9 @@ func wrapLimit(cfg *config.LayoutConfig) int {
 
 // collapseAlignedPadding undoes the alignment padding of an item that ended up on several lines.
 func collapseAlignedPadding(item string, kind clauseKind, cfg *config.LayoutConfig) string {
-	if !strings.Contains(item, "\n") {
+	// (whole comment lines in front of or behind the code are no lines of it: an item with a comment
+	// line below it is still the one line it was aligned as)
+	if _, code, _ := splitCommentLines(item); !strings.Contains(code, "\n") {
 		return item
 	}
 	switch {

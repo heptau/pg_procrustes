@@ -155,3 +155,50 @@ func collapseSeparatorPadding(item, sep string) string {
 }
 
 var alignSubqueryOpen = regexp.MustCompile(`(?i)\(\s*(select|with|values)\b`)
+
+// withLeadingCommentsApart runs f (alignItems, unpadItems) on the items with the comments in front
+// of the code of each item but the first set aside, and puts them back. With comma_position: start
+// those comments go to lines of their own above the comma line (writeLeadingComments), so the item
+// is the code behind them — a `/* c */ x AS y` that f left out because of the comment was one the next
+// run, which finds the comment on a line of its own, aligned with the others.
+func withLeadingCommentsApart(items []string, commaStart bool, f func([]string) []string) []string {
+	if !commaStart {
+		return f(items)
+	}
+	leads := make([]string, len(items))
+	rest := make([]string, len(items))
+	for i, it := range items {
+		rest[i] = it
+		if i == 0 {
+			continue
+		}
+		if cut := leadingCommentsEnd(it); cut > 0 {
+			leads[i], rest[i] = it[:cut], it[cut:]
+		}
+	}
+	out := f(rest)
+	for i := range out {
+		out[i] = leads[i] + out[i]
+	}
+	return out
+}
+
+// leadingCommentsEnd is the offset of the first token of item that is no comment (what
+// writeLeadingComments cuts at), 0 when the item does not start with a comment.
+func leadingCommentsEnd(item string) int {
+	res, err := pg_query.Scan(item)
+	if err != nil {
+		return 0
+	}
+	for _, t := range res.Tokens {
+		text := item[t.Start:t.End]
+		if strings.HasPrefix(text, "--") || strings.HasPrefix(text, "/*") {
+			continue
+		}
+		if trimSQLSpace(item[:t.Start]) == "" {
+			return 0
+		}
+		return int(t.Start)
+	}
+	return 0
+}
