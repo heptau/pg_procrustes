@@ -7,9 +7,7 @@ import (
 
 func TestPairwiseCoversEveryPairDeterministically(t *testing.T) {
 	s := &Space{Values: map[string][]any{}}
-	for _, k := range []string{"a", "b", "c", "d", "e.f", "e.g"} {
-		s.Keys = append(s.Keys, k)
-	}
+	s.Keys = append(s.Keys, []string{"a", "b", "c", "d", "e.f", "e.g"}...)
 	s.Values["a"] = []any{"x", "y"}
 	s.Values["b"] = []any{"x", "y", "z"}
 	s.Values["c"] = []any{1, 2, 3, 4}

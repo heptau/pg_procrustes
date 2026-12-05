@@ -40,7 +40,7 @@ func LoadSpace(path string) (*Space, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	s := &Space{Values: map[string][]any{}}
 	type level struct {
 		ind int
@@ -142,7 +142,7 @@ func (a Assignment) Config() (*config.Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer os.Remove(f.Name())
+	defer func() { _ = os.Remove(f.Name()) }()
 	_, werr := f.Write(a.YAML())
 	if cerr := f.Close(); werr == nil {
 		werr = cerr
