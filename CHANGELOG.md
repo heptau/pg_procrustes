@@ -5,6 +5,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-12-05
+
 ### Added
 
 - `output_check: fail | skip | off` (default `fail`, `--output-check`): after formatting, the parse tree of the result — made by PostgreSQL's own parser — is compared with that of the input, positions aside; if they differ, `Format` returns an `OutputChangedError` naming the statement and the difference (e.g. `/SelectStmt/…/A_Const: 'x⏎  y' → 'x⏎    y'`) and nothing is written, so a formatter bug can no longer change what the SQL means. `skip` does the comparison per statement: the statement that would change is left as written and reported as a warning (`SyntaxError.Warning`, a warning in the CLI and in the editor), the rest of the file is formatted. Function bodies are compared too (`ParsePlPgSqlToJSON` for PL/pgSQL, each query in it as a tree; code the PL/pgSQL parser rejects, which needs a catalog, by its constants). Spellings that an option rewrites on purpose are accepted only while that option is on (`order_asc`, `data_types.form`, `not_in`, `schema_qualification: remove_public`). The option sweep checks the tree for every config now, not only for those that rewrite no tokens. Tests in `formatter/verify_test.go` The Config Builder offers it (General group, all languages).
