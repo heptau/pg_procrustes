@@ -48,19 +48,40 @@
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "pg_procrustes",
-    "alternateName": "pg-procrustes",
-    "description": "A fast, flexible PostgreSQL SQL formatter in Go. Driven by the native PostgreSQL parser, it reformats SQL files according to a declarative YAML configuration.",
-    "url": "https://pg_procrustes.80.cz/",
-    "downloadUrl": "https://github.com/heptau/pg_procrustes/releases",
-    "applicationCategory": "DeveloperApplication",
-    "operatingSystem": "macOS, Linux, Windows",
-    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-    "license": "https://opensource.org/licenses/MIT",
-    "codeRepository": "https://github.com/heptau/pg_procrustes",
-    "programmingLanguage": "Go",
-    "keywords": "PostgreSQL, SQL formatter, SQL linter, PL/pgSQL, Go"
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://pg_procrustes.80.cz/#website",
+        "url": "https://pg_procrustes.80.cz/",
+        "name": "pg_procrustes",
+        "alternateName": "pg-procrustes",
+        "description": "Website and documentation of pg_procrustes, a PostgreSQL SQL formatter written in Go.",
+        "inLanguage": "en",
+        "about": { "@id": "https://pg_procrustes.80.cz/#software" },
+        "publisher": { "@type": "Person", "name": "Zbyněk Vanžura", "url": "https://github.com/heptau" }
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://pg_procrustes.80.cz/#software",
+        "name": "pg_procrustes",
+        "alternateName": "pg-procrustes",
+        "description": "A fast, flexible PostgreSQL SQL formatter in Go. Driven by the native PostgreSQL parser, it reformats SQL files according to a declarative YAML configuration.",
+        "url": "https://pg_procrustes.80.cz/",
+        "image": "https://pg_procrustes.80.cz/icon-512.png",
+        "applicationCategory": "DeveloperApplication",
+        "applicationSubCategory": "SQL formatter",
+        "operatingSystem": "macOS, Linux, Windows",
+        "downloadUrl": "https://github.com/heptau/pg_procrustes/releases/latest",
+        "installUrl": "https://github.com/heptau/pg_procrustes/releases/latest",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "license": "https://opensource.org/licenses/MIT",
+        "isAccessibleForFree": true,
+        "codeRepository": "https://github.com/heptau/pg_procrustes",
+        "programmingLanguage": "Go",
+        "keywords": "PostgreSQL, SQL formatter, SQL linter, PL/pgSQL, Go",
+        "isPartOf": { "@id": "https://pg_procrustes.80.cz/#website" }
+      }
+    ]
   }
   </script>
 

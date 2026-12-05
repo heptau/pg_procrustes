@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Website (`docs/index.html`): the JSON-LD in `<head>` is now a `@graph` of `WebSite` and `SoftwareApplication` (linked by `@id`; adds image, latest-release download/install URL, `isAccessibleForFree`); `docs/config-builder.html` refers to them by `@id`.
+
 ## [0.7.0] — 2026-12-05
 
 ### Added
