@@ -34,6 +34,27 @@ window.CB_OPTIONS = {
      }
     },
     {
+     "key": "output_check",
+     "label": "Output check",
+     "type": "select",
+     "def": "fail",
+     "desc": "After formatting, the parse tree of the result (made by PostgreSQL's own parser) is compared with that of the input. If they differ the formatter would have changed what the SQL means. fail writes nothing and reports the statement and the difference as file:line:col (exit 1; this is a bug of pg_procrustes, please report it). skip formats the statements whose tree stays the same and leaves the others exactly as written, with a warning. off does no comparison. Spellings an option rewrites on purpose (order_asc, data_types.form, not_in, schema_qualification) are accepted while that option is on.",
+     "values": [
+      [
+       "fail",
+       "refuse a result with another parse tree"
+      ],
+      [
+       "skip",
+       "leave changed statements as written"
+      ],
+      [
+       "off",
+       "no comparison"
+      ]
+     ]
+    },
+    {
      "key": "line_endings",
      "label": "Line endings",
      "type": "select",

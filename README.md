@@ -331,6 +331,18 @@ insert into t values
 
 It also works between the statements of a function body. Put the directives between statements: a region that cuts a statement in two leaves SQL that does not parse (see `syntax_errors`).
 
+### The output check
+
+Before anything is written, pg_procrustes parses the input and the formatted result with PostgreSQL's own parser and compares the two parse trees (function bodies too: PL/pgSQL through its own parser). If they differ, the formatter would have changed what the SQL **means**, so it writes nothing, reports the statement and the difference as `file:line:col` and exits with status 1. A failure of this check is always a bug of pg_procrustes — please [report it](https://github.com/heptau/pg_procrustes/issues) with the statement. Rewrites an option asks for on purpose (`order_asc`, `data_types.form`, `not_in`, `schema_qualification`) are not counted as a change while that option is on.
+
+`output_check` (or `--output-check` for one run) chooses what happens:
+
+| Value | Effect |
+|---|---|
+| `fail` (default) | refuse a file whose result would have another tree; nothing is written |
+| `skip` | format every statement whose result keeps its tree, leave the others exactly as written and warn about them — good for editors and for a run over many files |
+| `off` | no comparison (the previous behaviour) |
+
 ## Configuration
 
 For every file pg_procrustes looks for `.pg_procrustes.yaml` in **the file's own directory** and then in each parent up to the filesystem root, so the result does not depend on where you run the program (several files in different projects, each with its own config, work in one call). For text on stdin, `--stdin-filepath path/to/file.sql` names the file the text belongs to (the file need not exist); without it the lookup starts in the current directory. When no file's directory has a config, the search continues from the current directory. Specify a custom path with `-c path/to/config.yaml` — it applies to everything (the file must exist). All settings default to `preserve` (no change). An option that does not exist (a typo such as `keywordz:` or `casee: upper`) is an error that names the file, the line and the option — it is never silently ignored.
@@ -1014,6 +1026,10 @@ Only blocks tagged as `$$ … $$ LANGUAGE plpgsql` (or `LANGUAGE plpgsql` anywhe
 **Formatter returns an error on valid SQL**
 
 pg_procrustes uses the native PostgreSQL parser (`libpg_query`). SQL that the parser rejects — including some procedural extensions or very new syntax — cannot be formatted. Please open an issue with a minimal reproducer.
+
+**`output changed the parse tree` / the file is not written**
+
+The output check (see *The output check*) found that formatting would have changed what a statement means. This is a formatter bug. Run with `--output-check skip` to format everything else and leave that statement as written, or `--output-check off` to turn the check off for one run, and report the statement.
 
 **Output is not idempotent**
 
