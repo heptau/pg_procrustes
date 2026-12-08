@@ -3,9 +3,11 @@ package config
 import (
 	"archive/zip"
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -120,7 +122,21 @@ func InstallTemplates(src, dest string) ([]InstalledTemplate, error) {
 func readTemplateSource(src string) (map[string][]byte, error) {
 	switch {
 	case strings.HasPrefix(src, "https://") || strings.HasPrefix(src, "http://"):
-		client := &http.Client{Timeout: 30 * time.Second}
+		// Templates become configuration: plain http would let anyone on the path swap them,
+		// so only https (and http to the local machine, for testing) is accepted, also
+		// after a redirect.
+		if err := checkTemplateURL(src); err != nil {
+			return nil, err
+		}
+		client := &http.Client{
+			Timeout: 30 * time.Second,
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				if len(via) >= 10 {
+					return errors.New("too many redirects")
+				}
+				return checkTemplateURL(req.URL.String())
+			},
+		}
 		resp, err := client.Get(src)
 		if err != nil {
 			return nil, fmt.Errorf("download %s: %w", src, err)
@@ -175,6 +191,24 @@ func readTemplateSource(src string) (map[string][]byte, error) {
 		return nil, err
 	}
 	return readTemplateZip(data)
+}
+
+// checkTemplateURL accepts https URLs and http URLs that point at the local machine.
+func checkTemplateURL(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return fmt.Errorf("bad URL %q: %w", raw, err)
+	}
+	if u.Scheme == "https" {
+		return nil
+	}
+	if u.Scheme == "http" {
+		switch u.Hostname() {
+		case "localhost", "127.0.0.1", "::1":
+			return nil
+		}
+	}
+	return fmt.Errorf("refusing to download templates from %s: only https is allowed (http only for localhost)", raw)
 }
 
 func readLimited(p string) ([]byte, error) {

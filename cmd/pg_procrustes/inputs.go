@@ -179,6 +179,11 @@ func globStar(pattern string) (string, []string, error) {
 // matchSegments matches the path segments name against the pattern segments pat, where **
 // matches zero or more segments.
 func matchSegments(pat, name []string) bool {
+	// Consecutive ** are one **; without this a pattern like **/**/**/**/x.sql takes
+	// exponential time on a deep tree.
+	for len(pat) > 1 && pat[0] == "**" && pat[1] == "**" {
+		pat = pat[1:]
+	}
 	if len(pat) == 0 {
 		return len(name) == 0
 	}

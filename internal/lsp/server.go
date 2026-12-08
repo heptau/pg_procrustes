@@ -127,7 +127,7 @@ func Serve(in io.Reader, out io.Writer, opts Options) int {
 			s.replyError(json.RawMessage("null"), codeParseError, "parse error: "+err.Error())
 			continue
 		}
-		s.handle(&m)
+		s.safeHandle(&m)
 		if s.exited {
 			return s.exitCode
 		}
@@ -168,12 +168,23 @@ func readFrame(br *bufio.Reader) ([]byte, error) {
 			length = n
 		}
 	}
-	body := make([]byte, length)
-	if _, err := io.ReadFull(br, body); err != nil {
+	if length > maxFrameBytes {
+		return nil, fmt.Errorf("Content-Length %d exceeds the limit of %d bytes", length, maxFrameBytes)
+	}
+	// Read through a LimitReader instead of allocating Content-Length bytes up front, so a
+	// header that promises more than the peer sends cannot reserve that memory.
+	body, err := io.ReadAll(io.LimitReader(br, int64(length)))
+	if err != nil {
 		return nil, err
+	}
+	if len(body) < length {
+		return nil, io.ErrUnexpectedEOF
 	}
 	return body, nil
 }
+
+// maxFrameBytes bounds one message (a whole document travels in it).
+const maxFrameBytes = 256 << 20
 
 func (s *server) send(v any) {
 	data, err := json.Marshal(v)
@@ -217,6 +228,20 @@ func (s *server) notify(method string, params any) {
 
 func (s *server) showMessage(typ int, text string) {
 	s.notify("window/showMessage", map[string]any{"type": typ, "message": text})
+}
+
+// safeHandle runs handle and turns a panic (a formatter bug on odd input) into an error
+// reply, so one bad document does not take the whole language server down.
+func (s *server) safeHandle(m *message) {
+	defer func() {
+		if r := recover(); r != nil {
+			_, _ = fmt.Fprintf(s.opts.Log, "pg_procrustes lsp: panic in %s: %v\n", m.Method, r)
+			if m.ID != nil && m.Method != "" {
+				s.replyError(m.ID, codeInternalError, fmt.Sprintf("internal error: %v", r))
+			}
+		}
+	}()
+	s.handle(m)
 }
 
 func (s *server) handle(m *message) {

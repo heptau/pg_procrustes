@@ -9,6 +9,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Website (`docs/index.html`): the JSON-LD in `<head>` is now a `@graph` of `WebSite` and `SoftwareApplication` (linked by `@id`; adds image, latest-release download/install URL, `isAccessibleForFree`); `docs/config-builder.html` refers to them by `@id`.
 
+### Fixed
+
+- Hardening found in a review: the LSP server no longer allocates `Content-Length` bytes up front (a huge or lying header crashed it; frames are limited to 256 MiB and read incrementally) and turns a panic while handling one request into an error reply instead of exiting; `-w` writes through a temporary file and a rename (`writeFileAtomic`), so a crash or full disk cannot leave a truncated source file; `--install-templates` / `--templates-from` accept only `https://` URLs (`http://` only for localhost), also after redirects; repeated `**` in an input pattern no longer takes exponential time; the release workflow no longer ignores a failed asset upload (`|| true`). Tests: `internal/lsp/frame_test.go`, `config/install_url_test.go`, `cmd/pg_procrustes/atomic_test.go`
+
 ## [0.7.0] — 2026-12-05
 
 ### Added

@@ -87,7 +87,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION="${{ needs.prepare.outputs.version }}"
-          gh release upload "v${VERSION}" dist/pg_procrustes-${VERSION}-${{ matrix.os }}-${{ matrix.arch }}* || true
+          gh release upload "v${VERSION}" dist/pg_procrustes-${VERSION}-${{ matrix.os }}-${{ matrix.arch }}*
 
       - name: Upload artifact (for Homebrew step)
         uses: actions/upload-artifact@v4

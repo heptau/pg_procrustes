@@ -405,7 +405,7 @@ func main() {
 					continue
 				}
 			}
-			if err := os.WriteFile(path, []byte(out), info.Mode()); err != nil {
+			if err := writeFileAtomic(path, []byte(out), info.Mode()); err != nil {
 				fmt.Fprintf(os.Stderr, "pg_procrustes: %s: %v\n", path, err)
 				exitCode = 1
 				continue
@@ -415,6 +415,35 @@ func main() {
 		}
 	}
 	os.Exit(exitCode)
+}
+
+// writeFileAtomic replaces path with data through a temporary file in the same directory
+// and a rename, so a crash or a full disk never leaves a truncated source file. A symlink
+// is followed (its target is replaced, the link stays).
+func writeFileAtomic(path string, data []byte, mode os.FileMode) error {
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		path = real
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".pg_procrustes-*")
+	if err != nil {
+		return err
+	}
+	name := tmp.Name()
+	_, werr := tmp.Write(data)
+	cerr := tmp.Close()
+	if werr == nil {
+		werr = cerr
+	}
+	if werr == nil {
+		werr = os.Chmod(name, mode.Perm())
+	}
+	if werr == nil {
+		werr = os.Rename(name, path)
+	}
+	if werr != nil {
+		_ = os.Remove(name)
+	}
+	return werr
 }
 
 // outDirClash finds two inputs that would be written to the same file below outDir.
