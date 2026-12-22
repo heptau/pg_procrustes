@@ -9,8 +9,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Website (`docs/index.html`): the JSON-LD in `<head>` is now a `@graph` of `WebSite` and `SoftwareApplication` (linked by `@id`; adds image, latest-release download/install URL, `isAccessibleForFree`); `docs/config-builder.html` refers to them by `@id`.
 
+- `--backup` never replaces an existing backup: the new one is written as `query.sql.bak.1`, `.2`, …, so a second run keeps the original saved by the first, and a symlink at the backup's name is not written through.
+- Dependencies: `pg_query_go` 6.1.0 → 6.2.5 (`arg_location`, a position field it adds to the parse tree, is ignored by `output_check`), `protobuf` 1.33.0 → 1.36.12; building from source needs Go 1.23. VS Code extension: `minimatch` 11.0.21, `parse5` 8.1.1; Zed extension: `serde_json` 1.0.157, `url` 2.5.9 (known vulnerabilities).
+
+### Security
+
+- Release binaries are built with the current stable Go instead of Go 1.22 (the version of `go.mod`), whose standard library no longer gets security fixes; CI runs `govulncheck`, and Dependabot watches the Go, npm, Cargo and GitHub Actions dependencies.
+- A config whose templates name each other repeatedly could take exponential time and memory (also in the LSP server); at most 100 template files are read for one config now.
+
 ### Fixed
 
+- CI: the formatting check ran `gofmt -l ./...`, which is an error that the step ignored; it is `gofmt -l .` now.
 - Hardening found in a review: the LSP server no longer allocates `Content-Length` bytes up front (a huge or lying header crashed it; frames are limited to 256 MiB and read incrementally) and turns a panic while handling one request into an error reply instead of exiting; `-w` writes through a temporary file and a rename (`writeFileAtomic`), so a crash or full disk cannot leave a truncated source file; `--install-templates` / `--templates-from` accept only `https://` URLs (`http://` only for localhost), also after redirects; repeated `**` in an input pattern no longer takes exponential time; the release workflow no longer ignores a failed asset upload (`|| true`). Tests: `internal/lsp/frame_test.go`, `config/install_url_test.go`, `cmd/pg_procrustes/atomic_test.go`
 
 ## [0.7.0] — 2026-12-05

@@ -128,6 +128,11 @@ func mergeMaps(dst, src map[string]any) {
 	}
 }
 
+// maxTemplateLoads bounds the files read for one config. Templates may name templates, so a few
+// small files that each name the next one twice would otherwise be read an exponential number of
+// times.
+const maxTemplateLoads = 100
+
 // loadMerged reads path (data is its content), applies the templates it names and then its
 // own settings. files collects every file read, in the order they are applied.
 func loadMerged(path string, data []byte, stack []string, files *[]string) (map[string]any, error) {
@@ -141,6 +146,9 @@ func loadMerged(path string, data []byte, stack []string, files *[]string) (map[
 		}
 	}
 	stack = append(stack, abs)
+	if len(*files)+len(stack) > maxTemplateLoads {
+		return nil, fmt.Errorf("%s: more than %d template files to read (templates that name each other repeatedly?)", path, maxTemplateLoads)
+	}
 
 	var own map[string]any
 	if err := yaml.Unmarshal(data, &own); err != nil {

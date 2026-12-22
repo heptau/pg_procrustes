@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -195,5 +196,20 @@ func TestReferenceConfigIsCurrent(t *testing.T) {
 	dec.KnownFields(true)
 	if err := dec.Decode(defaultConfig()); err != nil {
 		t.Errorf("%s names an option the program does not have: %v", path, err)
+	}
+}
+
+func TestTemplatesNamedRepeatedlyAreBounded(t *testing.T) {
+	dir := t.TempDir()
+	for i := 0; i < 30; i++ {
+		write(t, dir, fmt.Sprintf("t%d.yaml", i), fmt.Sprintf("template: [./t%d.yaml, ./t%d.yaml]\n", i+1, i+1))
+	}
+	write(t, dir, "t30.yaml", "keywords:\n  case: upper\n")
+	if _, err := Load(filepath.Join(dir, "t0.yaml")); err == nil || !strings.Contains(err.Error(), "template files") {
+		t.Errorf("exponential templates: %v", err)
+	}
+	// the same template named twice in a small config stays fine
+	if _, err := Load(filepath.Join(dir, "t28.yaml")); err != nil {
+		t.Errorf("small diamond: %v", err)
 	}
 }

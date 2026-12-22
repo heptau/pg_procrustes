@@ -399,7 +399,7 @@ func main() {
 				continue
 			}
 			if backupExt != "" {
-				if err := os.WriteFile(path+backupExt, []byte(src), info.Mode()); err != nil {
+				if err := writeBackup(path+backupExt, []byte(src), info.Mode()); err != nil {
 					fmt.Fprintf(os.Stderr, "pg_procrustes: %s: backup: %v\n", path, err)
 					exitCode = 1
 					continue
@@ -415,6 +415,31 @@ func main() {
 		}
 	}
 	os.Exit(exitCode)
+}
+
+// writeBackup writes data to a new file: name, or name.1, name.2, … when that is taken, so a
+// second run does not replace the original saved by the first. O_EXCL also refuses a symlink
+// at that name instead of writing to the file it points at.
+func writeBackup(name string, data []byte, mode os.FileMode) error {
+	target := name
+	for n := 1; ; n++ {
+		f, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode.Perm())
+		if errors.Is(err, os.ErrExist) {
+			target = fmt.Sprintf("%s.%d", name, n)
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		_, err = f.Write(data)
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+		if err != nil {
+			_ = os.Remove(target)
+		}
+		return err
+	}
 }
 
 // writeFileAtomic replaces path with data through a temporary file in the same directory
@@ -760,6 +785,7 @@ Flags:
                      the file's directory and its parents; then in the working directory and its parents)
   -w                 write result back to source files (in-place)
   --backup[=.ext]    save original before overwriting (requires -w); default extension is .bak
+                     (an existing backup is kept; the new one gets .1, .2, … appended)
   --out-dir <dir>    write formatted files into this directory, keeping their path below the searched
                      directory (cannot be combined with -w)
   --check            exit 1 if any file would be reformatted (CI / pre-commit use)

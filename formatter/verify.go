@@ -180,7 +180,7 @@ func (z treeNorm) topTrees(sql string) ([]any, []string, error) {
 }
 
 // dropKeys are the fields that say where something is in the text.
-var dropKeys = map[string]bool{"location": true, "stmt_location": true, "stmt_len": true, "lineno": true}
+var dropKeys = map[string]bool{"location": true, "arg_location": true, "stmt_location": true, "stmt_len": true, "lineno": true}
 
 // normalizeTree removes the positions from a node and canonicalizes what the formatter may write
 // in another way. stmtText is the text of the whole statement (needed for function bodies).

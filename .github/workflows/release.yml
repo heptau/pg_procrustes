@@ -71,7 +71,10 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          # Not go-version-file: go.mod names the oldest Go that can build the module, and the
+          # standard library of an old Go (it ends up in the binaries) gets no security fixes.
+          go-version: stable
+          check-latest: true
           cache: true
 
       - name: Build archive

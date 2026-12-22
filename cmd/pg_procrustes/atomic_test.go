@@ -63,3 +63,37 @@ func TestMatchSegmentsManyStarsIsFast(t *testing.T) {
 		t.Fatal("exponential backtracking on repeated **")
 	}
 }
+
+func TestWriteBackupKeepsExistingFiles(t *testing.T) {
+	dir := t.TempDir()
+	bak := filepath.Join(dir, "a.sql.bak")
+	for _, text := range []string{"first", "second", "third"} {
+		if err := writeBackup(bak, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, want := range map[string]string{bak: "first", bak + ".1": "second", bak + ".2": "third"} {
+		if got, _ := os.ReadFile(name); string(got) != want {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestWriteBackupDoesNotFollowSymlink(t *testing.T) {
+	dir := t.TempDir()
+	victim := filepath.Join(dir, "victim")
+	bak := filepath.Join(dir, "a.sql.bak")
+	_ = os.WriteFile(victim, []byte("keep"), 0o644)
+	if err := os.Symlink(victim, bak); err != nil {
+		t.Skip("no symlinks")
+	}
+	if err := writeBackup(bak, []byte("new"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(victim); string(got) != "keep" {
+		t.Errorf("the file behind the symlink was overwritten: %q", got)
+	}
+	if got, _ := os.ReadFile(bak + ".1"); string(got) != "new" {
+		t.Errorf("backup = %q", got)
+	}
+}

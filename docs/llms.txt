@@ -29,7 +29,7 @@ A directory argument is searched recursively for `*.sql` (hidden directories and
 - `--check` — exit 1 if any file would change (CI / pre-commit)
 - `--diff` — print unified diff without writing
 - `--syntax-errors <fail|skip|ignore>` — what to do with SQL that does not parse (default `fail`: report `file:line:col`, exit 1; `skip` formats the valid statements and leaves the rest as written)
-- `--backup[=.ext]` — save original before overwriting (requires `-w`)
+- `--backup[=.ext]` — save original before overwriting (requires `-w`); an existing backup is kept, the new one gets `.1`, `.2`, … appended
 - `--out-dir <dir>` — write formatted files to a different directory
 - `--lines <a:b>` — format only the statements that touch those lines of a single file or stdin, copy the rest as written (range formatting)
 - `--stdin-filepath <path>` — with stdin: the path the text belongs to, so the config is looked up from its directory

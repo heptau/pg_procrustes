@@ -293,7 +293,8 @@ pg_procrustes -w --syntax-errors skip migrations/*.sql
 # switch that off for one run
 pg_procrustes -w --output-check off query.sql
 
-# Save original before overwriting (default extension: .bak)
+# Save original before overwriting (default extension: .bak; an existing backup is kept,
+# the new one becomes query.sql.bak.1, .2, …)
 pg_procrustes -w --backup query.sql
 pg_procrustes -w --backup=.orig query.sql
 
@@ -364,7 +365,7 @@ layout:
 ```
 
 - A value with no `/` and no `.yaml` suffix is the **name of an installed template** (`ai` → `ai.yaml`). They live in the [`templates/`](templates) folder of the repository and are installed next to the binary (Homebrew and the release archives do this; `make install` too), so you never need to know where. Lookup order: `$PG_PROCRUSTES_TEMPLATES` (a directory or a `:`-separated list), your user directory (`~/.config/pg_procrustes/templates`, `~/Library/Application Support/pg_procrustes/templates` on macOS, `%AppData%\pg_procrustes\templates` on Windows), then `templates/` next to the binary and `../share/pg_procrustes/templates`.
-- Anything else is a **file**; relative paths are taken from the file that contains the `template:` line, so a shared company template is just a file you keep in a repository of your own (a submodule or a copy works too). Templates are ordinary config files and may use `template:` themselves; cycles are reported as errors.
+- Anything else is a **file**; relative paths are taken from the file that contains the `template:` line, so a shared company template is just a file you keep in a repository of your own (a submodule or a copy works too). Templates are ordinary config files and may use `template:` themselves; cycles are reported as errors, and so is a config that needs more than 100 template files.
 - Maps are merged key by key; any other value, lists such as `exceptions` included, is replaced.
 - `pg_procrustes --list-templates` shows what is installed, `pg_procrustes --print-config` shows the result with every option and the files it was built from.
 
