@@ -11,10 +11,14 @@ permissions:
 
 jobs:
   test:
-    name: Test
-    runs-on: ubuntu-latest
+    name: Test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]   # the systems binaries are released for
+    runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-go@v5
         with:
@@ -25,12 +29,14 @@ jobs:
           cache: true
 
       - name: Check formatting
+        if: runner.os == 'Linux'
         run: test -z "$(gofmt -l .)"
 
       - name: Build
         run: go build ./...
 
       - name: Config builder templates are up to date
+        if: runner.os == 'Linux'
         run: go run scripts/gen_builder_templates.go -check
 
       - name: Test
@@ -40,7 +46,7 @@ jobs:
     name: Lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-go@v5
         with:
@@ -54,7 +60,7 @@ jobs:
         id: lintver
         run: echo "version=$(sed -n 's/^GOLANGCI_LINT_VERSION := //p' Makefile)" >> "$GITHUB_OUTPUT"
 
-      - uses: golangci/golangci-lint-action@v7
+      - uses: golangci/golangci-lint-action@v9
         with:
           version: ${{ steps.lintver.outputs.version }}
 
@@ -62,7 +68,7 @@ jobs:
     name: Known vulnerabilities
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-go@v5
         with:
@@ -73,13 +79,35 @@ jobs:
       - name: govulncheck (dependencies and the Go standard library)
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
+  neovim:
+    name: Neovim plugin
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          check-latest: true
+          cache: true
+
+      - uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: stable
+
+      - name: Headless test of the plugin
+        run: |
+          go build -o "$RUNNER_TEMP/pg_procrustes" ./cmd/pg_procrustes
+          PG_PROCRUSTES_BIN="$RUNNER_TEMP/pg_procrustes" nvim --headless -u NONE -l tests/nvim_test.lua
+
   editors:
     name: Editor extensions
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm

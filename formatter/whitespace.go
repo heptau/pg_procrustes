@@ -230,10 +230,15 @@ func breakSameLineStatements(text, declUnit string) string {
 	var b strings.Builder
 	declIndent := "" // the indent of a DECLARE whose declarations were broken onto lines below it
 	inDecl := false
+	stmtIndent := "" // the indent of the line on which the statement before starts
 	for i, ch := range chunks {
 		s := ch.text
 		if i > 0 && !chunks[i-1].meta && strings.HasSuffix(strings.TrimRight(chunks[i-1].text, " \t\r\n"), ";") {
 			indent := currentLineIndent(b.String())
+			if declUnit == "" {
+				// (not that of its last line: a statement laid out on several lines ends on a deeper one)
+				indent = stmtIndent
+			}
 			if inDecl && startsWithWord(s, "begin") {
 				indent, inDecl = declIndent, false // BEGIN goes back to the level of DECLARE
 			}
@@ -246,9 +251,25 @@ func breakSameLineStatements(text, declUnit string) string {
 				s, declIndent, inDecl = out, ind, true
 			}
 		}
+		if ind, ok := startingIndent(s, i == 0); ok {
+			stmtIndent = ind
+		}
 		b.WriteString(s)
 	}
 	return b.String()
+}
+
+// startingIndent returns the indent of the first line of s with code, if that line starts in s
+// (atStart: s is the start of the text).
+func startingIndent(s string, atStart bool) (string, bool) {
+	for i, line := range strings.Split(s, "\n") {
+		t := strings.TrimLeft(line, " \t")
+		if trimSQLSpace(t) == "" || strings.HasPrefix(t, "--") {
+			continue
+		}
+		return line[:len(line)-len(t)], i > 0 || atStart
+	}
+	return "", false
 }
 
 // breakDeclareLine finds the line of s that starts with DECLARE and has a declaration after it

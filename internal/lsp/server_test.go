@@ -84,7 +84,7 @@ func project(t *testing.T, yaml string) (dir, uri string) {
 	if err := os.WriteFile(filepath.Join(dir, ".pg_procrustes.yaml"), []byte(yaml), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return dir, "file://" + filepath.ToSlash(filepath.Join(dir, "a.sql"))
+	return dir, fileURI(filepath.Join(dir, "a.sql"))
 }
 
 func open(uri, text string) map[string]any {
@@ -429,11 +429,11 @@ func TestRelativeConfigPathIsBelowTheWorkspaceRoot(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "conf", "style.yaml"), []byte("reserved_keywords:\n  case: upper\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	uri := "file://" + filepath.ToSlash(filepath.Join(root, "a.sql"))
+	uri := fileURI(filepath.Join(root, "a.sql"))
 	src := "select a from t;\n"
 	got := session(t,
 		req(1, "initialize", map[string]any{
-			"rootUri":               "file://" + filepath.ToSlash(root),
+			"rootUri":               fileURI(root),
 			"initializationOptions": map[string]any{"configPath": "conf/style.yaml"},
 		}),
 		open(uri, src),
@@ -470,4 +470,9 @@ func TestByteOrderMark(t *testing.T) {
 	if start["line"].(float64) != 0 || start["character"].(float64) != 13 {
 		t.Fatalf("diagnostic at %v, want line 0 character 13", start)
 	}
+}
+
+// fileURI is the URI an editor sends for path: file:///tmp/a.sql, file:///C:/a.sql on Windows.
+func fileURI(path string) string {
+	return "file:///" + strings.TrimPrefix(filepath.ToSlash(path), "/")
 }

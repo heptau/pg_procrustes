@@ -5,6 +5,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- psql variables (`:name`, `:'name'`, `:"name"`): a script that uses them is formatted and they are kept as written; before, it was a syntax error. Tests in `formatter/psqlvars_test.go`
+- CI runs the tests on Linux, macOS and Windows, and a headless test of the Neovim plugin (`tests/nvim_test.lua`); CLI tests run `main()` with its flags and exit status (`cmd/pg_procrustes/cli_test.go`); `.gitattributes` keeps LF line ends on checkout
+
+### Changed
+
+- VS Code extension: `vscode-languageclient` 12.0.0, TypeScript 7.1; GitHub Actions `checkout`, `setup-node`, `upload-artifact`, `download-artifact` and `golangci-lint-action` updated
+- `scripts/corpus_check.go -fp` uses the output check, so spellings that options rewrite on purpose are no longer reported as `ast-changed`
+
+### Fixed
+
+- A long PL/pgSQL body took quadratic time with `case.*.body_break` set (as in the shipped templates): 4000 `IF` statements took 8 s, now 0.4 s
+- `cast_spacing: remove` with a line break beside `::` and a layout came out as `0 ::a` on the first run and `0::a` on the second
+- `COPY … FROM stdin` after another statement on its line was not recognised, so its data was a syntax error; in a function body, where no data follows, it swallowed the rest of the script
+- The templates (`cast_style`, `aliases.as`, `data_types.form`, `quoted_identifiers`) changed the meaning of some statements, which the output check refused: `CAST(x AS t)` in `FROM` or as an index column, names after `AS` in `XMLNAMESPACES`, `XMLATTRIBUTES`, `XMLELEMENT` and `JSON_TABLE` / `PASSING` (`AS int` became `AS integer`, `AS` was removed), `r."foreach"` in PL/pgSQL
+- The output check itself refused correct results for `JSON_TABLE` and `CREATE SUBSCRIPTION` (positions named `*_location` were compared)
+- `semicolons: add` put a `;` behind a psql meta-command at the end of a file (`\d+ t;`)
+- Not idempotent: statements sharing a line before a psql meta-command were indented once more on the second run; some comment lines inside a broken list item moved on the second run
+
 ## [0.7.1] — 2026-12-22
 
 ### Changed

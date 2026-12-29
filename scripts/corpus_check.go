@@ -9,6 +9,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io/fs"
@@ -35,7 +36,7 @@ type problem struct {
 func main() {
 	tmpls := flag.String("t", "postgresql,ai,modern,none", "templates to run (names of files in templates/; \"none\" = empty config, which must not change anything)")
 	report := flag.String("o", "", "write the list of problems here")
-	fingerprint = flag.Bool("fp", false, "also require the same pg_query fingerprint (the parse tree without whitespace) before and after; only for configs that rewrite no tokens")
+	fingerprint = flag.Bool("fp", false, "require the same parse tree before and after (output_check: fail, also for a config that switches it off)")
 	flag.Parse()
 	if flag.NArg() != 1 {
 		fmt.Fprintln(os.Stderr, "usage: corpus_check [-t names] [-o report] <dir>")
@@ -64,6 +65,9 @@ func main() {
 		if err != nil {
 			fmt.Fprintln(os.Stderr, n, err)
 			os.Exit(1)
+		}
+		if *fingerprint {
+			cfg.OutputCheck = config.OutputCheckFail
 		}
 		cfgs[n] = cfg
 		names = append(names, n)
@@ -146,6 +150,13 @@ func check(file, tmpl, src string, cfg *config.Config, add func(kind, tmpl, file
 	}()
 	out, err := formatter.Format(src, cfg)
 	if err != nil {
+		// (the output check knows the spellings that the options of the config rewrite on purpose,
+		// which a plain fingerprint would report as changes)
+		var changed *formatter.OutputChangedError
+		if errors.As(err, &changed) {
+			add("ast-changed", tmpl, file, err.Error())
+			return
+		}
 		add("format-error", tmpl, file, err.Error())
 		return
 	}
@@ -158,13 +169,6 @@ func check(file, tmpl, src string, cfg *config.Config, add func(kind, tmpl, file
 	if _, err := pg_query.Parse(out); err != nil {
 		add("output-unparseable", tmpl, file, err.Error())
 		return
-	}
-	if *fingerprint {
-		a, errA := pg_query.Fingerprint(src)
-		b, errB := pg_query.Fingerprint(out)
-		if errA == nil && errB == nil && a != b {
-			add("ast-changed", tmpl, file, "")
-		}
 	}
 	if cfg.LineEndings == "" || cfg.LineEndings == config.LineEndingPreserve {
 		// a fingerprint ignores constant values, so compare the text of the string constants

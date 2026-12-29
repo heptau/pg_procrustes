@@ -1,0 +1,2 @@
+# Test data is compared byte by byte: no CRLF conversion on checkout (Windows).
+* text=auto eol=lf

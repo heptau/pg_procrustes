@@ -56,7 +56,7 @@ func maskVerbatimRegions(sql string) (string, []verbatimRegion) {
 	line, off := 1, 0
 	for i := 0; i < len(lines); i++ {
 		m := directiveRE.FindStringSubmatch(lines[i])
-		if last, ok := copyData[i]; ok && !insideOpenToken(out.String()) {
+		if last, ok := copyData[i]; ok && !insideAnyToken(out.String()) {
 			// Data of COPY … FROM stdin: lines i..last.
 			ph := verbatimPlaceholder(len(regions))
 			regions = append(regions, verbatimRegion{
@@ -109,7 +109,7 @@ func maskVerbatimRegions(sql string) (string, []verbatimRegion) {
 	return out.String(), regions
 }
 
-var copyFromStdinRE = regexp.MustCompile(`(?im)^[ \t]*copy\b[^;]*?\bfrom[ \t\r\n]+stdin\b[^;]*;[ \t]*(?:--[^\n]*)?\n`)
+var copyFromStdinRE = regexp.MustCompile(`(?im)(?:^|;)[ \t]*copy\b[^;]*?\bfrom[ \t\r\n]+stdin\b[^;]*;[ \t]*(?:--[^\n]*)?\n`)
 
 // copyDataStarts finds the COPY … FROM stdin statements of sql (split into lines) and returns,
 // for the index of the first data line of each, the index of its last line: the `\.` line, or
@@ -117,6 +117,9 @@ var copyFromStdinRE = regexp.MustCompile(`(?im)^[ \t]*copy\b[^;]*?\bfrom[ \t\r\n
 func copyDataStarts(sql string, lines []string) map[int]int {
 	var res map[int]int
 	for _, m := range copyFromStdinRE.FindAllStringIndex(sql, -1) {
+		if sql[m[0]] == ';' && !endsStatement(sql[strings.LastIndexByte(sql[:m[0]], '\n')+1:m[0]+1]) {
+			continue // that ";" is inside a comment or a string constant
+		}
 		first := strings.Count(sql[:m[1]], "\n") // index of the line after the statement
 		if first >= len(lines) {
 			continue
@@ -139,6 +142,16 @@ func copyDataStarts(sql string, lines []string) map[int]int {
 	return res
 }
 
+// endsStatement reports whether the last token of text (the start of a line) is a ";".
+func endsStatement(text string) bool {
+	res, err := pg_query.Scan(text)
+	if err != nil || len(res.Tokens) == 0 {
+		return false
+	}
+	last := res.Tokens[len(res.Tokens)-1]
+	return text[last.Start:last.End] == ";"
+}
+
 // insideOpenToken reports whether the text ends inside a string constant, a quoted
 // identifier or a /* … */ comment, i.e. whether the line that follows it is part of that
 // token. The inside of a dollar-quoted text does not count: it may be a function body, whose
@@ -153,6 +166,16 @@ func insideOpenToken(prefix string) bool {
 	}
 	msg := err.Error()
 	return strings.Contains(msg, "unterminated") && !strings.Contains(msg, "dollar-quoted")
+}
+
+// insideAnyToken is insideOpenToken that counts dollar-quoted texts as well: a COPY … FROM
+// stdin in a function body is followed by no data.
+func insideAnyToken(prefix string) bool {
+	if !strings.ContainsAny(prefix, `'"*$`) {
+		return false
+	}
+	_, err := pg_query.Scan(prefix)
+	return err != nil && strings.Contains(err.Error(), "unterminated")
 }
 
 // restoreVerbatimRegions puts the regions back where their placeholder lines ended up.

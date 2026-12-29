@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -21,7 +22,8 @@ func TestWriteFileAtomicKeepsModeAndLeavesNoTemp(t *testing.T) {
 	if string(got) != "new" {
 		t.Fatalf("got %q", got)
 	}
-	if st, _ := os.Stat(p); st.Mode().Perm() != 0o640 {
+	// (Windows knows no permission bits beyond read-only)
+	if st, _ := os.Stat(p); runtime.GOOS != "windows" && st.Mode().Perm() != 0o640 {
 		t.Errorf("mode %v", st.Mode())
 	}
 	entries, _ := os.ReadDir(dir)

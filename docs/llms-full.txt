@@ -313,6 +313,8 @@ Everything between `-- pg_procrustes: off` and `-- pg_procrustes: on` is copied 
 
 The data of `COPY … FROM stdin` (the lines after the statement up to the `\.` line) is no SQL and is copied as it is as well, so a `pg_dump` file can be formatted; the formatter keeps it directly below its `COPY` statement.
 
+**psql scripts**: meta-commands (`\set`, `\gset`, …) are copied as written, and variables (`:name`, `:'name'`, `:"name"`) are kept as they are spelled, so `SELECT * FROM :schema.orders WHERE id = :'id'` is formatted like any other statement. A variable is recognised where it stands apart from what precedes it (after a blank, `(`, `,`, `.`, an operator or `ARRAY[`), and only in a script that is no SQL without it — `a[lo:hi]` stays an array slice.
+
 ```sql
 select a, b from t;
 
@@ -1039,7 +1041,7 @@ Parsing is done once per `Format()` call via the PostgreSQL C parser, so through
 
 ## Status
 
-Work in progress. Here be dragons.
+Actively developed, and still before 1.0: options and their defaults may change between minor versions (the [changelog](CHANGELOG.md) says how). The output check is there so that a formatter bug cannot change what your SQL means; please [report](https://github.com/heptau/pg_procrustes/issues) what it refuses, and any output that changes on a second run.
 
 ## License
 

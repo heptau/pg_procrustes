@@ -1219,7 +1219,7 @@ func rebuildStatement(sql string, tokens []rawTok, stmt statement, cfg *config.L
 				return reindentBody(item)
 			}
 			if ws := body[:len(body)-len(strings.TrimLeft(body, " \t"))]; strings.Contains(ws, "\t") && !strings.Contains(contentIndent, "\t") ||
-				strings.Count(body, "\n") > 0 && len(ws) > len(contentIndent) && strings.Trim(ws, " ") == "" {
+				len(ws) > len(contentIndent) && strings.Trim(ws, " ") == "" {
 				// tabs (alone or mixed with blanks) in front of the first line below the comments, for an
 				// indent made of spaces: they are no indent this item can be judged by (the line stands at
 				// the margin as far as the others are concerned), or the next run finds it differently
@@ -1639,7 +1639,18 @@ func indentAfterComments(item, indent string) string {
 	lines := strings.Split(item, "\n")
 	changed := false
 	for j := 1; j < len(lines); j++ {
-		if trimSQLSpace(lines[j]) == "" || isCommentLine(lines[j]) || strings.HasPrefix(lines[j], indent) || !endsInLineComment(lines[j-1]) {
+		if isCommentLine(lines[j]) {
+			// a comment line between two lines that stand at the item's indent stands there too:
+			// an indent of its own (of the source) is not the same on the next run, which takes the
+			// common indent off the item
+			// and one that stands left of the item never stays: what is left of its indent after the
+			// common indent is taken off differs from run to run
+			ws := blanksOf(lines[j])
+			left := len(ws) < len(indent) && strings.HasPrefix(indent, ws)
+			if ws == indent || !left && !betweenItemLines(lines, j, indent) {
+				continue
+			}
+		} else if trimSQLSpace(lines[j]) == "" || strings.HasPrefix(lines[j], indent) || !endsInLineComment(lines[j-1]) {
 			continue
 		}
 		lines[j] = indent + strings.TrimLeft(lines[j], " \t")
@@ -1649,6 +1660,28 @@ func indentAfterComments(item, indent string) string {
 		return item
 	}
 	return strings.Join(lines, "\n")
+}
+
+func blanksOf(line string) string {
+	return line[:len(line)-len(strings.TrimLeft(line, " \t"))]
+}
+
+// betweenItemLines reports whether the nearest lines of code around the comment line j stand at
+// indent (the one below also when indentAfterComments is about to bring it there).
+func betweenItemLines(lines []string, j int, indent string) bool {
+	code := func(k int) bool { return trimSQLSpace(lines[k]) != "" && !isCommentLine(lines[k]) }
+	before, after := j-1, j+1
+	for before >= 0 && !code(before) {
+		before--
+	}
+	for after < len(lines) && !code(after) {
+		after++
+	}
+	if before < 0 || after >= len(lines) || blanksOf(lines[before]) != indent {
+		return false
+	}
+	return blanksOf(lines[after]) == indent ||
+		!strings.HasPrefix(lines[after], indent) && endsInLineComment(lines[after-1])
 }
 
 // endsInLineComment reports whether line has a `--` comment outside strings that runs to its end.

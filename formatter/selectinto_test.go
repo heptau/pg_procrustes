@@ -178,3 +178,19 @@ func TestTemplatesIndentListUnderKeyword(t *testing.T) {
 		}
 	}
 }
+
+// A line break beside "::" was joined to a blank by the layout, which only the next run removed.
+func TestCastSpacingRemoveLineBreakWithLayout(t *testing.T) {
+	c, err := config.Load("../templates/postgresql.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for in, want := range map[string]string{
+		"seleCt(0\n::A)":   "SELECT (0::A);\n",
+		"select a::\nint;": "SELECT a::integer;\n",
+	} {
+		if got := formatTwice(t, c, in); got != want {
+			t.Errorf("%q: got %q, want %q", in, got, want)
+		}
+	}
+}

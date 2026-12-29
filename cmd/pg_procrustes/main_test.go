@@ -94,7 +94,7 @@ func TestUnifiedDiff(t *testing.T) {
 
 func TestUnifiedDiffAppliesWithPatch(t *testing.T) {
 	patch, err := exec.LookPath("patch")
-	if err != nil {
+	if err != nil || runtime.GOOS == "windows" { // (the patch.exe of Git converts line ends)
 		t.Skip("no patch(1)")
 	}
 	var a, b []string

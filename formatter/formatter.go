@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 
@@ -1131,6 +1132,12 @@ func isAnyJoinKeyword(lower string) bool {
 	return false
 }
 
+// plpgsqlOnlyReserved are the reserved words of PL/pgSQL that are no reserved words of SQL.
+var plpgsqlOnlyReserved = map[string]bool{
+	"begin": true, "by": true, "declare": true, "execute": true, "foreach": true,
+	"if": true, "loop": true, "strict": true, "while": true,
+}
+
 // safeToUnquote returns true if the inner content of a quoted identifier can
 // safely be written without the surrounding double-quotes.
 func safeToUnquote(inner string) bool {
@@ -1289,6 +1296,13 @@ func processGap(gap, prevText, nextText string, arith bool, cfg *config.Config) 
 				return " "
 			}
 		}
+	}
+
+	// With a layout, a line break beside "::" goes too: the layout joins the lines of an item and
+	// the blank it leaves would be taken out only by the next run.
+	if hasNL && cfg.CastSpacing == config.CastSpacingRemove && (prevText == "::" || nextText == "::") &&
+		!isCommentText(prevText) && !isCommentText(nextText) && isOnlyWhitespace(gap) && !layout.IsNoop(&cfg.Layout) {
+		hasNL = false
 	}
 
 	// Cast spacing — x :: int → x::int (when the two tokens still read the same glued together).
@@ -1572,6 +1586,7 @@ func formatParsedVars(sql string, cfg *config.Config, parsed *pg_query.ParseResu
 	resolveSubselectAliases(tokens, pos)
 	resolveFunctionAliases(tokens, pos)
 	resolveOnConflictCols(tokens, pos)
+	markXMLJSONLabels(tokens, pos)
 	pos.resolveTypes(tokens)
 	if parsed == nil {
 		resolveDeclareTypes(tokens, pos) // (a PL/pgSQL body: its DECLARE section is no SQL the tree has seen)
@@ -2098,7 +2113,8 @@ func formatParsedVars(sql string, cfg *config.Config, parsed *pg_query.ParseResu
 				}
 				keepQuotes = !(asKeywordBefore(tokens, i) && k >= 0 && !dropText[k])
 			}
-			if !keepQuotes && safeToUnquote(inner) && (located || !isKeywordName(inner) && !dataTypeNames[inner] && !literalNames[inner] && !strings.EqualFold(prevTokenText, "as")) {
+			// (inside a PL/pgSQL body some words are keywords that are none in SQL: r."foreach")
+			if !keepQuotes && safeToUnquote(inner) && !(cfg.Nested && plpgsqlOnlyReserved[inner]) && (located || !isKeywordName(inner) && !dataTypeNames[inner] && !literalNames[inner] && !strings.EqualFold(prevTokenText, "as")) {
 				// select"a" → SELECT a, not SELECTa: keep a separator after a word.
 				// An unquoted alias still follows aliases.as / aliases.case; other
 				// identifiers follow their own section's case rule when the AST located them.
@@ -2639,6 +2655,16 @@ func (p *astPositions) mergeShifted(src *astPositions, off int) {
 	}
 }
 
+// keepCast leaves CAST(x AS t) as written when it is the whole of node, which stands where the
+// grammar takes a function but no expression (FROM, the columns of an index): x::t is none.
+func (p *astPositions) keepCast(node *pg_query.Node) {
+	tc := node.GetTypeCast()
+	if tc == nil {
+		return
+	}
+	p.castFuncLocs = slices.DeleteFunc(p.castFuncLocs, func(loc int) bool { return loc == int(tc.Location) })
+}
+
 func walkNode(node *pg_query.Node, pos *astPositions) {
 	if node == nil {
 		return
@@ -2705,7 +2731,8 @@ func walkNode(node *pg_query.Node, pos *astPositions) {
 		walkNode(ix.WhereClause, pos)
 
 	case *pg_query.Node_IndexElem:
-		walkNode(n.IndexElem.Expr, pos) // CREATE INDEX … ((lower(name)))
+		defer pos.keepCast(n.IndexElem.Expr) // (deferred: the walk below records the CAST first)
+		walkNode(n.IndexElem.Expr, pos)      // CREATE INDEX … ((lower(name)))
 
 	case *pg_query.Node_CreateTableAsStmt:
 		if into := n.CreateTableAsStmt.Into; into != nil {
@@ -2908,6 +2935,15 @@ func walkNode(node *pg_query.Node, pos *astPositions) {
 				}
 			} else {
 				walkNode(f, pos)
+			}
+		}
+		for _, f := range rf.Functions {
+			if l := f.GetList(); l != nil {
+				for _, it := range l.Items {
+					pos.keepCast(it)
+				}
+			} else {
+				pos.keepCast(f)
 			}
 		}
 		if rf.Alias != nil && rf.Alias.Aliasname != "" {
@@ -4215,18 +4251,42 @@ func endsWithOpenerWord(line string) bool {
 	return false
 }
 
+// endsInWhenThen reports whether text ends with a THEN opened by WHEN: the last WHEN / IF / ELSIF /
+// ELSEIF before it is a WHEN. The words are read from the end, so a long body is not searched again for
+// every statement in it.
+func endsInWhenThen(text string) bool {
+	if len(text) < 4 || !strings.EqualFold(text[len(text)-4:], "then") {
+		return false
+	}
+	isWord := func(c byte) bool {
+		return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+	}
+	for end := len(text); end > 0; {
+		start := end
+		for start > 0 && isWord(text[start-1]) {
+			start--
+		}
+		if start == end {
+			end--
+			continue
+		}
+		switch word := text[start:end]; {
+		case strings.EqualFold(word, "when"):
+			return true
+		case strings.EqualFold(word, "if"), strings.EqualFold(word, "elsif"), strings.EqualFold(word, "elseif"):
+			return false
+		}
+		end = start
+	}
+	return false
+}
+
 // caseBranchMovesBody reports whether text (a PL/pgSQL body up to a statement that follows THEN) ends in the
 // `WHEN … THEN` of a CASE branch whose body case.*.body_break: always puts on a line of its own afterwards:
 // the statement is laid out as the line-start statement it will be (kept where it stands, the next run
 // found it on its own line).
 func caseBranchMovesBody(text, rest string, cfg *config.Config) bool {
-	t := strings.ToLower(strings.TrimRight(text, " \t\n"))
-	if !strings.HasSuffix(t, "then") {
-		return false
-	}
-	// the keyword that opened this THEN: the last WHEN / IF / ELSIF before it
-	m := regexp.MustCompile(`\b(when|if|elsif|elseif)\b`).FindAllStringSubmatch(t, -1)
-	if len(m) == 0 || m[len(m)-1][1] != "when" {
+	if !endsInWhenThen(strings.TrimRight(text, " \t\n")) {
 		return false
 	}
 	c := cfg.Layout.DollarQuote.PLpgSQL.ControlFlow.Case
@@ -4235,7 +4295,7 @@ func caseBranchMovesBody(text, rest string, cfg *config.Config) bool {
 	}
 	if c.Simple.BodyBreak == config.BreakAuto || c.Searched.BodyBreak == config.BreakAuto {
 		// auto breaks the body of a branch of more than one statement
-		end := branchEnd.FindStringIndex(strings.ToLower(rest))
+		end := branchEnd.FindStringIndex(rest)
 		if end == nil {
 			return false
 		}
@@ -4250,12 +4310,7 @@ func caseBranchMovesBody(text, rest string, cfg *config.Config) bool {
 // it is by the next run (laid out where it stands now, it got what the next run took off again:
 // alignment padding, a line break before a parenthesis). rest is the text from the statement on.
 func caseBranchJoinsBody(text, rest string, cfg *config.Config) bool {
-	t := strings.ToLower(strings.TrimRight(text, " \t\r\n"))
-	if !strings.HasSuffix(t, "then") {
-		return false
-	}
-	m := regexp.MustCompile(`\b(when|if|elsif|elseif)\b`).FindAllStringSubmatch(t, -1)
-	if len(m) == 0 || m[len(m)-1][1] != "when" {
+	if !endsInWhenThen(strings.TrimRight(text, " \t\r\n")) {
 		return false
 	}
 	c := cfg.Layout.DollarQuote.PLpgSQL.ControlFlow.Case
@@ -4264,7 +4319,7 @@ func caseBranchJoinsBody(text, rest string, cfg *config.Config) bool {
 	}
 	if c.Simple.BodyBreak == config.BreakAuto || c.Searched.BodyBreak == config.BreakAuto {
 		// auto breaks the body of a branch of more than one statement and leaves one statement on the line
-		end := branchEnd.FindStringIndex(strings.ToLower(rest))
+		end := branchEnd.FindStringIndex(rest)
 		if end == nil {
 			return false
 		}

@@ -20,6 +20,11 @@ updates:
     directory: /editors/vscode
     schedule:
       interval: weekly
+    ignore:
+      # the types follow what the extension runs on (engines.vscode and its Node), not the newest
+      - dependency-name: "@types/vscode"
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
     groups:
       npm:
         update-types: [minor, patch]

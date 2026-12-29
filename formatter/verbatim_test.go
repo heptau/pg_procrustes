@@ -233,3 +233,28 @@ func TestCopyFromStdinWithoutTerminatorRunsToTheEnd(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// COPY after another statement on the line was not seen, so its data was a syntax error.
+func TestCopyFromStdinAfterStatementOnTheSameLine(t *testing.T) {
+	data := "1\tselect   x\n\\.\n"
+	for name, mod := range map[string]func(c *config.Config){
+		"layout": func(c *config.Config) {},
+		"statement break": func(c *config.Config) {
+			c.StatementBreak = config.StatementBreakAlways
+		},
+	} {
+		c := verbatimCfg(t)
+		mod(c)
+		got := formatTwice(t, c, "select 1; copy t from stdin;\n"+data+"select 2;\n")
+		if !strings.Contains(got, "stdin;\n"+data) {
+			t.Errorf("%s: the data was changed or separated from COPY:\n%s", name, got)
+		}
+	}
+	// a ";" inside a comment or a string starts no statement
+	for _, in := range []string{"-- x; copy t from stdin;\nselect 1;\n", "select '; copy t from stdin;\nselect 1';\n"} {
+		c := verbatimCfg(t)
+		if got := formatTwice(t, c, in); strings.Count(got, "select") != strings.Count(in, "select") {
+			t.Errorf("%q: got %q", in, got)
+		}
+	}
+}

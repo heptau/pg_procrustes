@@ -189,7 +189,7 @@ func (z treeNorm) tree(n any, stmtText string) any {
 	case map[string]any:
 		out := make(map[string]any, len(v))
 		for k, x := range v {
-			if dropKeys[k] {
+			if dropKeys[k] || strings.HasSuffix(k, "_location") { // (name_location, conninfo_location, …)
 				continue
 			}
 			out[k] = z.tree(x, stmtText)
@@ -348,7 +348,7 @@ func (z treeNorm) pl(n any) any {
 	case map[string]any:
 		out := make(map[string]any, len(v))
 		for k, x := range v {
-			if dropKeys[k] {
+			if dropKeys[k] || strings.HasSuffix(k, "_location") { // (name_location, conninfo_location, …)
 				continue
 			}
 			out[k] = z.pl(x)

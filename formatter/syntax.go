@@ -121,7 +121,9 @@ func formatWithDiagnostics(sql string, cfg *config.Config) (string, []SyntaxErro
 		in = eolToLF(sql)
 	}
 	masked, regions := maskVerbatimRegions(in)
+	masked, vars := maskPsqlVars(masked)
 	out, diags, err := formatDiagnostics(masked, cfg)
+	unmaskPsqlDiagnostics(diags, err, vars)
 	if err != nil || out == "" {
 		// The positions of a fatal error are positions in the masked text as well.
 		var fatal SyntaxErrors
@@ -129,6 +131,9 @@ func formatWithDiagnostics(sql string, cfg *config.Config) (string, []SyntaxErro
 			shiftDiagnostics(fatal, regions)
 		}
 		return out, shiftDiagnostics(diags, regions), err
+	}
+	if out, err = restorePsqlVars(out, vars); err != nil {
+		return "", nil, err
 	}
 	if len(regions) > 0 {
 		if out, err = restoreVerbatimRegions(out, regions); err != nil {
@@ -393,7 +398,27 @@ func formatChunks(sql string, chunks []chunk, valid []bool, cfg *config.Config) 
 		}
 		b.WriteString(out)
 	}
-	return finishWholeText(b.String(), cfg, lastValid), warns, nil
+	// (a psql meta-command at the end takes no semicolon: it would become a part of the command)
+	return finishWholeText(b.String(), cfg, lastValid && !endsInMetaCommand(chunks)), warns, nil
+}
+
+// endsInMetaCommand reports whether the last chunk with code is a psql meta-command.
+func endsInMetaCommand(chunks []chunk) bool {
+	for i := len(chunks) - 1; i >= 0; i-- {
+		if chunks[i].meta {
+			return true
+		}
+		res, err := pg_query.Scan(chunks[i].text)
+		if err != nil {
+			return false
+		}
+		for _, t := range res.Tokens {
+			if text := chunks[i].text[t.Start:t.End]; !strings.HasPrefix(text, "--") && !strings.HasPrefix(text, "/*") {
+				return false
+			}
+		}
+	}
+	return false
 }
 
 // formatStatementwise formats a script that parses as a whole statement by statement (the whole was

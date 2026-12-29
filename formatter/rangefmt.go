@@ -42,9 +42,12 @@ func formatRange(sql string, cfg *config.Config, startLine, endLine int) (string
 	masked, regions := maskVerbatimRegions(normalizeEOL(sql))
 	startLine, endLine = maskedLine(startLine, regions), maskedLine(endLine, regions)
 
+	masked, vars := maskPsqlVars(masked)
 	chunks, err := splitStatements(masked)
 	if err != nil {
-		return "", nil, SyntaxErrors(shiftDiagnostics([]SyntaxError{syntaxErrorAt(masked, 0, err)}, regions))
+		fatal := []SyntaxError{syntaxErrorAt(masked, 0, err)}
+		unmaskPsqlDiagnostics(fatal, nil, vars)
+		return "", nil, SyntaxErrors(shiftDiagnostics(fatal, regions))
 	}
 
 	per := *cfg
@@ -90,6 +93,7 @@ func formatRange(sql string, cfg *config.Config, startLine, endLine int) (string
 		}
 		b.WriteString(out)
 	}
+	unmaskPsqlDiagnostics(diags, nil, vars)
 	diags = shiftDiagnostics(diags, regions)
 	if mode == config.SyntaxErrorFail {
 		var errs []SyntaxError
@@ -102,7 +106,10 @@ func formatRange(sql string, cfg *config.Config, startLine, endLine int) (string
 			return "", errs, nil
 		}
 	}
-	out := b.String()
+	out, err := restorePsqlVars(b.String(), vars)
+	if err != nil {
+		return "", nil, err
+	}
 	if len(regions) > 0 {
 		if out, err = restoreVerbatimRegions(out, regions); err != nil {
 			return "", nil, err
