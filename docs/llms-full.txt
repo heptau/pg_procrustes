@@ -851,7 +851,7 @@ layout:
         blank_line_after: preserve
 
       begin_body:
-        indent: preserve
+        indent: preserve            # indent: nested BEGIN … END blocks included
         blank_line_before: preserve
         blank_line_after: preserve
 
@@ -1450,6 +1450,7 @@ layout:
       declare_when_empty: preserve # preserve | add | remove  (keep DECLARE section when empty)
       begin_body:
         indent: preserve           # preserve | none | indent  (indentation of BEGIN section body)
+                                   # indent also indents what stands in nested BEGIN … END blocks
         blank_line_before: preserve
         blank_line_after: preserve
       end_semicolon: preserve      # preserve | add | remove  (semicolon after END)

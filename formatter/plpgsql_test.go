@@ -857,3 +857,36 @@ func TestPLpgSQLControlFlowInNestedBlock(t *testing.T) {
 		}
 	}
 }
+
+// Code inside a nested block is indented whatever indentation it comes with.
+func TestPLpgSQLNestedBlockIsIndented(t *testing.T) {
+	c, err := config.Load("../templates/ai.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := "do $$\nbegin\nperform f();\n<<l>>\ndeclare\ny int;\nbegin\ny := 1;\n-- c\nbegin\nnull;\nexception\nwhen others then\nraise notice 'a\nb';\nend;\nexception when others then\nreturn;\nend;\nend;\n$$;\n"
+	want := `do $$
+begin
+  perform f();
+  <<l>>
+  declare
+    y int;
+  begin
+    y:=1;
+    -- c
+    begin
+      null;
+    exception
+      when others then
+        raise notice 'a
+b';
+    end;
+  exception when others then
+    return;
+  end;
+end;
+$$;`
+	if got := formatTwice(t, c, in); strings.TrimSpace(got) != want {
+		t.Errorf("got:\n%s", got)
+	}
+}

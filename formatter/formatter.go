@@ -3516,8 +3516,36 @@ func indentUnitFromCfg(cfg *config.Config) string {
 	return strings.Repeat(" ", size)
 }
 
-// formatDollarQuoted formats the SQL/PL/pgSQL body inside a dollar-quoted literal.
+// formatDollarQuoted formats a dollar-quoted body. A PL/pgSQL body with a block inside its block is
+// formatted until it no longer changes: the layout of a statement and control_flow start from the
+// indentation they find, and the indentation of nested blocks sets another one.
 func formatDollarQuoted(s string, cfg *config.Config, vars map[string]bool) (string, error) {
+	out, err := formatDollarQuotedOnce(s, cfg, vars)
+	if err != nil || cfg.Layout.DollarQuote.PLpgSQL.BeginBody.Indent != config.BodyIndentIndent || !hasNestedBlock(out) {
+		return out, err
+	}
+	for range 3 {
+		next, err := formatDollarQuotedOnce(out, cfg, vars)
+		if err != nil || next == out {
+			break
+		}
+		out = next
+	}
+	return out, nil
+}
+
+// hasNestedBlock reports whether a dollar-quoted PL/pgSQL body has a BEGIN … END inside its own.
+func hasNestedBlock(s string) bool {
+	delimEnd := strings.Index(s[1:], "$")
+	if delimEnd < 0 || len(s) < 2*(delimEnd+2) {
+		return false
+	}
+	body := s[delimEnd+2 : len(s)-delimEnd-2]
+	return isPLpgSQLBody(body) && len(findPLBlocks(body)) > 1
+}
+
+// formatDollarQuoted formats the SQL/PL/pgSQL body inside a dollar-quoted literal.
+func formatDollarQuotedOnce(s string, cfg *config.Config, vars map[string]bool) (string, error) {
 	delimEnd := strings.Index(s[1:], "$")
 	if delimEnd < 0 {
 		return s, nil
@@ -3912,9 +3940,7 @@ func restructurePLpgSQL(body string, cfg *config.Config) (string, bool) {
 	}
 	bb := applySectionIndent(ownFirstLine(beginBody, plCfg.BeginBody.BlankLineBefore), indentUnit, plCfg.BeginBody.Indent)
 	bb = applyBodySectionBlanks(bb, plCfg.BeginBody.BlankLineBefore, plCfg.BeginBody.BlankLineAfter)
-	if !controlFlowIsNoop(plCfg.ControlFlow) {
-		bb = reformatControlFlow(bb, indentUnit, plCfg.ControlFlow, cfg.Layout.LineLength, plCfg.BeginBody.Indent == config.BodyIndentNone)
-	}
+	bb = indentSection(bb, indentUnit, cfg, true)
 	sb.WriteString(bb)
 
 	// EXCEPTION section.
@@ -3923,9 +3949,7 @@ func restructurePLpgSQL(body string, cfg *config.Config) (string, bool) {
 		sb.WriteString(kwIndent)
 		sb.WriteString(body[exceptionKwStart:exceptionKwEnd])
 		eb := body[exceptionBodyStart:endKwStart]
-		if !controlFlowIsNoop(plCfg.ControlFlow) {
-			eb = reformatControlFlow(eb, indentUnit, plCfg.ControlFlow, cfg.Layout.LineLength, plCfg.BeginBody.Indent == config.BodyIndentNone)
-		}
+		eb = indentSection(eb, indentUnit, cfg, false)
 		sb.WriteString(eb)
 	}
 
@@ -4665,7 +4689,33 @@ func loopEndsContinuationLine(isLoop bool, line string) bool {
 	return true
 }
 
-func reformatControlFlow(body, indentUnit string, cfg config.ControlFlowCfg, lineLength int, flush bool) string {
+// indentSection applies control_flow and the indentation of nested blocks to a section of a body.
+func indentSection(section, indentUnit string, cfg *config.Config, outer bool) string {
+	plCfg := cfg.Layout.DollarQuote.PLpgSQL
+	controlFlow := func(s string) string {
+		if controlFlowIsNoop(plCfg.ControlFlow) {
+			return s
+		}
+		return reformatControlFlow(s, indentUnit, plCfg.ControlFlow, cfg.Layout.LineLength, plCfg.BeginBody.Indent == config.BodyIndentNone,
+			plCfg.BeginBody.Indent == config.BodyIndentIndent)
+	}
+	section = controlFlow(section)
+	if plCfg.BeginBody.Indent != config.BodyIndentIndent || len(findPLBlocks(section)) == 0 {
+		return section
+	}
+	// control_flow moves the lines between two of its keywords together and knows nothing about
+	// the statements of a block, which in turn moves what control_flow placed: until both agree
+	for range 4 {
+		next := controlFlow(indentNestedBlocks(section, indentUnit, outer))
+		if next == section {
+			break
+		}
+		section = next
+	}
+	return section
+}
+
+func reformatControlFlow(body, indentUnit string, cfg config.ControlFlowCfg, lineLength int, flush, indentArms bool) string {
 	if controlFlowIsNoop(cfg) {
 		return body
 	}
@@ -4707,6 +4757,7 @@ func reformatControlFlow(body, indentUnit string, cfg config.ControlFlowCfg, lin
 		kind       cfEventKind // evIF, evLOOP, evCASE or evBLOCK
 		lastEvent  cfEventKind // tracks last event in frame for THEN/WHEN detection
 		caseSimple bool        // true = simple CASE (CASE expr WHEN), false = searched (CASE WHEN)
+		arms       bool        // the level below the `WHEN …` lines of a block's EXCEPTION section
 	}
 
 	// Tokenise once into a flat list.
@@ -4823,8 +4874,17 @@ func reformatControlFlow(body, indentUnit string, cfg config.ControlFlowCfg, lin
 				if caseDepth > 0 {
 					caseDepth--
 				} else if len(stack) > 0 && stack[len(stack)-1].kind == evBLOCK && prevKw != "." && prevKw != "AS" {
+					if stack[len(stack)-1].arms {
+						stack = stack[:len(stack)-1]
+					}
 					stack = stack[:len(stack)-1]
 				}
+			}
+		case "EXCEPTION":
+			// (the statements of an arm are two levels below the BEGIN when its WHEN has a line of its own)
+			if n := len(stack); indentArms && n > 0 && stack[n-1].kind == evBLOCK && !stack[n-1].arms &&
+				i+1 < len(toks) && toks[i+1].text == "WHEN" && strings.Contains(body[t.end:toks[i+1].start], "\n") {
+				stack = append(stack, cfFrame{kind: evBLOCK, arms: true})
 			}
 		case "BEGIN":
 			switch prevKw { // where a statement can start (elsewhere "begin" is a name)

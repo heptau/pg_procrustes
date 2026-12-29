@@ -858,7 +858,7 @@ layout:
         blank_line_after: preserve
 
       begin_body:
-        indent: preserve
+        indent: preserve            # indent: nested BEGIN … END blocks included
         blank_line_before: preserve
         blank_line_after: preserve
 

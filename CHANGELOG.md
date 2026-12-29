@@ -17,6 +17,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `begin_body.indent: indent` (as in the `ai` template) now indents the declarations and statements of nested `BEGIN … END` blocks by their depth; before, they kept the indentation of the input
 - A table called `set` (`update a set x = 1 from set, b`) was laid out as a `SET` clause and refused by the output check
 - Not idempotent: `CAST(CAST(x AS a) AS b)` with `cast_style: operator`; a `(` alone on its line below a function name
 - PL/pgSQL `control_flow` indentation (as in the `ai` template) did not count nested `BEGIN … END` blocks: correctly indented `IF` / `LOOP` / `CASE` inside one was moved out a level, and `EXCEPTION WHEN` in a block inside a `CASE` branch was indented as a branch
