@@ -662,6 +662,12 @@ func inlineContentLines(sql string, tokens []rawTok, from, to int, parenMode con
 				case commentLines && strings.HasPrefix(tokens[i].text, "--"):
 					sb.WriteByte('\n')
 					sb.WriteString(hang)
+				case strings.HasPrefix(tokens[i].text, "/*") && i+1 < to && tokens[i+1].text == "," &&
+					strings.ContainsRune(gapBetween(sql, tokens, i, i+1), '\n'):
+					// a comment on its own line in front of a leading comma: joined to the item
+					// before, it would stay there on the next run
+					sb.WriteByte('\n')
+					sb.WriteString(hang)
 				case tokens[i].text == ",":
 					// a line break before a leading comma joins to "a, b", not "a , b".
 				case parenMode == config.ParenSpacingRemove && (tokens[i-1].text == "(" || tokens[i].text == ")"):
@@ -1573,6 +1579,11 @@ func shiftClosedParenItem(item, indent, unit string, holdAfter bool) (string, bo
 		// tabs on one side and blanks on the other say nothing about which is deeper: measured by
 		// bytes, the shift put a blank in front of every tab and grew on the next run
 		return item, false
+	}
+	if bodyFrom == 2 {
+		// a "(" alone on its line stands where its ")" comes to stand: shifted with the rest it
+		// stayed left of the item, and the next run moved the whole item because of it
+		lines[1] = have + strings.TrimLeft(lines[1], " \t")
 	}
 	want := indent + unit
 	// A body that already stands deeper than the parentheses stays where it is: the lines a run is
@@ -3142,6 +3153,11 @@ func clauseAllowed(kind clauseKind, tokens []rawTok, i int, stmt *statement) boo
 	case "=", "<>", "!=", "<", ">", "<=", ">=", "+", "-", "/", "%", "^", "||", "::", ":=", "=>":
 		// nor an operator: the word is its operand (update t set a = set, a = 0)
 		return false
+	case "from", "join":
+		// a table follows, here one called "set" (from set, a)
+		if kind == clauseSet {
+			return false
+		}
 	case "on":
 		// nor ON: what follows is the join condition (on join(0), a function), the event of a
 		// rule (on select) or an action (on update cascade)

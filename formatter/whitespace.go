@@ -259,6 +259,80 @@ func breakSameLineStatements(text, declUnit string) string {
 	return b.String()
 }
 
+// breakAtomicStatements puts every statement of a BEGIN ATOMIC body, and the END of the body,
+// on a line of its own: the body is one statement for the split at top-level semicolons.
+func breakAtomicStatements(text, unit string) string {
+	if !strings.Contains(strings.ToLower(text), "atomic") {
+		return text
+	}
+	res, err := pg_query.Scan(text)
+	if err != nil {
+		return text
+	}
+	var code []*pg_query.ScanToken
+	for _, t := range res.Tokens {
+		if s := text[t.Start:t.End]; !strings.HasPrefix(s, "--") && !strings.HasPrefix(s, "/*") {
+			code = append(code, t)
+		}
+	}
+	word := func(k int) string {
+		if k < 0 || k >= len(code) {
+			return ""
+		}
+		return strings.ToLower(text[code[k].Start:code[k].End])
+	}
+	lineStart := func(off int) int { return strings.LastIndexByte(text[:off], '\n') + 1 }
+	var b strings.Builder
+	done := 0
+	// breakBefore moves code[k] to a new line with indent, unless it starts its line already.
+	breakBefore := func(k int, indent string) {
+		if k >= len(code) {
+			return
+		}
+		at := int(code[k].Start)
+		if strings.TrimLeft(text[lineStart(at):at], " \t") == "" {
+			return
+		}
+		b.WriteString(strings.TrimRight(text[done:at], " \t"))
+		b.WriteByte('\n')
+		b.WriteString(indent)
+		done = at
+	}
+	inBody, cases, depth := false, 0, 0
+	base := ""
+	for k := range code {
+		switch w := word(k); {
+		case !inBody:
+			if w == "atomic" && word(k-1) == "begin" {
+				inBody, cases, depth = true, 0, 0
+				line := text[lineStart(int(code[k-1].Start)):]
+				base = line[:len(line)-len(strings.TrimLeft(line, " \t"))]
+				if word(k+1) != "end" {
+					breakBefore(k+1, base+unit)
+				}
+			}
+		case w == "(":
+			depth++
+		case w == ")":
+			depth--
+		case w == "case":
+			cases++
+		case w == "end" && cases > 0:
+			cases--
+		case w == "end" && word(k-1) != "." && word(k-1) != "as":
+			breakBefore(k, base)
+			inBody = false
+		case w == ";" && depth == 0:
+			// (the END of the body is moved when it is reached, an empty statement stays where it is)
+			if word(k+1) != "end" && word(k+1) != ";" {
+				breakBefore(k+1, base+unit)
+			}
+		}
+	}
+	b.WriteString(text[done:])
+	return b.String()
+}
+
 // startingIndent returns the indent of the first line of s with code, if that line starts in s
 // (atStart: s is the start of the text).
 func startingIndent(s string, atStart bool) (string, bool) {

@@ -1908,6 +1908,14 @@ func formatParsedVars(sql string, cfg *config.Config, parsed *pg_query.ParseResu
 				replaceWith[closeIdx] = " "
 			}
 		}
+		// CAST(CAST(x AS a) AS b): the AS right behind the inner ")" becomes "::", which needs no
+		// blank in front of it (the next run would take it away again)
+		for i, r := range replaceWith {
+			if r == " " && (strings.HasPrefix(replaceWith[i+1], "::") || strings.HasPrefix(replaceWith[i+1], ")::")) {
+				delete(replaceWith, i)
+				dropText[i] = true
+			}
+		}
 	}
 
 	// matchParen returns the index of the ")" that closes the "(" at index k, or -1.
@@ -4692,10 +4700,11 @@ func reformatControlFlow(body, indentUnit string, cfg config.ControlFlowCfg, lin
 		evCASETHEN             // THEN keyword after WHEN (inside CASE)
 		evCASEELSE             // ELSE keyword inside PL/pgSQL CASE
 		evENDCASE              // END CASE
+		evBLOCK                // a nested BEGIN … END: a level of its own, no event
 	)
 
 	type cfFrame struct {
-		kind       cfEventKind // evIF, evLOOP, or evCASE
+		kind       cfEventKind // evIF, evLOOP, evCASE or evBLOCK
 		lastEvent  cfEventKind // tracks last event in frame for THEN/WHEN detection
 		caseSimple bool        // true = simple CASE (CASE expr WHEN), false = searched (CASE WHEN)
 	}
@@ -4728,6 +4737,9 @@ func reformatControlFlow(body, indentUnit string, cfg config.ControlFlowCfg, lin
 	// Lookahead: for END, we need to see next token.
 	for i := 0; i < len(toks); i++ {
 		t := toks[i]
+		if isCommentText(t.text) {
+			continue // a comment is not the word a statement follows
+		}
 		switch t.text {
 		case "(", "[":
 			parenDepth++
@@ -4810,7 +4822,14 @@ func reformatControlFlow(body, indentUnit string, cfg config.ControlFlowCfg, lin
 			} else {
 				if caseDepth > 0 {
 					caseDepth--
+				} else if len(stack) > 0 && stack[len(stack)-1].kind == evBLOCK && prevKw != "." && prevKw != "AS" {
+					stack = stack[:len(stack)-1]
 				}
+			}
+		case "BEGIN":
+			switch prevKw { // where a statement can start (elsewhere "begin" is a name)
+			case "", ";", "BEGIN", "THEN", "ELSE", "LOOP", ">>":
+				stack = append(stack, cfFrame{kind: evBLOCK})
 			}
 		case "IF":
 			if prevKw != "END" && caseDepth == 0 {
@@ -5743,6 +5762,7 @@ func finishWholeText(result string, cfg *config.Config, addSemicolon bool) strin
 			}
 		}
 		result = breakSameLineStatements(result, unit)
+		result = breakAtomicStatements(result, indentUnitFromCfg(cfg))
 	}
 	if n, err := cfg.BlankLinesBetween(); err == nil && n >= 0 {
 		result = separateStatements(result, n)

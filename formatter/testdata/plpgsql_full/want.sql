@@ -66,29 +66,26 @@ LANGUAGE plpgsql AS $$
    END IF;
 
        -- Apply transaction using simple CASE
-       CASE p_type
-   WHEN 'credit' THEN
-   v_balance := v_balance + p_amount;
-   WHEN 'debit' THEN
-   IF v_balance < p_amount THEN
-   RAISE EXCEPTION 'insufficient funds: balance=%, requested=%', v_balance, p_amount;
+   CASE p_type
+      WHEN 'credit' THEN v_balance := v_balance + p_amount;
+      WHEN 'debit' THEN
 
-   END IF;
+      IF v_balance < p_amount THEN
+
+         RAISE EXCEPTION 'insufficient funds: balance=%, requested=%', v_balance, p_amount;
+
+      END IF;
    v_balance := v_balance - p_amount;
-   WHEN 'transfer' THEN
-   v_balance := v_balance + p_amount;
+      WHEN 'transfer' THEN v_balance := v_balance + p_amount;
    END CASE;
 
        UPDATE ledger.accounts SET balance = v_balance, updated_at = now() WHERE id = p_account_id;
 
        -- Log with searched CASE for priority
-       CASE
-   WHEN p_amount > 10000 THEN
-   RAISE NOTICE 'large transaction: % % on account %', p_amount, p_currency, p_account_id;
-   WHEN p_amount > 1000 THEN
-   RAISE NOTICE 'medium transaction: %', p_amount;
-   ELSE
-   NULL;
+   CASE
+      WHEN p_amount > 10000 THEN RAISE NOTICE 'large transaction: % % on account %', p_amount, p_currency, p_account_id;
+      WHEN p_amount > 1000 THEN RAISE NOTICE 'medium transaction: %', p_amount;
+      ELSE NULL;
    END CASE;
 
        INSERT INTO ledger.transactions (account_id, amount, currency, tx_type, REF, created_at)
@@ -96,8 +93,9 @@ LANGUAGE plpgsql AS $$
        RETURNING id INTO v_tx_id;
 
        -- FOR loop: write audit entries for each related account
-       FOR v_i IN 1..3 LOOP
-   INSERT INTO ledger.audit (tx_id, pass, recorded_at) VALUES (v_tx_id, v_i, now());
+   FOR v_i IN 1..3 LOOP
+
+      INSERT INTO ledger.audit (tx_id, pass, recorded_at) VALUES (v_tx_id, v_i, now());
 
    END LOOP;
 

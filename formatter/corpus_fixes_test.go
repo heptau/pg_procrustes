@@ -109,3 +109,33 @@ func TestBeginAtomicBodyLayout(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestStatementBreakInBeginAtomic(t *testing.T) {
+	c, err := config.Load("../templates/postgresql.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := "create function f() returns void language sql begin atomic select case when true then 1 end; select 2; end;\n"
+	got := formatTwice(t, c, in)
+	for _, want := range []string{"ATOMIC\n", "END;\n", "SELECT 2;\nEND;"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("want %q in %q", want, got)
+		}
+	}
+}
+
+func TestNestedCastIsStable(t *testing.T) {
+	c, err := config.Load("../templates/postgresql.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for in, want := range map[string]string{
+		"select cast(cast(0 as A)as A);\n":                   "0::A::A",
+		"select cast(cast(cast(x as int)as text)as name);\n": "x::integer::text::name",
+		"select cast(x as int)as y;\n":                       "x::integer AS y",
+	} {
+		if got := formatTwice(t, c, in); !strings.Contains(got, want) {
+			t.Errorf("%q: got %q", in, got)
+		}
+	}
+}

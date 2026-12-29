@@ -17,6 +17,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A table called `set` (`update a set x = 1 from set, b`) was laid out as a `SET` clause and refused by the output check
+- Not idempotent: `CAST(CAST(x AS a) AS b)` with `cast_style: operator`; a `(` alone on its line below a function name
+- PL/pgSQL `control_flow` indentation (as in the `ai` template) did not count nested `BEGIN … END` blocks: correctly indented `IF` / `LOOP` / `CASE` inside one was moved out a level, and `EXCEPTION WHEN` in a block inside a `CASE` branch was indented as a branch
+- A comment in front of an `IF`, `CASE` or `BEGIN` hid it from `control_flow`: such a `CASE` was not formatted at all
+- `statement_break: always` did not apply inside `BEGIN ATOMIC`; a comment on its own line before a leading comma in a subquery moved on the second run
 - `-- pg_procrustes: off/on` inside a statement: the layout could move a comma across the region and write invalid SQL, or a valid script was refused as a syntax error; such a statement is now left as written
 - `COPY … FROM stdin` was not recognised with `delimiter ';'`, a `;` in a column name or comment, more code on its line or as `\copy`, and its data was rewritten as SQL or refused; large dumps also took quadratic time
 - psql scripts: `aliases.as: add` put `AS` in front of a variable (`from t :limit`), which breaks the script for psql; `:{?name}` and a variable after `@ ^ & # % ?` were syntax errors

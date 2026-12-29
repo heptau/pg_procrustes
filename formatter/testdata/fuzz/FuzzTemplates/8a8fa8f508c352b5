@@ -1,0 +1,2 @@
+go test fuzz v1
+string("seleCt CAst(CAst(0 As A)As A)")

@@ -828,3 +828,32 @@ func TestPLpgSQLOneLineSectionIsStable(t *testing.T) {
 		formatTwice(t, c, in)
 	}
 }
+
+// A comment in front of BEGIN does not hide the block, and its EXCEPTION … WHEN is no branch of
+// the CASE around it.
+func TestPLpgSQLNestedBlockInCaseBranch(t *testing.T) {
+	c, err := config.Load("../templates/ai.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := "do $$\nbegin\n  case 'a'\n    when 'n' then\n      -- c\n      begin\n        null;\n      exception when others then\n        null;\n      end;\n  end case;\nend\n$$;\n"
+	if got := formatTwice(t, c, in); !strings.Contains(got, "\n      exception when others then\n") {
+		t.Errorf("got:\n%s", got)
+	}
+}
+
+// IF and LOOP inside a nested block are one level deeper for it: they were moved out to the
+// level of the surrounding block.
+func TestPLpgSQLControlFlowInNestedBlock(t *testing.T) {
+	c, err := config.Load("../templates/ai.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := "do $$\nbegin\n  begin\n    if true then\n      null;\n    end if;\n    for i in 1..2 loop\n      begin\n        case i when 1 then\n          null;\n        else\n          null;\n        end case;\n      end;\n    end loop;\n  exception when others then\n    if true then\n      null;\n    end if;\n  end;\n  if true then\n    null;\n  end if;\nend;\n$$;"
+	got := formatTwice(t, c, in)
+	for _, want := range []string{"\n    if true then\n      null;\n    end if;\n    for i", "\n    end loop;\n  exception when others then\n    if true then", "\n  end;\n  if true then\n    null;\n  end if;\nend;"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("want %q in:\n%s", want, got)
+		}
+	}
+}
