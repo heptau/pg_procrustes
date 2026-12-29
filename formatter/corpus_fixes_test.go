@@ -65,3 +65,18 @@ func TestStatementsBeforeMetaCommand(t *testing.T) {
 		t.Errorf("got:\n%s", got)
 	}
 }
+
+// An alias longer than PostgreSQL keeps (63 bytes) was not recognised, so AS came only on the
+// second run.
+func TestLongAliasGetsAS(t *testing.T) {
+	c, err := config.Load("../templates/postgresql.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	long := strings.Repeat("x", 70)
+	for _, alias := range []string{long, `"` + long + `"`, `"0` + long + "\r\r\""} {
+		if got := formatTwice(t, c, "select 0 "+alias+";\n"); !strings.Contains(got, "0 AS ") {
+			t.Errorf("%q: got %q", alias, got)
+		}
+	}
+}

@@ -23,7 +23,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The templates (`cast_style`, `aliases.as`, `data_types.form`, `quoted_identifiers`) changed the meaning of some statements, which the output check refused: `CAST(x AS t)` in `FROM` or as an index column, names after `AS` in `XMLNAMESPACES`, `XMLATTRIBUTES`, `XMLELEMENT` and `JSON_TABLE` / `PASSING` (`AS int` became `AS integer`, `AS` was removed), `r."foreach"` in PL/pgSQL
 - The output check itself refused correct results for `JSON_TABLE` and `CREATE SUBSCRIPTION` (positions named `*_location` were compared)
 - `semicolons: add` put a `;` behind a psql meta-command at the end of a file (`\d+ t;`)
-- Not idempotent: statements sharing a line before a psql meta-command were indented once more on the second run; some comment lines inside a broken list item moved on the second run
+- Not idempotent: statements sharing a line before a psql meta-command were indented once more on the second run; some comment lines and continuation lines of a list item behind a comment moved on the second run; a line of blanks inside a `/* */` comment above a column definition lost them only on the second run
+- An alias longer than the 63 bytes PostgreSQL keeps was not recognised, so `aliases.as: add` put `AS` in only on the second run
 
 ## [0.7.1] — 2026-12-22
 

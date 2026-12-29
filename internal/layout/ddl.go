@@ -462,7 +462,9 @@ func splitColumn(item string, parenMode config.ParenSpacingMode) (columnParts, b
 		return cp, false
 	}
 	if i > 0 {
-		cp.lead = trimSQLSpace(item[:toks[i].start])
+		// (a line of blanks inside a /* */ comment keeps them only until the indent in front of the
+		// comment is taken off again: it comes out empty)
+		cp.lead = blankLinesEmpty(trimSQLSpace(item[:toks[i].start]))
 		// The name comes out at the start of its line, without the indent its line has: the lines of
 		// the comments above lose that indent too, or the item looked indented less than they and the
 		// re-indentation moved them further on every run.

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	pg_query "github.com/pganalyze/pg_query_go/v6"
 
@@ -417,10 +418,34 @@ func findTableAliasToken(tokens []rawToken, nameStart int, aliasName string) int
 	if j < len(tokens) && strings.EqualFold(tokens[j].text, "as") {
 		j = next(j)
 	}
-	if j < len(tokens) && (strings.EqualFold(tokens[j].text, aliasName) || unquoteIdent(tokens[j].text) == aliasName) {
+	if j < len(tokens) && isAliasName(tokens[j].text, aliasName) {
 		return j
 	}
 	return -1
+}
+
+// isAliasName reports whether the token text is the word the parse tree calls name. The parser
+// cuts a longer identifier off at 63 bytes (NAMEDATALEN), never in the middle of a character.
+func isAliasName(text, name string) bool {
+	quoted := unquoteIdent(text)
+	if strings.EqualFold(text, name) || quoted == name {
+		return true
+	}
+	const maxName = 63
+	if len(name) <= maxName-utf8.UTFMax {
+		return false
+	}
+	cut := func(s string) string {
+		if len(s) <= maxName {
+			return s
+		}
+		n := maxName
+		for n > 0 && !utf8.RuneStart(s[n]) {
+			n--
+		}
+		return s[:n]
+	}
+	return strings.EqualFold(cut(text), name) || quoted != "" && cut(quoted) == name
 }
 
 // findAliasToken locates the alias name token in tokens, starting from the
@@ -473,7 +498,7 @@ func findAliasToken(tokens []rawToken, exprStart int, aliasName string) int {
 			// Implicit alias: identifier that matches the expected name,
 			// not at the expression start, followed by a list separator or
 			// a clause keyword.
-			if i > startIdx && (strings.EqualFold(text, aliasName) || unquoteIdent(text) == aliasName) {
+			if i > startIdx && isAliasName(text, aliasName) {
 				if isFollowedBySeparator(tokens, i) {
 					return i
 				}

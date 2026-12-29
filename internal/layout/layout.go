@@ -1198,11 +1198,12 @@ func rebuildStatement(sql string, tokens []rawTok, stmt statement, cfg *config.L
 		// Comment lines in front of the item are not part of it: judged as its first line they
 		// made every line below look unindented (their own first line has no indent yet), so each
 		// run indented the rest once more.
-		var reindentBody, reindentItemLines func(item string) string
-		reindentItem := func(item string) string {
-			return blankLinesEmpty(reindentItemLines(item))
+		var reindentBody func(item string) string
+		var reindentItemLines func(item string, first bool) string
+		reindentItem := func(item string, first bool) string {
+			return blankLinesEmpty(reindentItemLines(item, first))
 		}
-		reindentItemLines = func(item string) string {
+		reindentItemLines = func(item string, first bool) string {
 			lead, body := splitLeadingCommentLines(item)
 			if strings.Count(lead, "\n") > 1 {
 				// the comment lines below the first one stand at the item's indent like it (their own
@@ -1243,7 +1244,7 @@ func rebuildStatement(sql string, tokens []rawTok, stmt statement, cfg *config.L
 				}
 				body = strings.Join(parts, "\n")
 			}
-			if !commaStart && trimSQLSpace(body[:strings.IndexByte(body+"\n", '\n')]) != "" && strings.Contains(body, "\n") &&
+			if (first || !commaStart) && trimSQLSpace(body[:strings.IndexByte(body+"\n", '\n')]) != "" && strings.Contains(body, "\n") &&
 				!strings.HasPrefix(body, " ") && !strings.HasPrefix(body, "\t") {
 				// The lines below the comments stand as they did relative to each other (the common indent
 				// was taken off): they are moved to the item's indent first, all of them, and what the
@@ -1422,7 +1423,7 @@ func rebuildStatement(sql string, tokens []rawTok, stmt statement, cfg *config.L
 		if contentFirstItem == config.FirstItemInline {
 			// first_item: inline — first item on the keyword line, subsequent items on new lines.
 			for ii, item := range items {
-				item = reindentItem(item)
+				item = reindentItem(item, ii == 0)
 				item = reformatCaseExprs(item, contentIndent, cfg.Case, indentUnit, cfg.LineLength)
 				if cfg.Content.WrapExpressions == config.WrapWrap {
 					item = wrapLongItem(item, contentIndent, indentUnit, cfg.LineLength-1)
@@ -1454,7 +1455,7 @@ func rebuildStatement(sql string, tokens []rawTok, stmt statement, cfg *config.L
 			// (reindented first: the CASE rewrite below lays out its own lines absolutely, and
 			// judging them afterwards by the line that holds CASE re-indents them once more
 			// when that line's indent is spelled differently, e.g. with tabs)
-			item = reindentItem(item)
+			item = reindentItem(item, ii == 0)
 			item = reformatCaseExprs(item, contentIndent, cfg.Case, indentUnit, cfg.LineLength)
 			if cfg.Content.WrapExpressions == config.WrapWrap {
 				item = wrapLongItem(item, contentIndent, indentUnit, cfg.LineLength-1)
