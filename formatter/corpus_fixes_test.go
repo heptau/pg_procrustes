@@ -139,3 +139,14 @@ func TestNestedCastIsStable(t *testing.T) {
 		}
 	}
 }
+
+// A parenthesis in a comment over several lines is text to every layout step.
+func TestParenInMultilineCommentIsStable(t *testing.T) {
+	c, err := config.Load("../templates/modern.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, in := range []string{"select/*\n(\n--\n)*/0;\n", "seleCt/*\r(\r--\r)*/0"} {
+		formatTwice(t, c, in)
+	}
+}

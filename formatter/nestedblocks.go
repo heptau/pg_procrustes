@@ -21,14 +21,6 @@ type plStatement struct {
 	level       int // units below the BEGIN of its block
 }
 
-// head is the first line of the block, its label included.
-func (b *plBlock) head() int {
-	if b.label >= 0 {
-		return b.label
-	}
-	return b.first()
-}
-
 // first is the line the block starts on, without its label.
 func (b *plBlock) first() int {
 	if b.declare >= 0 {
@@ -209,7 +201,8 @@ func findPLBlocks(text string) []*plBlock {
 
 // indentNestedBlocks puts every declaration and statement of a block inside a section one unit
 // below its BEGIN (the statements of an exception arm two), and DECLARE, BEGIN, EXCEPTION and END
-// at the same level. The other lines of a statement move together with its first one.
+// at the same level. The other lines of a statement move together with its first one, comment lines
+// go with the code next to them.
 // outer says that section is the body of the outer BEGIN, one unit in.
 func indentNestedBlocks(section, unit string, outer bool) string {
 	blocks := findPLBlocks(section)
@@ -221,22 +214,9 @@ func indentNestedBlocks(section, unit string, outer bool) string {
 	indentOf := func(l string) string { return l[:len(l)-len(strings.TrimLeft(l, " \t"))] }
 	set := func(i int, indent string) { lines[i] = indent + strings.TrimLeft(lines[i], " \t") }
 
-	// comments puts the comment lines from line i on, going by step, at target.
-	comments := func(i, step int, target string) {
-		for ; i > 0 && i < len(lines) && !inside[i]; i += step {
-			t := trimSQLSpace(lines[i])
-			if t != "" && !isCommentText(t) {
-				return
-			}
-			if t != "" {
-				set(i, target)
-			}
-		}
-	}
 	// shift puts line first at target and moves the lines up to last along with it.
 	shift := func(first, last int, target string) {
 		old := indentOf(lines[first])
-		comments(first-1, -1, target) // comment lines in front of it stand where it does
 		for i := first; i <= last && i < len(lines); i++ {
 			if inside[i] || trimSQLSpace(lines[i]) == "" {
 				continue
@@ -262,8 +242,6 @@ func indentNestedBlocks(section, unit string, outer bool) string {
 		if b.label >= 0 && b.label < b.first() && b.label > 0 && !inside[b.label] {
 			set(b.label, base)
 		}
-		comments(b.head()-1, -1, base)
-		comments(b.end+1, 1, base)
 		for _, kw := range []struct {
 			line int
 			word string
@@ -278,6 +256,37 @@ func indentNestedBlocks(section, unit string, outer bool) string {
 			}
 			shift(st.first, st.last, base+strings.Repeat(unit, st.level))
 		}
+	}
+	// A comment line stands where the code below it does; in front of a line that closes a part it
+	// ends that part and stands where the code above it does, at least one unit deeper than the
+	// closing line. control_flow moves the code and not always the comment.
+	code := func(i, step int) int {
+		for k := i + step; k >= 0 && k < len(lines); k += step {
+			if t := trimSQLSpace(lines[k]); !inside[k] && t != "" && !isCommentText(t) {
+				return k
+			}
+		}
+		return -1
+	}
+	for i := 1; i < len(lines); i++ {
+		if inside[i] || !isCommentText(trimSQLSpace(lines[i])) {
+			continue
+		}
+		k := code(i, 1)
+		if k < 0 {
+			continue
+		}
+		indent := indentOf(lines[k])
+		for _, w := range []string{"end", "else", "elsif", "exception"} {
+			if startsWithWord(lines[k], w) {
+				indent += unit
+				if above := code(i, -1); above >= 0 && len(indentOf(lines[above])) > len(indent) {
+					indent = indentOf(lines[above])
+				}
+				break
+			}
+		}
+		set(i, indent)
 	}
 	return strings.Join(lines, "\n")
 }

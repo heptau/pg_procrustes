@@ -3521,7 +3521,7 @@ func indentUnitFromCfg(cfg *config.Config) string {
 // indentation they find, and the indentation of nested blocks sets another one.
 func formatDollarQuoted(s string, cfg *config.Config, vars map[string]bool) (string, error) {
 	out, err := formatDollarQuotedOnce(s, cfg, vars)
-	if err != nil || cfg.Layout.DollarQuote.PLpgSQL.BeginBody.Indent != config.BodyIndentIndent || !hasNestedBlock(out) {
+	if mode := cfg.Layout.DollarQuote.PLpgSQL.BeginBody.Indent; err != nil || mode != config.BodyIndentIndent && mode != config.BodyIndentNone || !hasNestedBlock(out) {
 		return out, err
 	}
 	for range 3 {
@@ -4065,6 +4065,19 @@ func withStartsQuery(prev string) bool {
 //
 // RETURN QUERY SELECT: "RETURN QUERY" is output as prefix verbatim; layout is
 // applied to the "SELECT …" portion and subsequent lines are re-indented.
+// raiseContinuationLines brings the lines below the first one that have less indent than base to it.
+func raiseContinuationLines(stmt, base string) (string, bool) {
+	lines := strings.Split(stmt, "\n")
+	inside := linesInsideTokens(stmt, len(lines))
+	raised := false
+	for i := 1; i < len(lines); i++ {
+		if t := strings.TrimLeft(lines[i], " \t"); !inside[i] && trimSQLSpace(t) != "" && len(lines[i])-len(t) < len(base) {
+			lines[i], raised = base+t, true
+		}
+	}
+	return strings.Join(lines, "\n"), raised
+}
+
 func applyLayoutPerStatement(body string, cfg *config.Config, vars map[string]bool) (string, error) {
 	if layout.IsNoop(&cfg.Layout) {
 		return body, nil
@@ -4150,6 +4163,13 @@ func applyLayoutPerStatement(body string, cfg *config.Config, vars map[string]bo
 		// sees FROM users already at 4sp, preserves it, then reindentLines
 		// prepends another 4sp giving double indentation).
 		rawText := sqlText
+		// A line of a statement left of its first one is no layout: begin_body.indent would take it
+		// for the margin of the body and leave the first line deeper than the rest.
+		raised := false
+		if mode := cfg.Layout.DollarQuote.PLpgSQL.BeginBody.Indent; (mode == config.BodyIndentIndent || mode == config.BodyIndentNone) && lc.Clauses.Align != config.AlignRight &&
+			trimSQLSpace(prefix[strings.LastIndexByte(prefix, '\n')+1:]) == "" {
+			sqlText, raised = raiseContinuationLines(sqlText, baseIndent)
+		}
 		sqlText = stripLeadingIndent(sqlText, normalizedTabWidth(cfg), tabIndentAfterLayout(cfg), contIndent, baseIndent)
 
 		// Phase 1: apply full formatter rules (alias detection, casing) now that we have
@@ -4189,7 +4209,7 @@ func applyLayoutPerStatement(body string, cfg *config.Config, vars map[string]bo
 		formatted, fmtErr := layout.Apply(sqlText, lc)
 		layoutChanged := fmtErr == nil && formatted != sqlText
 
-		if !preChanged && !layoutChanged {
+		if !preChanged && !layoutChanged && !raised {
 			return "", false, 0
 		}
 		if !layoutChanged {
@@ -4713,6 +4733,26 @@ func indentSection(section, indentUnit string, cfg *config.Config, outer bool) s
 		section = next
 	}
 	return section
+}
+
+// bodyOnOwnLine reports whether the text after THEN / ELSE starts on a new line.
+func bodyOnOwnLine(s string) bool {
+	return strings.HasPrefix(strings.TrimLeft(s, " \t\r"), "\n")
+}
+
+// onlyCommentLines reports whether the lines of s below its first one hold only whole -- comments.
+func onlyCommentLines(s string) bool {
+	_, below, _ := strings.Cut(s, "\n")
+	found := false
+	for _, l := range strings.Split(below, "\n") {
+		if t := trimSQLSpace(l); t != "" {
+			if !strings.HasPrefix(t, "--") {
+				return false
+			}
+			found = true
+		}
+	}
+	return found
 }
 
 func reformatControlFlow(body, indentUnit string, cfg config.ControlFlowCfg, lineLength int, flush, indentArms bool) string {
@@ -5249,14 +5289,21 @@ func reformatControlFlow(body, indentUnit string, cfg config.ControlFlowCfg, lin
 					bc := branchCfgFor(prevEv.caseSimple)
 					segMode = bc.BodyIndent
 					segBodyDepth = bodyDepthForOpener(prevEv)
+				} else if !dec.collapseAfter && bodyOnOwnLine(segText) {
+					// body_break: preserve, and the source has the body on a line of its own
+					segMode = branchCfgFor(prevEv.caseSimple).BodyIndent
+					segBodyDepth = bodyDepthForOpener(prevEv)
 				}
-				// collapseAfter or preserve: segMode stays "" (no normalization).
+				// collapseAfter, or a body on the line of THEN: nothing to indent.
 			case evCASEELSE:
 				prevOpener = evCASEELSE
 				dec := caseDecisions[prevOpenerEI]
 				if dec.breakAfter {
 					bc := branchCfgFor(prevEv.caseSimple)
 					segMode = bc.BodyIndent
+					segBodyDepth = bodyDepthForOpener(prevEv)
+				} else if !dec.collapseAfter && bodyOnOwnLine(segText) {
+					segMode = branchCfgFor(prevEv.caseSimple).BodyIndent
 					segBodyDepth = bodyDepthForOpener(prevEv)
 				}
 			}
@@ -5353,6 +5400,10 @@ func reformatControlFlow(body, indentUnit string, cfg config.ControlFlowCfg, lin
 				rest := strings.TrimLeft(kwIndentStr, " \t")
 				oldIndent := kwIndentStr[:len(kwIndentStr)-len(rest)]
 				kwIndentStr = indentAt(kwDepth) + rest
+				if ev.kind == evWHEN && ei > 0 && events[ei-1].kind == evCASE && onlyCommentLines(bodyContent) {
+					// comment lines between CASE x and the first WHEN stand where the WHEN does
+					bodyContent = normalizeBodyLines(bodyContent, indentAt(kwDepth), config.BodyIndentIndent)
+				}
 				if ev.kind == evIF || ev.kind == evELSIF || ev.kind == evWHEN {
 					condOld, condNew, condPending = oldIndent, indentAt(kwDepth), true
 				}

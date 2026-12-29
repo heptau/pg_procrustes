@@ -13,11 +13,13 @@ const litPrefix = "__pgp_lit_"
 // U&'…', B'…', X'…') by a one-line placeholder constant, so that no layout step — which
 // indents and joins lines without knowing what is data — can change its text. The returned
 // function puts the originals back. Dollar-quoted strings are not touched: their bodies are
-// laid out on purpose. When sql cannot be scanned, or already uses the placeholder name,
-// it is returned as it is.
+// laid out on purpose. A block comment over several lines with a parenthesis in it is masked too:
+// the steps that read the text line by line took that parenthesis for code. Its lines move with
+// the line it starts on. When sql cannot be scanned, or already uses the placeholder name, it is
+// returned as it is.
 func maskStrings(sql string) (string, func(string) string) {
 	identity := func(s string) string { return s }
-	if !strings.ContainsAny(sql, "'\"$") || strings.Contains(sql, litPrefix) {
+	if !strings.ContainsAny(sql, "'\"$") && !strings.Contains(sql, "/*") || strings.Contains(sql, litPrefix) {
 		return sql, identity
 	}
 	res, err := pg_query.Scan(sql)
@@ -29,7 +31,9 @@ func maskStrings(sql string) (string, func(string) string) {
 		lits  []string
 		holes []string // the placeholder written for each literal
 		cur   int
-		quote = func(text string) bool {
+		// for a comment, the indent of the line it starts on; a literal has no entry
+		indents = map[int]string{}
+		quote   = func(text string) bool {
 			if strings.HasPrefix(text, "$") || !strings.Contains(text, "\n") {
 				return false
 			}
@@ -39,6 +43,19 @@ func maskStrings(sql string) (string, func(string) string) {
 	)
 	for k, t := range res.Tokens {
 		text := sql[t.Start:t.End]
+		if strings.HasPrefix(text, "/*") {
+			if !strings.ContainsAny(text, "\n\r") || !strings.ContainsAny(text, "()") {
+				continue
+			}
+			b.WriteString(sql[cur:t.Start])
+			hole := "/*" + litPrefix + strconv.Itoa(len(lits)) + "__*/"
+			b.WriteString(hole)
+			indents[len(lits)] = indentAtOffset(sql, int(t.Start))
+			holes = append(holes, hole)
+			lits = append(lits, text)
+			cur = int(t.End)
+			continue
+		}
 		if strings.HasPrefix(text, "$") {
 			// a dollar-quoted text that is no function or DO body (COMMENT ON … IS $$…$$) is data
 			if !strings.Contains(text, "\n") || dollarBodyIsCode(sql, res.Tokens, k) {
@@ -65,10 +82,33 @@ func maskStrings(sql string) (string, func(string) string) {
 	b.WriteString(sql[cur:])
 	return b.String(), func(s string) string {
 		for i := len(lits) - 1; i >= 0; i-- {
-			s = strings.Replace(s, holes[i], lits[i], 1)
+			lit := lits[i]
+			if old, comment := indents[i]; comment {
+				if at := strings.Index(s, holes[i]); at >= 0 {
+					lit = moveCommentLines(lit, old, indentAtOffset(s, at))
+				}
+			}
+			s = strings.Replace(s, holes[i], lit, 1)
 		}
 		return s
 	}
+}
+
+// indentAtOffset is the blanks at the start of the line of s that offset at is on.
+func indentAtOffset(s string, at int) string {
+	line := s[strings.LastIndexByte(s[:at], '\n')+1:]
+	return line[:len(line)-len(strings.TrimLeft(line, " \t"))]
+}
+
+// moveCommentLines gives the lines of a comment below its first one the indent to in place of from.
+func moveCommentLines(comment, from, to string) string {
+	lines := strings.Split(comment, "\n")
+	for i := 1; i < len(lines); i++ {
+		if rest, ok := strings.CutPrefix(lines[i], from); ok && trimSQLSpace(lines[i]) != "" {
+			lines[i] = to + rest
+		}
+	}
+	return strings.Join(lines, "\n")
 }
 
 // dollarBodyIsCode reports whether the dollar-quoted token k is the code of a function or DO block

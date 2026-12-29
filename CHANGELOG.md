@@ -17,6 +17,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- PL/pgSQL bodies with `begin_body.indent` set to `indent` or `none`: statements whose continuation lines stood left of their first line, and comments at the end of a block, needed several runs to settle
+- `control_flow.case`: `body_indent` was ignored for a body on its own line while `body_break` was `preserve`; the `ai` template now indents `CASE` statements like `IF` and `LOOP`
+- A parenthesis inside a `/* */` comment over several lines was taken for code, which made the layout unstable
 - `begin_body.indent: indent` (as in the `ai` template) now indents the declarations and statements of nested `BEGIN … END` blocks by their depth; before, they kept the indentation of the input
 - A table called `set` (`update a set x = 1 from set, b`) was laid out as a `SET` clause and refused by the output check
 - Not idempotent: `CAST(CAST(x AS a) AS b)` with `cast_style: operator`; a `(` alone on its line below a function name

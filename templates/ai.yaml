@@ -95,3 +95,10 @@ layout:
           body_indent: indent
         loop:
           body_indent: indent
+        case:
+          simple:
+            when_indent: indent
+            body_indent: indent
+          searched:
+            when_indent: indent
+            body_indent: indent
