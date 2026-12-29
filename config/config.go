@@ -8,7 +8,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -1101,7 +1103,24 @@ func decodeStrict(data []byte, cfg *Config) error {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
 	err := dec.Decode(cfg)
-	if err == nil || errors.Is(err, io.EOF) { // io.EOF: an empty file
+	if errors.Is(err, io.EOF) { // an empty file
+		return nil
+	}
+	// Only the first YAML document is read: whatever follows "---" would be silently ignored.
+	for {
+		var next any
+		e := dec.Decode(&next)
+		if errors.Is(e, io.EOF) {
+			break
+		}
+		if e != nil {
+			return e
+		}
+		if next != nil {
+			return errors.New(`only one YAML document is allowed (remove the "---" and what follows it, or merge it)`)
+		}
+	}
+	if err == nil {
 		return nil
 	}
 	var te *yaml.TypeError
@@ -1541,6 +1560,43 @@ func validate(cfg *Config) error {
 		return fmt.Errorf("layout.case.indent must be preserve|none|indent, got %q", cfg.Layout.Case.Indent)
 	}
 
+	return validateValues("", reflect.ValueOf(cfg).Elem())
+}
+
+// enumValues lists what an option of a type may say (an empty value is always allowed). It
+// covers every option that validate does not check by name.
+var enumValues = map[reflect.Type][]string{
+	reflect.TypeFor[CaseRule]():           {"upper", "lower", "capitalize", "preserve"},
+	reflect.TypeFor[IndentTypeVal]():      {"spaces", "tab"},
+	reflect.TypeFor[IndentRemainderVal](): {"keep", "add", "remove", "round"},
+	reflect.TypeFor[AlignMode]():          {"same", "indent", "preserve", "right"},
+	reflect.TypeFor[BlankLineAction]():    {"preserve", "add", "remove"},
+	reflect.TypeFor[BodyIndentMode]():     {"preserve", "none", "indent"},
+	reflect.TypeFor[WhenEmptyMode]():      {"preserve", "add", "remove"},
+	reflect.TypeFor[EndSemicolonMode]():   {"preserve", "add", "remove"},
+	reflect.TypeFor[ParenIndentMode]():    {"preserve", "indent", "none"},
+	reflect.TypeFor[ParenCloseMode]():     {"before", "after"},
+}
+
+func validateValues(path string, v reflect.Value) error {
+	for i := 0; i < v.NumField(); i++ {
+		f := v.Type().Field(i)
+		key, _, _ := strings.Cut(f.Tag.Get("yaml"), ",")
+		if !f.IsExported() || key == "-" || key == "" {
+			continue
+		}
+		name := strings.TrimPrefix(path+"."+key, ".")
+		if f.Type.Kind() == reflect.Struct {
+			if err := validateValues(name, v.Field(i)); err != nil {
+				return err
+			}
+			continue
+		}
+		allowed, ok := enumValues[f.Type]
+		if value := v.Field(i).String(); ok && value != "" && !slices.Contains(allowed, value) {
+			return fmt.Errorf("%s must be %s, got %q", name, strings.Join(allowed, "|"), value)
+		}
+	}
 	return nil
 }
 

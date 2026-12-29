@@ -2,7 +2,7 @@ package formatter
 
 import "strings"
 
-// labelFunctions are the constructs of the grammar in which AS (and NAME in xmlelement) is
+// labelFunctions are the constructs of the grammar in which AS (and NAME in xmlelement and xmlpi) is
 // followed by a name of an element, attribute or path variable.
 var labelFunctions = map[string]bool{
 	"xmlelement": true, "xmlforest": true, "xmlattributes": true, "xmlnamespaces": true, "xmltable": true,
@@ -29,7 +29,7 @@ func markXMLJSONLabels(tokens []rawToken, pos *astPositions) {
 			}
 		}
 		isLabel := prev[1] == "as" && inLabelContext(open) ||
-			prev[1] == "name" && prev[0] == "(" && len(open) > 0 && open[len(open)-1] == "xmlelement"
+			prev[1] == "name" && prev[0] == "(" && len(open) > 0 && (open[len(open)-1] == "xmlelement" || open[len(open)-1] == "xmlpi")
 		if isLabel {
 			delete(pos.aliases, tok.start)
 			if !strings.HasPrefix(tok.text, `"`) { // (a quoted name keeps its quotes and spelling)

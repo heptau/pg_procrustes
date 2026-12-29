@@ -21,6 +21,7 @@ const (
 	psqlPlain  = 'ǂ' // :name
 	psqlString = 'ǁ' // :'name'
 	psqlQuoted = 'ǀ' // :"name"
+	psqlTest   = 'ǃ' // :{?name}
 )
 
 type psqlVar struct {
@@ -32,7 +33,7 @@ type psqlVar struct {
 // maskPsqlVars returns sql with its psql variables replaced, or sql itself when it has none
 // or when it parses as it is (then a ":name" is SQL, such as the bound of an array slice).
 func maskPsqlVars(sql string) (string, []psqlVar) {
-	if !strings.Contains(sql, ":") || strings.ContainsAny(sql, string([]rune{psqlPlain, psqlString, psqlQuoted})) {
+	if !strings.Contains(sql, ":") || strings.ContainsAny(sql, string([]rune{psqlPlain, psqlString, psqlQuoted, psqlTest})) {
 		return sql, nil
 	}
 	masked, vars := replacePsqlVars(sql)
@@ -95,6 +96,20 @@ func replacePsqlVars(sql string) (string, []psqlVar) {
 		case c == '$' && (i == 0 || !isNameByte(sql[i-1])) && dollarTagRE.MatchString(sql[i:]):
 			tag := dollarTagRE.FindString(sql[i:])
 			i = skipPast(i+len(tag), tag)
+		case c == ':' && strings.HasPrefix(sql[i:], ":{?"):
+			// psql's test whether a variable is set: it stands for TRUE or FALSE
+			name := psqlNameRE.FindString(sql[i+3:])
+			end := i + 3 + len(name)
+			if name == "" || !strings.HasPrefix(sql[end:], "}") {
+				i++
+				continue
+			}
+			end++
+			stand := string(psqlTest) + "__" + name + "_"
+			out.WriteString(sql[done:i])
+			vars = append(vars, psqlVar{key: strings.ToLower(stand), original: sql[i:end], off: out.Len()})
+			out.WriteString(stand)
+			i, done = end, end
 		case c == ':' && startsPsqlVar(sql, i):
 			kind, quote, from := rune(psqlPlain), "", i+1
 			if from < len(sql) && (sql[from] == '\'' || sql[from] == '"') {
@@ -140,10 +155,20 @@ func startsPsqlVar(sql string, i int) bool {
 	if sql[i-1] == '[' {
 		return strings.HasSuffix(strings.ToLower(strings.TrimRight(sql[:i-1], " \t\r\n")), "array")
 	}
-	return strings.IndexByte(" \t\r\n(,=<>+-*/.|!~;", sql[i-1]) >= 0
+	return strings.IndexByte(" \t\r\n(,=<>+-*/.|!~;@^&#%?", sql[i-1]) >= 0
 }
 
-var psqlStandInRE = regexp.MustCompile(`['"]?[ǂǁǀ][A-Za-z0-9_\x80-\x{10FFFF}]*['"]?`)
+var psqlStandInRE = regexp.MustCompile(`['"]?[ǂǁǀǃ][A-Za-z0-9_\x80-\x{10FFFF}]*['"]?`)
+
+// unmarkPsqlFragments keeps aliases.as from putting AS in front of a variable that can stand for
+// any piece of SQL (:name, :{?name}): "from t :limit" would send psql's "AS limit 10".
+func unmarkPsqlFragments(tokens []rawToken, pos *astPositions) {
+	for _, t := range tokens {
+		if strings.HasPrefix(t.text, string(psqlPlain)) || strings.HasPrefix(t.text, string(psqlTest)) {
+			delete(pos.aliases, t.start)
+		}
+	}
+}
 
 // restorePsqlVars puts the variables back into the formatted text. Variables that differ only
 // in the case of their letters keep their order.
@@ -196,7 +221,7 @@ func unmaskPsqlDiagnostics(diags []SyntaxError, err error, vars []psqlVar) {
 	if len(vars) == 0 {
 		return
 	}
-	names := strings.NewReplacer(string(psqlPlain), ":", string(psqlString), ":", string(psqlQuoted), ":")
+	names := strings.NewReplacer(string(psqlPlain), ":", string(psqlString), ":", string(psqlQuoted), ":", string(psqlTest), ":")
 	fix := func(list []SyntaxError) {
 		for k := range list {
 			off := list[k].Offset

@@ -39,7 +39,22 @@ func formatRange(sql string, cfg *config.Config, startLine, endLine int) (string
 		return sql, nil, nil
 	}
 	eol := detectEOL(sql)
-	masked, regions := maskVerbatimRegions(normalizeEOL(sql))
+	in := normalizeEOL(sql)
+	masked, regions := maskVerbatimRegions(in)
+	out, diags, err := formatRangeMasked(masked, regions, cfg, startLine, endLine)
+	if brokenByRegions(cfg, in, out, diags, err, regions) {
+		if wider, widerRegions, ok := widenRegions(in, regions); ok {
+			out, diags, err = formatRangeMasked(wider, widerRegions, cfg, startLine, endLine)
+		}
+	}
+	if err != nil || (out == "" && len(diags) > 0) {
+		return out, diags, err
+	}
+	return applyEOL(out, config.LineEndingPreserve, eol), diags, nil
+}
+
+// formatRangeMasked is formatRange for a text whose off/on regions are placeholders.
+func formatRangeMasked(masked string, regions []verbatimRegion, cfg *config.Config, startLine, endLine int) (string, []SyntaxError, error) {
 	startLine, endLine = maskedLine(startLine, regions), maskedLine(endLine, regions)
 
 	masked, vars := maskPsqlVars(masked)
@@ -115,7 +130,7 @@ func formatRange(sql string, cfg *config.Config, startLine, endLine int) (string
 			return "", nil, err
 		}
 	}
-	return applyEOL(out, config.LineEndingPreserve, eol), diags, nil
+	return out, diags, nil
 }
 
 // chunkTouches reports whether the code of the chunk (leading blanks excluded) shares a

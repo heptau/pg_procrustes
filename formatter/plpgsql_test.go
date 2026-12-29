@@ -782,3 +782,49 @@ func TestPLpgSQLSemicolonAfterLineCommentStaysOutOfIt(t *testing.T) {
 		t.Errorf("not idempotent:\n%s\n---\n%s", got, again)
 	}
 }
+
+// A body that starts with a label is PL/pgSQL, and labels are names, not keywords.
+func TestPLpgSQLLabels(t *testing.T) {
+	c, err := config.Load("../templates/postgresql.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Layout.DollarQuote.PLpgSQL.Declare.Indent = config.BodyIndentIndent
+	in := "do $$\n<<type>>\ndeclare\na int;\nbegin\nif a is null then\nnull;\nend if;\n<<loop_1>>\nloop\nexit type;\nend loop loop_1;\nend type;\n$$;\n"
+	got := formatTwice(t, c, in)
+	for _, want := range []string{"<<type>>", "DECLARE\n    a integer;", "EXIT type;", "END type;", "END LOOP loop_1;"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("want %q in:\n%s", want, got)
+		}
+	}
+}
+
+// What stands between END and ";" must survive the rebuilding of the block.
+func TestPLpgSQLKeepsTextAfterEnd(t *testing.T) {
+	c, err := config.Load("../templates/ai.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, end := range []string{"end /* keep me */;", "end a;"} {
+		in := "do $$\n<<a>>\nbegin\nnull;\n" + end + "\n$$;\n"
+		if got := formatTwice(t, c, in); !strings.Contains(got, end) {
+			t.Errorf("want %q in:\n%s", end, got)
+		}
+	}
+}
+
+func TestPLpgSQLOneLineSectionIsStable(t *testing.T) {
+	c, err := config.Load("../templates/ai.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Layout.DollarQuote.PLpgSQL.BeginBody.BlankLineBefore = config.BlankLineAdd
+	c.Layout.DollarQuote.PLpgSQL.Declare.BlankLineBefore = config.BlankLineRemove
+	for _, in := range []string{
+		"do $$ begin null -- c\nend $$;\n",
+		"do $$ begin raise notice 'a'\n'b'; end $$;\n",
+		"do $$ declare a int; -- c\nbegin null; end $$;\n",
+	} {
+		formatTwice(t, c, in)
+	}
+}

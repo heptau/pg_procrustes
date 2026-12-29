@@ -68,6 +68,12 @@ func reorderArgs(args []string) []string {
 			}
 		}
 	}
+	for _, p := range positional {
+		if len(p) > 1 && p[0] == '-' {
+			flags = append(flags, "--") // a file named like a flag: it was given after "--"
+			break
+		}
+	}
 	return append(flags, positional...)
 }
 
@@ -209,6 +215,14 @@ func main() {
 	if outDir != "" && checkMode {
 		die("--check and --out-dir are mutually exclusive")
 	}
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "backup" && backupExt == "" {
+			die("--backup needs an extension that is not empty (or give --backup alone for .bak)")
+		}
+	})
+	if diffMode && outDir != "" {
+		die("--diff and --out-dir are mutually exclusive")
+	}
 	if backupExt != "" && !writeInPlace {
 		die("--backup requires -w")
 	}
@@ -247,9 +261,14 @@ func main() {
 	if len(args) == 1 && args[0] == "-" {
 		args = nil // "-" is stdin, as in most tools
 	}
-	files, err := expandInputs(args)
+	files, err := expandInputs(args, outDir)
 	if err != nil {
 		die("%v", err)
+	}
+	// Arguments that name no file must not end up reading stdin: in CI that would pass
+	// without having checked anything.
+	if len(args) > 0 && len(files) == 0 {
+		die("no .sql files found in %s", strings.Join(args, ", "))
 	}
 
 	// The config is the one nearest to each file (so it does not depend on the directory the
@@ -395,6 +414,12 @@ func main() {
 			info, err := os.Stat(path)
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "pg_procrustes: %s: %v\n", path, err)
+				exitCode = 1
+				continue
+			}
+			// The file is replaced by a new one, which would get around its write protection.
+			if info.Mode().Perm()&0o200 == 0 {
+				fmt.Fprintf(os.Stderr, "pg_procrustes: %s: file is read-only\n", path)
 				exitCode = 1
 				continue
 			}

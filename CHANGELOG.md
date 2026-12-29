@@ -17,6 +17,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `-- pg_procrustes: off/on` inside a statement: the layout could move a comma across the region and write invalid SQL, or a valid script was refused as a syntax error; such a statement is now left as written
+- `COPY … FROM stdin` was not recognised with `delimiter ';'`, a `;` in a column name or comment, more code on its line or as `\copy`, and its data was rewritten as SQL or refused; large dumps also took quadratic time
+- psql scripts: `aliases.as: add` put `AS` in front of a variable (`from t :limit`), which breaks the script for psql; `:{?name}` and a variable after `@ ^ & # % ?` were syntax errors
+- PL/pgSQL: a body starting with a `<<label>>` was not treated as PL/pgSQL; labels were cased like keywords; rebuilding a block dropped what stood between `END` and `;` (a label, a comment); a section whose code follows `declare` / `begin` on the same line was not idempotent with `blank_line_before`
+- `BEGIN ATOMIC`: the first statement of the body was laid out as part of `CREATE FUNCTION` (`VALUES` at column 0)
+- `national character varying` became `national varchar`, `U&"…"` identifiers were case-folded, `CAST` in `CREATE STATISTICS` and the name in `xmlpi` were rewritten: all refused by the output check
+- A config now refuses a value outside the allowed ones for every option (41 options accepted anything), and a second YAML document, which was silently ignored; an empty section (all its options commented out) no longer wipes what the `template:` set
+- CLI: arguments that match no `.sql` file are an error instead of reading stdin (a false pass of `--check` in CI); linked directories and linked `.sql` files are searched; `--out-dir` inside the input directory is not read back; a file named like a flag works after `--`; `-w` no longer replaces a read-only file; `--backup=` with an empty value and `--diff` with `--out-dir` are errors
+- LSP: edits are placed correctly in a document with lone `\r` line breaks; a panic while computing diagnostics no longer stops the server
+- Neovim: formatting an already formatted buffer no longer marks it modified
+- VS Code: restarting while the server is still starting no longer leaves two servers running; `pgProcrustes.configPath` is no longer offered per folder, where it was ignored
 - A long PL/pgSQL body took quadratic time with `case.*.body_break` set (as in the shipped templates): 4000 `IF` statements took 8 s, now 0.4 s
 - `cast_spacing: remove` with a line break beside `::` and a layout came out as `0 ::a` on the first run and `0::a` on the second
 - `COPY … FROM stdin` after another statement on its line was not recognised, so its data was a syntax error; in a function body, where no data follows, it swallowed the rest of the script

@@ -66,7 +66,7 @@ use({
 
 If [conform.nvim](https://github.com/stevearc/conform.nvim) is installed, `sql` buffers get `pg_procrustes` registered as a formatter automatically — `require("conform").format()` and format-on-save pick it up like any other formatter. Without conform.nvim, use `:PgProcrustesFormat` to format the current buffer directly; with a range (`:'<,'>PgProcrustesFormat`, or conform's range formatting of a visual selection) only the statements touching those lines are formatted. Run `:checkhealth pg_procrustes` to verify the setup. See `:help pg_procrustes` for details, or [pg_procrustes.80.cz](https://pg_procrustes.80.cz).
 
-**Language server (LSP)** — `pg_procrustes --lsp` speaks the Language Server Protocol over stdin/stdout, so any editor with an LSP client can use it without a formatter plugin: *Format Document*, *Format Selection* (only the statements touching the selection are formatted, as with `--lines`) and syntax errors as diagnostics while you type (a warning with `syntax_errors: skip`). The config is looked up from each document's own directory and re-read on every request, so editing `.pg_procrustes.yaml` takes effect at once; `-c path` fixes one config for everything (or pass `initializationOptions: { "configPath": "…" }`). A document that does not parse is never touched. Examples:
+**Language server (LSP)** — `pg_procrustes --lsp` speaks the Language Server Protocol over stdin/stdout, so any editor with an LSP client can use it without a formatter plugin: *Format Document*, *Format Selection* (only the statements touching the selection are formatted, as with `--lines`) and syntax errors as diagnostics while you type (a warning with `syntax_errors: skip`). The config is looked up from each document's own directory and re-read on every request, so editing `.pg_procrustes.yaml` takes effect at once; `-c path` fixes one config for everything (or pass `initializationOptions: { "configPath": "…" }`). A document that does not parse is left untouched (unless `syntax_errors` is `skip` or `ignore`). Examples:
 
 ```lua
 -- Neovim 0.11+
@@ -309,7 +309,7 @@ pg_procrustes --list-templates
 
 ### Leaving a part alone
 
-Everything between `-- pg_procrustes: off` and `-- pg_procrustes: on` is copied to the output exactly as written (the two comments included); `/* pg_procrustes: off */` works too. Each directive goes on a line of its own. Without a closing `on` the region runs to the end of the file, and a stray `on` is just a comment. A directive-looking line inside a multi-line string constant or `/* … */` comment is not a directive.
+Everything between `-- pg_procrustes: off` and `-- pg_procrustes: on` is copied to the output exactly as written (the two comments included); `/* pg_procrustes: off */` works too. Each directive goes on a line of its own. Without a closing `on` the region runs to the end of the file, and a stray `on` is just a comment. A directive-looking line inside a multi-line string constant or `/* … */` comment is not a directive. A region may also sit inside a statement (a hand-aligned column list); if formatting the rest of that statement around it would break it, the whole statement is left as written.
 
 The data of `COPY … FROM stdin` (the lines after the statement up to the `\.` line) is no SQL and is copied as it is as well, so a `pg_dump` file can be formatted; the formatter keeps it directly below its `COPY` statement.
 

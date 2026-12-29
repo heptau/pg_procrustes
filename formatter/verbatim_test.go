@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	pg_query "github.com/pganalyze/pg_query_go/v6"
+
 	"github.com/heptau/pg_procrustes/config"
 	"github.com/heptau/pg_procrustes/formatter"
 )
@@ -255,6 +257,60 @@ func TestCopyFromStdinAfterStatementOnTheSameLine(t *testing.T) {
 		c := verbatimCfg(t)
 		if got := formatTwice(t, c, in); strings.Count(got, "select") != strings.Count(in, "select") {
 			t.Errorf("%q: got %q", in, got)
+		}
+	}
+}
+
+// A region inside a statement must not let the layout break the statement around it, and a
+// statement that only parses with the hidden lines is no syntax error.
+func TestDirectiveInsideStatement(t *testing.T) {
+	c := verbatimCfg(t)
+	c.Layout.Content.Break = config.BreakAlways
+	c.Layout.Content.CommaPosition = config.CommaStart
+	c.Layout.DDL.CreateTable.Break = config.BreakAlways
+	for _, in := range []string{
+		"create table t (\n  a int,\n  -- pg_procrustes: off\n  b    int,\n  -- pg_procrustes: on\n  c int\n);\n",
+		"select 1,\n-- pg_procrustes: off\n  2  ,3\n-- pg_procrustes: on\nfrom t;\n",
+		"insert into t values\n-- pg_procrustes: off\n(1),\n(2)\n-- pg_procrustes: on\n;\nselect 2;\n",
+		"select 1\n-- pg_procrustes: off\n;\n-- pg_procrustes: on\nselect 2;\n",
+	} {
+		got := formatTwice(t, c, in)
+		if _, err := pg_query.Parse(got); err != nil {
+			t.Errorf("%q: output does not parse: %v\n%s", in, err, got)
+		}
+		start := strings.Index(in, "-- pg_procrustes: off")
+		end := strings.Index(in, "-- pg_procrustes: on")
+		if !strings.Contains(got, in[start:end]) {
+			t.Errorf("%q: the region changed:\n%s", in, got)
+		}
+	}
+}
+
+// Every way psql can start a COPY must keep the data lines byte for byte.
+func TestCopyDataVariants(t *testing.T) {
+	c := verbatimCfg(t)
+	c.ReservedKeywords.Case = config.CaseUpper
+	c.Keywords.Case = config.CaseUpper
+	c.SyntaxErrors = config.SyntaxErrorSkip
+	c.StatementBreak = config.StatementBreakAlways
+	data := "it''s;select   x from  y;\na;b\n\\.\n"
+	for _, stmt := range []string{
+		"copy t from stdin;\n",
+		"copy t from stdin delimiter ';';\n",
+		"copy t from stdin with (delimiter ';');\n",
+		"copy t (\"a;b\") from stdin;\n",
+		"copy t /* ; */ from stdin;\n",
+		"copy t from stdin; select   2;\n",
+		"copy t\nfrom stdin; -- c\n",
+		"\\copy t from stdin\n",
+		"select 1; copy public.t (a, b)\n  from   stdin;\n",
+	} {
+		got := formatTwice(t, c, stmt+data+"select   3;\n")
+		if !strings.Contains(got, data) {
+			t.Errorf("%q: data changed:\n%s", stmt, got)
+		}
+		if !strings.HasSuffix(got, "SELECT 3;\n") {
+			t.Errorf("%q: the statement after the data was not formatted:\n%s", stmt, got)
 		}
 	}
 }

@@ -476,3 +476,13 @@ func TestByteOrderMark(t *testing.T) {
 func fileURI(path string) string {
 	return "file:///" + strings.TrimPrefix(filepath.ToSlash(path), "/")
 }
+
+// A lone \r is a line break of the protocol; positions must count it.
+func TestPositionsCountLoneCR(t *testing.T) {
+	src := "select 1;\rselect 2;\r\nx\n"
+	for off, want := range map[int]position{0: {0, 0}, 9: {0, 9}, 10: {1, 0}, 21: {2, 0}, len(src): {3, 0}} {
+		if got := offsetToPosition(src, off); got != want {
+			t.Errorf("offset %d: got %v, want %v", off, got, want)
+		}
+	}
+}

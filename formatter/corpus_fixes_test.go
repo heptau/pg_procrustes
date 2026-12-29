@@ -80,3 +80,32 @@ func TestLongAliasGetsAS(t *testing.T) {
 		}
 	}
 }
+
+func TestNationalCharacterAndUnicodeIdentifiers(t *testing.T) {
+	c, err := config.Load("../templates/modern.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Columns.Case, c.Tables.Case = config.CaseUpper, config.CaseUpper
+	for in, want := range map[string]string{
+		"select national character varying(3) 'x';\n":         "national character varying(3) 'x'",
+		"create table t (a national character varying(3));\n": "national character varying(3)",
+		"select U&\"Data\", u&\"d\\0061t\" from U&\"Tbl\";\n": "U&\"Data\"",
+	} {
+		if got := formatTwice(t, c, in); !strings.Contains(got, want) {
+			t.Errorf("%q: got %q", in, got)
+		}
+	}
+}
+
+// The first statement of a BEGIN ATOMIC body is a statement of its own for the layout.
+func TestBeginAtomicBodyLayout(t *testing.T) {
+	c, err := config.Load("../templates/postgresql.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := "create function f(a int) returns void language sql\nbegin atomic\n  insert into t values (a);\nend;\n"
+	if got := formatTwice(t, c, in); !strings.Contains(got, "\n  INSERT INTO t\n  VALUES (a);\n") {
+		t.Errorf("got %q", got)
+	}
+}

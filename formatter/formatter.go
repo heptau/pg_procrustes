@@ -1039,6 +1039,16 @@ func normalizeType(tokens []rawToken, i int, skip map[int]bool, form config.Type
 	text := tokens[i].text
 	lower := strings.ToLower(text)
 
+	// national character [varying]: neither varchar nor bpchar may follow "national".
+	for j := i - 1; j >= 0; j-- {
+		if !isCommentText(tokens[j].text) {
+			if strings.EqualFold(tokens[j].text, "national") {
+				return applyCase(text, caseRule), nil
+			}
+			break
+		}
+	}
+
 	// nextIndices returns indices of the next n non-skipped tokens after i.
 	nextIndices := func(n int) []int {
 		out := make([]int, 0, n)
@@ -1612,6 +1622,7 @@ func formatParsedVars(sql string, cfg *config.Config, parsed *pg_query.ParseResu
 	resolveFunctionAliases(tokens, pos)
 	resolveOnConflictCols(tokens, pos)
 	markXMLJSONLabels(tokens, pos)
+	unmarkPsqlFragments(tokens, pos)
 	pos.resolveTypes(tokens)
 	if parsed == nil {
 		resolveDeclareTypes(tokens, pos) // (a PL/pgSQL body: its DECLARE section is no SQL the tree has seen)
@@ -1625,6 +1636,11 @@ func formatParsedVars(sql string, cfg *config.Config, parsed *pg_query.ParseResu
 	resolveXMLNames(tokens, pos)
 	if cfg.Nested {
 		resolveBodyAliases(tokens, pos)
+	}
+
+	var labels map[int]bool
+	if cfg.Nested {
+		labels = labelNames(tokens)
 	}
 
 	// ── Pre-processing: compute skip and skipGapBefore maps ──────────────────
@@ -2249,6 +2265,12 @@ func formatParsedVars(sql string, cfg *config.Config, parsed *pg_query.ParseResu
 		if cfg.PLpgSQLKeywords.Case != "" && prevTokenText != "." && isGetDiagnosticsWord(tokens, i) {
 			class = classPlpgSQLKeyword
 		}
+		if labels[tok.start] {
+			class = classOther // a block or loop label is a name, however it is spelled
+		}
+		if len(tokenText) > 2 && strings.EqualFold(tokenText[:3], `u&"`) {
+			class = classOther // U&"…" is a quoted name: its letters are kept as they are
+		}
 
 		// replaceWith: if this token has a replacement, write it and skip normal output.
 		if s, ok := replaceWith[i]; ok {
@@ -2754,6 +2776,10 @@ func walkNode(node *pg_query.Node, pos *astPositions) {
 		}
 		many(ix.IndexParams)
 		walkNode(ix.WhereClause, pos)
+
+	case *pg_query.Node_StatsElem: // CREATE STATISTICS … ON CAST(a AS int): no expression either
+		defer pos.keepCast(n.StatsElem.Expr)
+		walkNode(n.StatsElem.Expr, pos)
 
 	case *pg_query.Node_IndexElem:
 		defer pos.keepCast(n.IndexElem.Expr) // (deferred: the walk below records the CAST first)
@@ -3266,6 +3292,20 @@ func applySectionIndent(content, indentUnit string, mode config.BodyIndentMode) 
 	return applyBodyIndent(content, indentUnit, mode)
 }
 
+// ownFirstLine moves code that follows the keyword of a section to a line of its own when
+// blank_line_before is going to put a line break in front of it anyway: it is indented with the
+// other lines then, not only on the next run.
+func ownFirstLine(content string, before config.BlankLineAction) string {
+	if before != config.BlankLineAdd && before != config.BlankLineRemove {
+		return content
+	}
+	rest := strings.TrimLeft(content, " \t")
+	if rest == "" || rest[0] == '\n' {
+		return content
+	}
+	return "\n" + rest
+}
+
 func applyBodyIndent(content, indentUnit string, mode config.BodyIndentMode) string {
 	if mode == config.BodyIndentPreserve || mode == "" || content == "" {
 		return content
@@ -3670,6 +3710,7 @@ func restructurePLpgSQL(body string, cfg *config.Config) (string, bool) {
 		endKwStart         int
 		endKwEnd           int
 		hasSemi            bool
+		afterEnd           string // what stands between END and its ";": a label, comments
 		trailingStart      int
 	)
 
@@ -3767,7 +3808,8 @@ func restructurePLpgSQL(body string, cfg *config.Config) (string, bool) {
 			}
 
 		case secAfterEnd:
-			if body[tokStart:tokEnd] == ";" {
+			if body[tokStart:tokEnd] == ";" && !hasSemi {
+				afterEnd = body[endKwEnd:tokStart]
 				hasSemi = true
 				trailingStart = tokEnd
 			}
@@ -3842,7 +3884,7 @@ func restructurePLpgSQL(body string, cfg *config.Config) (string, bool) {
 			trimHWS()
 			sb.WriteString(kwIndent)
 			sb.WriteString(body[declareKwStart:declareKwEnd]) // preserve original casing
-			decl := applySectionIndent(declBody, indentUnit, plCfg.Declare.Indent)
+			decl := applySectionIndent(ownFirstLine(declBody, plCfg.Declare.BlankLineBefore), indentUnit, plCfg.Declare.Indent)
 			decl = applyBodySectionBlanks(decl, plCfg.Declare.BlankLineBefore, plCfg.Declare.BlankLineAfter)
 			sb.WriteString(decl)
 		}
@@ -3860,7 +3902,7 @@ func restructurePLpgSQL(body string, cfg *config.Config) (string, bool) {
 	} else {
 		beginBody = body[beginBodyStart:endKwStart]
 	}
-	bb := applySectionIndent(beginBody, indentUnit, plCfg.BeginBody.Indent)
+	bb := applySectionIndent(ownFirstLine(beginBody, plCfg.BeginBody.BlankLineBefore), indentUnit, plCfg.BeginBody.Indent)
 	bb = applyBodySectionBlanks(bb, plCfg.BeginBody.BlankLineBefore, plCfg.BeginBody.BlankLineAfter)
 	if !controlFlowIsNoop(plCfg.ControlFlow) {
 		bb = reformatControlFlow(bb, indentUnit, plCfg.ControlFlow, cfg.Layout.LineLength, plCfg.BeginBody.Indent == config.BodyIndentNone)
@@ -3883,6 +3925,7 @@ func restructurePLpgSQL(body string, cfg *config.Config) (string, bool) {
 	trimHWS()
 	sb.WriteString(kwIndent)
 	sb.WriteString(body[endKwStart:endKwEnd])
+	sb.WriteString(afterEnd)
 
 	// Semicolon after END.
 	switch plCfg.EndSemicolon {
@@ -3900,6 +3943,38 @@ func restructurePLpgSQL(body string, cfg *config.Config) (string, bool) {
 	sb.WriteString(body[trailingStart:])
 
 	return sb.String(), true
+}
+
+// labelNames returns the tokens of a PL/pgSQL body that name a label: between << and >>, and
+// behind END, END LOOP, EXIT and CONTINUE when a label of that name is declared.
+func labelNames(tokens []rawToken) map[int]bool {
+	var code []int
+	for i, t := range tokens {
+		if !isCommentText(t.text) {
+			code = append(code, i)
+		}
+	}
+	lw := func(k int) string {
+		if k < 0 || k >= len(code) {
+			return ""
+		}
+		return strings.ToLower(tokens[code[k]].text)
+	}
+	declared := map[string]bool{}
+	labels := map[int]bool{}
+	for k := range code {
+		if lw(k-1) == "<<" && lw(k+1) == ">>" {
+			declared[lw(k)] = true
+			labels[tokens[code[k]].start] = true
+		}
+	}
+	for k := range code {
+		prev := lw(k - 1)
+		if declared[lw(k)] && (prev == "end" || prev == "exit" || prev == "continue" || prev == "loop" && lw(k-2) == "end") {
+			labels[tokens[code[k]].start] = true
+		}
+	}
+	return labels
 }
 
 // isPLpgSQLBody returns true when the dollar-quoted body looks like a PL/pgSQL block
@@ -3921,6 +3996,12 @@ func isPLpgSQLBody(body string) bool {
 				return false
 			}
 			lower = trimSQLSpace(lower[end:])
+		case strings.HasPrefix(lower, "<<"): // the label of the outer block
+			end := strings.Index(lower, ">>")
+			if end < 0 {
+				return false
+			}
+			lower = trimSQLSpace(lower[end+2:])
 		default:
 			return strings.HasPrefix(lower, "begin") || strings.HasPrefix(lower, "declare")
 		}

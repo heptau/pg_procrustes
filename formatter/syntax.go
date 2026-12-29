@@ -121,6 +121,20 @@ func formatWithDiagnostics(sql string, cfg *config.Config) (string, []SyntaxErro
 		in = eolToLF(sql)
 	}
 	masked, regions := maskVerbatimRegions(in)
+	out, diags, err := formatMasked(masked, regions, cfg)
+	if brokenByRegions(cfg, in, out, diags, err, regions) {
+		if wider, widerRegions, ok := widenRegions(in, regions); ok {
+			out, diags, err = formatMasked(wider, widerRegions, cfg)
+		}
+	}
+	if err != nil || (out == "" && len(diags) > 0) {
+		return out, diags, err
+	}
+	return applyEOL(out, cfg.LineEndings, eol), diags, nil
+}
+
+// formatMasked formats a text whose off/on regions are placeholders, and puts them back.
+func formatMasked(masked string, regions []verbatimRegion, cfg *config.Config) (string, []SyntaxError, error) {
 	masked, vars := maskPsqlVars(masked)
 	out, diags, err := formatDiagnostics(masked, cfg)
 	unmaskPsqlDiagnostics(diags, err, vars)
@@ -141,7 +155,7 @@ func formatWithDiagnostics(sql string, cfg *config.Config) (string, []SyntaxErro
 		}
 		diags = shiftDiagnostics(diags, regions)
 	}
-	return applyEOL(out, cfg.LineEndings, eol), diags, nil
+	return out, diags, nil
 }
 
 // formatDiagnostics is FormatWithDiagnostics for LF-only input and output.

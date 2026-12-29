@@ -86,6 +86,11 @@ function M.format(bufnr, line1, line2)
     table.remove(out)
   end
 
+  -- Setting the same lines again would mark the buffer as modified.
+  if vim.deep_equal(out, vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) then
+    return
+  end
+
   local view = vim.fn.winsaveview()
   vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, out)
   vim.fn.winrestview(view)

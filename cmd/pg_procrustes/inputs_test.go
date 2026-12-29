@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -131,4 +132,37 @@ func splitSlash(s string) []string {
 		cur += string(r)
 	}
 	return append(out, cur)
+}
+
+// A link to a directory, a link to a file inside it, and an --out-dir inside the input.
+func TestExpandInputsLinksAndOutDir(t *testing.T) {
+	root := t.TempDir()
+	for _, f := range []string{"real/a.sql", "real/out/a.sql", "other/b.sql"} {
+		p := filepath.Join(root, f)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("select 1;\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(root, "other", "b.sql"), filepath.Join(root, "real", "b.sql")); err != nil {
+		t.Skipf("no symlinks: %v", err)
+	}
+	if err := os.Symlink(filepath.Join(root, "real"), filepath.Join(root, "link")); err != nil {
+		t.Fatal(err)
+	}
+	for _, arg := range []string{filepath.Join(root, "link"), filepath.Join(root, "link", "**", "*.sql")} {
+		got, err := expandInputs([]string{arg}, filepath.Join(root, "real", "out"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var rels []string
+		for _, in := range got {
+			rels = append(rels, filepath.ToSlash(in.rel))
+		}
+		if strings.Join(rels, " ") != "a.sql b.sql" {
+			t.Errorf("%s: got %v", arg, rels)
+		}
+	}
 }

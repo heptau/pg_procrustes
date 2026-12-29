@@ -501,8 +501,8 @@ func minimalEdits(src, out string) []textEdit {
 	if src == out {
 		return []textEdit{}
 	}
-	a := strings.SplitAfter(src, "\n")
-	b := strings.SplitAfter(out, "\n")
+	a := splitLines(src)
+	b := splitLines(out)
 	p := 0
 	for p < len(a) && p < len(b) && a[p] == b[p] {
 		p++
@@ -530,9 +530,28 @@ func offsetToPosition(text string, off int) position {
 	if off > len(text) {
 		off = len(text)
 	}
-	line := strings.Count(text[:off], "\n")
-	lineStart := strings.LastIndex(text[:off], "\n") + 1
+	line, lineStart := 0, 0
+	for _, l := range splitLines(text[:off]) {
+		if !strings.HasSuffix(l, "\n") && !strings.HasSuffix(l, "\r") {
+			break
+		}
+		line++
+		lineStart += len(l)
+	}
 	return position{Line: line, Character: utf16Len(text[lineStart:off])}
+}
+
+// splitLines splits s behind every line break the protocol knows: \n, \r\n and a lone \r.
+func splitLines(s string) []string {
+	var lines []string
+	start := 0
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\n' || s[i] == '\r' && (i+1 == len(s) || s[i+1] != '\n') {
+			lines = append(lines, s[start:i+1])
+			start = i + 1
+		}
+	}
+	return append(lines, s[start:])
 }
 
 func utf16Len(s string) int {
@@ -562,9 +581,21 @@ func (s *server) flushDiagnostics() {
 		s.notify("textDocument/publishDiagnostics", map[string]any{
 			"uri":         uri,
 			"version":     d.version,
-			"diagnostics": s.diagnose(uri, d.text),
+			"diagnostics": s.safeDiagnose(uri, d.text),
 		})
 	}
+}
+
+// safeDiagnose keeps the server alive when formatting a document for its diagnostics panics
+// (diagnostics run outside safeHandle).
+func (s *server) safeDiagnose(uri, text string) (list []diagnostic) {
+	defer func() {
+		if r := recover(); r != nil {
+			_, _ = fmt.Fprintf(s.opts.Log, "pg_procrustes lsp: panic in diagnostics: %v\n", r)
+			list = []diagnostic{}
+		}
+	}()
+	return s.diagnose(uri, text)
 }
 
 func (s *server) diagnose(uri, text string) []diagnostic {

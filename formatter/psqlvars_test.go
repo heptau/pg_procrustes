@@ -51,3 +51,26 @@ func TestPsqlVariablesInRange(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// A variable can stand for any piece of SQL: no AS in front of it, and the tests of psql and
+// operators that end in other characters are variables too.
+func TestPsqlVariableIsNoAlias(t *testing.T) {
+	c, err := config.Load("../templates/postgresql.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for in, want := range map[string]string{
+		"select * from t :lim;\n":                            "t :lim",
+		"select 'a' :x;\n":                                   "'a' :x",
+		"select * from :tbl :alias where :cond;\n":           ":tbl :alias",
+		"select :{?foo} as x;\n":                             ":{?foo} AS x",
+		"select * from t where a = :a or b=@:b;\n":           ":b",
+		"select 1 :\"name\";\n":                              "AS :\"name\"",
+		"create statistics s on cast(a as int), b from t;\n": "CAST",
+		"select xmlpi(name int, 'x');\n":                     "NAME int",
+	} {
+		if got := formatTwice(t, c, in); !strings.Contains(got, want) {
+			t.Errorf("%q: got %q, want %q in it", in, got, want)
+		}
+	}
+}

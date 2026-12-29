@@ -124,6 +124,11 @@ func mergeMaps(dst, src map[string]any) {
 				continue
 			}
 		}
+		if _, set := dst[k]; set && v == nil {
+			// "layout:" with everything below it commented out says nothing, so what the
+			// template set stays.
+			continue
+		}
 		dst[k] = v
 	}
 }

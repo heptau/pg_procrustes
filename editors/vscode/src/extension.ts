@@ -59,18 +59,22 @@ async function startClient(context: vscode.ExtensionContext): Promise<void> {
   const configured = cfg.get<string>("path", "pg_procrustes");
   const binary = resolveBinary(configured);
   if (!binary) {
-    const pick = await vscode.window.showErrorMessage(
-      `pg_procrustes: executable "${configured}" not found. Install it (brew install heptau/tap/pg-procrustes) or set pgProcrustes.path.`,
-      "Open Settings",
-      "Installation",
-    );
-    if (pick === "Open Settings") {
-      void vscode.commands.executeCommand("workbench.action.openSettings", "pgProcrustes.path");
-    } else if (pick === "Installation") {
-      void vscode.env.openExternal(
-        vscode.Uri.parse("https://github.com/heptau/pg_procrustes#installation"),
-      );
-    }
+    // Not awaited: a restart (after the setting is fixed) must not wait for this message.
+    void vscode.window
+      .showErrorMessage(
+        `pg_procrustes: executable "${configured}" not found. Install it (brew install heptau/tap/pg-procrustes) or set pgProcrustes.path.`,
+        "Open Settings",
+        "Installation",
+      )
+      .then((pick) => {
+        if (pick === "Open Settings") {
+          void vscode.commands.executeCommand("workbench.action.openSettings", "pgProcrustes.path");
+        } else if (pick === "Installation") {
+          void vscode.env.openExternal(
+            vscode.Uri.parse("https://github.com/heptau/pg_procrustes#installation"),
+          );
+        }
+      });
     return;
   }
 
@@ -114,27 +118,39 @@ async function stopClient(): Promise<void> {
   }
 }
 
+// Starting and stopping run one after another: a client that is still starting cannot be
+// stopped, so two restarts at once would leave two servers running.
+let queue: Promise<void> = Promise.resolve();
+
+function enqueue(step: () => Promise<void>): Promise<void> {
+  queue = queue.then(step).catch((err) => output.error(String(err)));
+  return queue;
+}
+
+function restart(context: vscode.ExtensionContext): Promise<void> {
+  return enqueue(async () => {
+    await stopClient();
+    await startClient(context);
+  });
+}
+
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   output = vscode.window.createOutputChannel("pg_procrustes", { log: true });
   context.subscriptions.push(output);
 
   context.subscriptions.push(
-    vscode.commands.registerCommand("pgProcrustes.restart", async () => {
-      await stopClient();
-      await startClient(context);
-    }),
+    vscode.commands.registerCommand("pgProcrustes.restart", () => restart(context)),
     vscode.commands.registerCommand("pgProcrustes.showOutput", () => output.show()),
     vscode.workspace.onDidChangeConfiguration(async (e) => {
       if (e.affectsConfiguration("pgProcrustes")) {
-        await stopClient();
-        await startClient(context);
+        await restart(context);
       }
     }),
   );
 
-  await startClient(context);
+  await enqueue(() => startClient(context));
 }
 
 export async function deactivate(): Promise<void> {
-  await stopClient();
+  await enqueue(stopClient);
 }

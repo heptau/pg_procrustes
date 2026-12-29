@@ -17,7 +17,7 @@ type input struct {
 }
 
 // expandInputs turns the command-line arguments into files:
-//   - a directory is searched recursively for *.sql files;
+//   - a directory (or a link to one) is searched recursively for *.sql files;
 //   - a pattern with ** matches any number of directories (migrations/**/*.sql);
 //   - other patterns are ordinary globs (a match that is a directory is searched like one);
 //   - anything else — a file, or a name that matches nothing — is kept as it is, so the
@@ -25,7 +25,14 @@ type input struct {
 //
 // Hidden directories (.git, …) and node_modules are not entered. Files named on the command
 // line are formatted whatever their extension. The result has no duplicates.
-func expandInputs(args []string) ([]input, error) {
+// A search does not enter skip (the --out-dir: its files are output, not input).
+func expandInputs(args []string, skip ...string) ([]input, error) {
+	var skipped []os.FileInfo
+	for _, s := range skip {
+		if info, err := os.Stat(s); s != "" && err == nil {
+			skipped = append(skipped, info)
+		}
+	}
 	var out []input
 	seen := map[string]bool{}
 	add := func(p, rel string) {
@@ -36,7 +43,7 @@ func expandInputs(args []string) ([]input, error) {
 		}
 	}
 	addDir := func(dir string) error {
-		files, err := sqlFilesBelow(dir)
+		files, err := sqlFilesBelow(dir, skipped)
 		if err != nil {
 			return err
 		}
@@ -60,7 +67,7 @@ func expandInputs(args []string) ([]input, error) {
 			continue
 		}
 		if strings.Contains(filepath.ToSlash(arg), "**") {
-			base, files, err := globStar(arg)
+			base, files, err := globStar(arg, skipped)
 			if err != nil {
 				return nil, err
 			}
@@ -107,19 +114,20 @@ func skipDir(name string) bool {
 }
 
 // sqlFilesBelow returns the *.sql files below dir (any depth), sorted by path.
-func sqlFilesBelow(dir string) ([]string, error) {
+func sqlFilesBelow(dir string, skipped []os.FileInfo) ([]string, error) {
 	var files []string
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+	root := walkRoot(dir)
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if d.IsDir() {
-			if p != dir && skipDir(d.Name()) {
+			if p != root && (skipDir(d.Name()) || isOneOf(d, skipped)) {
 				return filepath.SkipDir
 			}
 			return nil
 		}
-		if strings.EqualFold(filepath.Ext(p), ".sql") && d.Type().IsRegular() {
+		if strings.EqualFold(filepath.Ext(p), ".sql") && isFile(p, d) {
 			files = append(files, p)
 		}
 		return nil
@@ -128,12 +136,43 @@ func sqlFilesBelow(dir string) ([]string, error) {
 	return files, err
 }
 
+// walkRoot makes WalkDir enter a directory that is given as a symbolic link.
+func walkRoot(dir string) string {
+	if info, err := os.Lstat(dir); err == nil && info.Mode()&os.ModeSymlink != 0 {
+		return dir + string(os.PathSeparator)
+	}
+	return dir
+}
+
+// isFile reports whether the entry found at p is a file, or a link to one. Links to
+// directories are not followed during a search (they could form a loop).
+func isFile(p string, d fs.DirEntry) bool {
+	if d.Type()&fs.ModeSymlink == 0 {
+		return d.Type().IsRegular()
+	}
+	info, err := os.Stat(p)
+	return err == nil && info.Mode().IsRegular()
+}
+
+func isOneOf(d fs.DirEntry, dirs []os.FileInfo) bool {
+	info, err := d.Info()
+	if err != nil {
+		return false
+	}
+	for _, other := range dirs {
+		if os.SameFile(info, other) {
+			return true
+		}
+	}
+	return false
+}
+
 func hasGlobMeta(s string) bool { return strings.ContainsAny(s, "*?[\\") }
 
 // globStar matches pattern, in which a path segment ** stands for any number of directories
 // (also none), against the files below the fixed leading part of the pattern. It returns
 // that directory and the sorted matches.
-func globStar(pattern string) (string, []string, error) {
+func globStar(pattern string, skipped []os.FileInfo) (string, []string, error) {
 	segs := strings.Split(filepath.ToSlash(pattern), "/")
 	fixed := 0
 	for fixed < len(segs)-1 && !hasGlobMeta(segs[fixed]) {
@@ -153,7 +192,8 @@ func globStar(pattern string) (string, []string, error) {
 		return "", nil, &globError{pattern, err}
 	}
 	var files []string
-	err := filepath.WalkDir(filepath.FromSlash(base), func(p string, d fs.DirEntry, err error) error {
+	root := walkRoot(filepath.FromSlash(base))
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if os.IsNotExist(err) {
 				return filepath.SkipAll
@@ -161,13 +201,13 @@ func globStar(pattern string) (string, []string, error) {
 			return err
 		}
 		if d.IsDir() {
-			if p != filepath.FromSlash(base) && skipDir(d.Name()) {
+			if p != root && (skipDir(d.Name()) || isOneOf(d, skipped)) {
 				return filepath.SkipDir
 			}
 			return nil
 		}
 		rel, _ := filepath.Rel(filepath.FromSlash(base), p)
-		if d.Type().IsRegular() && matchSegments(rest, strings.Split(filepath.ToSlash(rel), "/")) {
+		if isFile(p, d) && matchSegments(rest, strings.Split(filepath.ToSlash(rel), "/")) {
 			files = append(files, p)
 		}
 		return nil

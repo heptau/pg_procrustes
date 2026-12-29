@@ -271,6 +271,13 @@ func parseStatements(tokens []rawTok) []statement {
 				break
 			}
 
+			// The body of BEGIN ATOMIC is a list of statements of its own: the first one must not
+			// be laid out as a part of the CREATE statement in front of it.
+			if depth == 0 && i > stmt.startTok && strings.EqualFold(tok.text, "atomic") && strings.EqualFold(tokens[i-1].text, "begin") {
+				i++
+				break
+			}
+
 			if depth == 0 {
 				kind, kwLen := detectClause(tokens, i)
 				if kind != clauseUnknown && !clauseAllowed(kind, tokens, i, &stmt) {

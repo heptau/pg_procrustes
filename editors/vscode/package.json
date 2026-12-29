@@ -56,7 +56,7 @@
         "pgProcrustes.configPath": {
           "type": "string",
           "default": "",
-          "scope": "resource",
+          "scope": "window",
           "markdownDescription": "A fixed `.pg_procrustes.yaml` for every document. Leave empty to use the nearest `.pg_procrustes.yaml` above each file (re-read on every format)."
         },
         "pgProcrustes.trace.server": {
