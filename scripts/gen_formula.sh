@@ -20,14 +20,15 @@ GITHUB="https://github.com/heptau/pg_procrustes"
 [[ -f "$CHECKSUM_FILE" ]] || { echo "Error: ${CHECKSUM_FILE} not found"; exit 1; }
 
 sha_for() {
-  grep "  pg_procrustes-${VERSION}-${1}.tar.gz$" "$CHECKSUM_FILE" | awk '{print $1}'
+  awk -v f="pg_procrustes-${VERSION}-${1}.tar.gz" '$2 == f {print $1}' "$CHECKSUM_FILE"
 }
 
 SHA_DARWIN_ARM64=$(sha_for "darwin-arm64")
+SHA_DARWIN_AMD64=$(sha_for "darwin-amd64")
 SHA_LINUX_ARM64=$(sha_for "linux-arm64")
 SHA_LINUX_AMD64=$(sha_for "linux-amd64")
 
-for var in SHA_DARWIN_ARM64 SHA_LINUX_ARM64 SHA_LINUX_AMD64; do
+for var in SHA_DARWIN_ARM64 SHA_DARWIN_AMD64 SHA_LINUX_ARM64 SHA_LINUX_AMD64; do
   [[ -n "${!var}" ]] || { echo "Error: missing checksum for ${var}"; exit 1; }
 done
 
@@ -42,6 +43,10 @@ class PgProcrustes < Formula
     on_arm do
       url "${GITHUB}/releases/download/v${VERSION}/pg_procrustes-${VERSION}-darwin-arm64.tar.gz"
       sha256 "${SHA_DARWIN_ARM64}"
+    end
+    on_intel do
+      url "${GITHUB}/releases/download/v${VERSION}/pg_procrustes-${VERSION}-darwin-amd64.tar.gz"
+      sha256 "${SHA_DARWIN_AMD64}"
     end
   end
 
@@ -58,7 +63,7 @@ class PgProcrustes < Formula
 
   def install
     bin.install "pg_procrustes"
-    # `template: name` in a config is looked up in ../share/pg_procrustes/templates next to the binary
+    # \`template: name\` in a config is looked up in ../share/pg_procrustes/templates next to the binary
     (share/"pg_procrustes").install "templates"
   end
 

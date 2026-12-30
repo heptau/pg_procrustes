@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # =============================================================================
-# release.sh — Test, then tag and push. GitHub Actions (release.yml) builds
-#              every platform natively, creates the GitHub release and updates
-#              the Homebrew tap.
+# release.sh — Test, build the macOS archives, tag and push, and upload the
+#              archives to a draft release. GitHub Actions (release.yml) builds
+#              Linux and Windows, publishes the draft and updates the Homebrew
+#              tap. macOS is built here because GitHub often has no macOS runner
+#              (0.7.1 came out without it).
 #
 # Called by: make release  (version already bumped by prepare_release.sh)
+#            release.sh --check               (can this machine release? changes nothing)
 #            make release-local          (builds the current platform only, no git)
 # =============================================================================
 
@@ -15,6 +18,19 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DIR/.."
 
 VERSION="${VERSION:-$(cat VERSION | tr -d '\r\n')}"
+
+# ── Guard: the macOS archives need a Mac, the upload needs gh ─────────────────
+if [[ "$MODE" != "--local" ]]; then
+  if [[ "$(uname -s)" != "Darwin" ]]; then
+    echo "Error: a release has to be made on macOS (it builds the macOS archives)." >&2
+    exit 1
+  fi
+  if [[ ! "$(gh repo view --json viewerPermission -q .viewerPermission 2>/dev/null)" =~ ^(ADMIN|MAINTAIN|WRITE)$ ]]; then
+    echo "Error: gh is missing or cannot write to this repository (see gh auth status)." >&2
+    exit 1
+  fi
+  [[ "$MODE" == "--check" ]] && exit 0
+fi
 
 echo "pg_procrustes release — v${VERSION} (${MODE:-full})"
 echo ""
@@ -67,6 +83,14 @@ if git ls-remote --tags origin "refs/tags/v${VERSION}" | grep -q .; then
 fi
 
 # Tag
+echo "==> Building the macOS archives..."
+# with the current stable Go, like CI: its standard library ends up in the binaries
+GOTOOLCHAIN="$(curl -fsSL 'https://go.dev/VERSION?m=text' | head -n 1)"
+export GOTOOLCHAIN
+rm -rf dist
+GOOS=darwin GOARCH=arm64 scripts/build_release.sh
+GOOS=darwin GOARCH=amd64 scripts/build_release.sh
+
 echo "==> Tagging v${VERSION}..."
 if git tag -l "v${VERSION}" | grep -q .; then
   echo "    Local tag v${VERSION} already exists — reusing."
@@ -76,6 +100,12 @@ fi
 
 echo "==> Pushing tag v${VERSION}..."
 git push origin "v${VERSION}"
+echo ""
+
+# CI needs minutes for its tests before it looks for the release, so this comes first.
+echo "==> Creating the draft release with the macOS archives..."
+gh release create "v${VERSION}" --draft --verify-tag --title "pg_procrustes v${VERSION}" --notes "" \
+  dist/pg_procrustes-"${VERSION}"-darwin-*.tar.gz
 echo ""
 
 echo "======================================================================"

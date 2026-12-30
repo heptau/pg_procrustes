@@ -116,7 +116,8 @@ prepare-release: ## Ask for the new VERSION, test, roll CHANGELOG, bump VERSION,
 release-local: ## Test, build current platform archive, verify — no git, no push
 	@VERSION="$(APP_VERSION)" scripts/release.sh --local
 
-release: clean ## One step: ask for VERSION, test, bump + CHANGELOG, commit, tag, push (CI builds and publishes)
+release: clean ## One step, on a Mac: ask for VERSION, test, bump + CHANGELOG, commit, build macOS, tag, push (CI builds the rest and publishes)
+	@scripts/release.sh --check
 	@VERSION="$(VERSION)" scripts/prepare_release.sh
 	@SKIP_TESTS=1 scripts/release.sh
 

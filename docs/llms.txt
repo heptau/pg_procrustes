@@ -11,7 +11,7 @@ For the complete documentation in a single file (README + fully commented refere
 - Language: Go (CGO, uses libpg_query via pg_query_go)
 - License: MIT
 - Config file: `.pg_procrustes.yaml` (auto-detected from the directory of each file upward, then from the working directory upward, or `-c <path>`)
-- Platforms: macOS (arm64, amd64), Linux (amd64, arm64), Windows (amd64, arm64)
+- Platforms: macOS (arm64, amd64), Linux (amd64, arm64), Windows (amd64)
 - Install: `brew install heptau/tap/pg-procrustes`, `go install github.com/heptau/pg_procrustes/cmd/pg_procrustes@latest` (then `pg_procrustes --install-templates` for the templates), or a binary from GitHub Releases (the archives include `templates/`)
 - Templates: ready-made configs shipped as files (`postgresql` ≈ what PostgreSQL prints, `ai` = lean for LLM prompts, `modern` = lower-case keywords, one item per line with leading commas, friendly to git); a config starts from one with `template: modern` (or a file path, or a list; the file's own settings win)
 - Leaving a part alone: everything between `-- pg_procrustes: off` and `-- pg_procrustes: on` (or `/* … */`) is copied to the output untouched

@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Release binaries and the Homebrew formula for macOS on Intel (`darwin-amd64`, also added to 0.8.0); the macOS binaries run on macOS 13 or later
+
+### Fixed
+
+- Release 0.7.1 came out without macOS binaries and did not reach Homebrew, and those of 0.8.0 had to be added by hand, because GitHub had no macOS runner for the build: `make release` builds them on the Mac it runs on, and a release stays a draft until the archives of all platforms are there
+
 ## [0.8.0] — 2026-12-30
 
 ### ⚠ Breaking changes

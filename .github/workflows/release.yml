@@ -12,10 +12,14 @@ jobs:
   ci:
     name: CI
     uses: ./.github/workflows/ci.yml
+    with:
+      skip_macos: true
 
-  # ── Create the GitHub release immediately so assets can trickle in ───────────
+  # ── The release stays a draft until every platform is there (job publish) ────
+  # `make release` creates it with the macOS archives, which are built on the developer's Mac:
+  # GitHub often has no macOS runner. After a failure "Re-run failed jobs" finishes the release.
   prepare:
-    name: Create release
+    name: Prepare the draft release
     needs: ci
     runs-on: ubuntu-latest
     outputs:
@@ -33,13 +37,14 @@ jobs:
           awk "/^\#\# \[${VERSION}\]/{found=1; next} found && /^\#\# \[/{exit} found{print}" CHANGELOG.md > notes.txt
           if ! grep -q '[^[:space:]]' notes.txt; then echo "Release v${VERSION}" > notes.txt; fi
 
-      - name: Create GitHub release
+      - name: Create or complete the draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "v${{ steps.version.outputs.version }}" \
-            --title "pg_procrustes v${{ steps.version.outputs.version }}" \
-            --notes-file notes.txt
+          TAG="v${{ steps.version.outputs.version }}"
+          gh release view "$TAG" > /dev/null 2>&1 ||
+            gh release create "$TAG" --draft --verify-tag --title "pg_procrustes $TAG" --notes ""
+          gh release edit "$TAG" --notes-file notes.txt
 
       # templates.zip is what `pg_procrustes --install-templates` downloads (go install users
       # have no templates/ folder); it holds the *.yaml files of templates/ at its top level.
@@ -50,7 +55,7 @@ jobs:
           VERSION="${{ steps.version.outputs.version }}"
           mkdir -p dist
           (cd templates && zip -q ../dist/templates.zip ./*.yaml)
-          gh release upload "v${VERSION}" dist/templates.zip
+          gh release upload "v${VERSION}" --clobber dist/templates.zip
 
   # ── Build each platform natively, upload asset as soon as it's ready ─────────
   build:
@@ -61,7 +66,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: macos-latest,    os: darwin,  arch: arm64 }
           - { runner: ubuntu-latest,   os: linux,   arch: amd64 }
           - { runner: ubuntu-24.04-arm,os: linux,   arch: arm64 }
           - { runner: windows-latest,  os: windows, arch: amd64 }
@@ -90,18 +94,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION="${{ needs.prepare.outputs.version }}"
-          gh release upload "v${VERSION}" dist/pg_procrustes-${VERSION}-${{ matrix.os }}-${{ matrix.arch }}*
+          gh release upload "v${VERSION}" --clobber dist/pg_procrustes-${VERSION}-${{ matrix.os }}-${{ matrix.arch }}*
 
       - name: Upload artifact (for Homebrew step)
         uses: actions/upload-artifact@v7
         with:
           name: dist-${{ matrix.os }}-${{ matrix.arch }}
           path: dist/
-          retention-days: 1
+          retention-days: 30   # (a failed job can be re-run that long)
 
-  # ── After all builds: merge checksums, update Homebrew tap ───────────────────
-  homebrew:
-    name: Update Homebrew tap
+  # ── After all builds: merge checksums, publish, update Homebrew tap ──────────
+  publish:
+    name: Publish and update Homebrew tap
     needs: build
     runs-on: ubuntu-latest
 
@@ -115,6 +119,13 @@ jobs:
           path: dist/
           merge-multiple: true
 
+      - name: Fetch the macOS archives
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download "v$(cat VERSION)" --pattern '*-darwin-*.tar.gz' --dir dist
+          (cd dist && sha256sum ./*-darwin-*.tar.gz | sed "s|\./||" > checksums-darwin.txt)
+
       - name: Merge checksums
         run: |
           cat dist/checksums-*.txt | sort -k2 > dist/checksums.txt
@@ -125,10 +136,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION="$(cat VERSION)"
-          gh release upload "v${VERSION}" dist/checksums.txt
+          gh release upload "v${VERSION}" --clobber dist/checksums.txt
 
       - name: Generate Homebrew formula
-        run: scripts/gen_formula.sh
+        run: scripts/gen_formula.sh   # fails when a platform is missing
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "v$(cat VERSION)" --draft=false
 
       - name: Update Homebrew tap
         env:

@@ -5,6 +5,10 @@ on:
     branches: [main, master]
   pull_request:
   workflow_call:   # the release workflow runs this first and publishes only when it is green
+    inputs:
+      skip_macos:   # (a release must not wait for a macOS runner; make release tests on a Mac)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,7 +19,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]   # the systems binaries are released for
+        # the systems binaries are released for
+        os: ${{ fromJSON(inputs.skip_macos && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7

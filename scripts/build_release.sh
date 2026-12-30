@@ -40,6 +40,14 @@ mkdir -p "$STAGE"
 
 # pg_query_go is cgo-based; Go disables cgo by default when cross-compiling,
 # so force it on (host clang handles macOS arm64->amd64 fine).
+# Without a deployment target the binary would need the macOS version of the build machine,
+# which Intel Macs may not get any more.
+# (As flags, not only MACOSX_DEPLOYMENT_TARGET: the Go build cache does not know that variable.)
+if [[ "$TARGET_OS" == "darwin" ]]; then
+  export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-13.0}"
+  export CGO_CFLAGS="-g -O2 -mmacosx-version-min=${MACOSX_DEPLOYMENT_TARGET}"
+  export CGO_LDFLAGS="-mmacosx-version-min=${MACOSX_DEPLOYMENT_TARGET}"
+fi
 CGO_ENABLED=1 GOOS="$TARGET_OS" GOARCH="$TARGET_ARCH" \
   go build -ldflags "$LDFLAGS" -o "${STAGE}/${BIN_NAME}" "$CMD"
 cp -R templates "${STAGE}/templates"
@@ -68,7 +76,7 @@ echo "    Archive : $ARCHIVE"
 echo "    SHA256  : $SHA"
 
 # Write a platform-specific checksum file so parallel CI builds don't overwrite each other.
-# The homebrew job merges all platform files into one checksums.txt.
+# The publish job merges all platform files into one checksums.txt.
 BASENAME="$(basename "$ARCHIVE")"
 CHECKSUM_FILE="${DIST}/checksums-${TARGET_OS}-${TARGET_ARCH}.txt"
 echo "${SHA}  ${BASENAME}" > "$CHECKSUM_FILE"
