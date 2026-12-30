@@ -5,6 +5,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-12-30
+
 ### ⚠ Breaking changes
 
 **This release is not fully backward compatible: the engine that breaks lines and indents was replaced.** A config that needs a change is refused with an error that says what to do, and no file is touched. Step by step: [Upgrading from 0.7](https://github.com/heptau/pg_procrustes#upgrading-from-07).
