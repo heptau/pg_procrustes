@@ -1894,7 +1894,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     document.getElementById('paste-backdrop').classList.remove('open');
     document.getElementById('preview-backdrop').classList.remove('open');
-    document.getElementById('confirm-backdrop').classList.remove('open');
+    closeConfirm();
     document.getElementById('notice-backdrop').classList.remove('open');
   }
 });

@@ -11,6 +11,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Config Builder: closing the "discard the current settings" question with Escape left the new template selected although the old settings stayed; the list goes back to the template in effect, as with Cancel
 - Release 0.7.1 came out without macOS binaries and did not reach Homebrew, and those of 0.8.0 had to be added by hand, because GitHub had no macOS runner for the build: `make release` builds them on the Mac it runs on, and a release stays a draft until the archives of all platforms are there
 
 ## [0.8.0] — 2026-12-30
