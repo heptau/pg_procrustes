@@ -1184,6 +1184,7 @@ line_endings:         preserve   <span class="cm"># preserve | lf | crlf</span><
   <section id="layout">
     <h2 data-i18n="layout_h2">Layout</h2>
     <p data-i18n="layout_p">The <code>layout</code> section controls line breaks and indentation. <code>mode: preserve</code> (default) keeps them as written and applies only the rules outside this section; <code>mode: format</code>, used by the templates, computes the layout from the SQL and the options alone, so a statement comes out the same however it was typed. The options below work with <code>mode: format</code>; the values shown are their defaults.</p>
+    <p data-i18n="layout_upgrade_p"><strong>Upgrading from 0.7:</strong> 0.8 is not fully backward compatible. A config with a <code>layout</code> section needs <code>mode: format</code>, single options have no <code>preserve</code> any more, and templates downloaded with <code>--install-templates</code> have to be downloaded again. See <a href="https://github.com/heptau/pg_procrustes#upgrading-from-07">the upgrade notes</a>.</p>
 
     <pre><code>layout:
   mode: format        <span class="cm"># preserve | format</span>
@@ -1227,6 +1228,7 @@ line_endings:         preserve   <span class="cm"># preserve | lf | crlf</span><
     <p data-i18n="clauses_p1"><code>clauses.break: auto</code> puts each SQL clause on its own line when the flat statement exceeds <code>line_length</code>. Breaking is all-or-none.</p>
     <p data-i18n="clauses_p2">Individual clauses can override the default:</p>
     <pre><code>layout:
+  mode: format
   clauses:
     break: auto       <span class="cm"># never | always | auto</span>
     align: same       <span class="cm"># same | indent</span>
@@ -1275,6 +1277,7 @@ line_endings:         preserve   <span class="cm"># preserve | lf | crlf</span><
     </table></div>
 
     <pre><code>layout:
+  mode: format
   content:
     break: auto        <span class="cm"># global default for all sections</span>
     align: indent      <span class="cm"># same | indent</span>
@@ -1332,8 +1335,7 @@ line_endings:         preserve   <span class="cm"># preserve | lf | crlf</span><
         <div class="ba-label" data-i18n="lbl_insertcol_inline">insert_columns: always, first_item: inline</div>
         <pre><code><span class="kw">INSERT INTO</span> users (id,
    name,
-   email
-)
+   email)
 <span class="kw">VALUES</span> (...)</code></pre>
       </div>
     </div>
@@ -1356,6 +1358,7 @@ line_endings:         preserve   <span class="cm"># preserve | lf | crlf</span><
     <h2 data-i18n="casesql_h2">CASE expressions</h2>
     <p data-i18n="casesql_p">Controls SQL <code>CASE … END</code> expressions in SELECT, WHERE, and other clauses.</p>
     <pre><code>layout:
+  mode: format
   case:
     break: auto       <span class="cm"># never | always | auto</span>
     indent: indent    <span class="cm"># none | indent</span></code></pre>
@@ -1478,6 +1481,7 @@ line_endings:         preserve   <span class="cm"># preserve | lf | crlf</span><
     <h2 data-i18n="plpgsql_h2">PL/pgSQL formatting</h2>
     <p data-i18n="plpgsql_p">Dollar-quoted function and procedure bodies are formatted recursively. The <code>layout.dollar_quote.plpgsql</code> section controls block structure.</p>
     <pre><code>layout:
+  mode: format
   dollar_quote:
     newline_after_open:   auto      <span class="cm"># auto | add | remove</span>
     newline_before_close: auto
@@ -1507,6 +1511,7 @@ line_endings:         preserve   <span class="cm"># preserve | lf | crlf</span><
   <section id="plpgsql-if">
     <h2 data-i18n="plif_h2">PL/pgSQL — IF blocks</h2>
     <pre><code>layout:
+  mode: format
   dollar_quote:
     plpgsql:
       control_flow:
@@ -1548,6 +1553,7 @@ y := <span class="str">'c'</span>;
     <h2 data-i18n="ploop_h2">PL/pgSQL — LOOP blocks</h2>
     <p data-i18n="ploop_p">Covers plain <code>LOOP</code>, <code>FOR i IN … LOOP</code>, <code>FOR rec IN SELECT … LOOP</code>, and <code>WHILE cond LOOP</code>. A loop header that is too long is broken: the query of <code>FOR … IN query</code> goes below it.</p>
     <pre><code>layout:
+  mode: format
   dollar_quote:
     plpgsql:
       control_flow:
@@ -1571,7 +1577,6 @@ total := total + i;
    <span class="kw">FOR</span> i <span class="kw">IN</span> <span class="num">1</span>..<span class="num">10</span> <span class="kw">LOOP</span>
 
       total := total + i;
-
    <span class="kw">END LOOP</span>;
 <span class="kw">END</span></code></pre>
       </div>
@@ -1584,6 +1589,7 @@ total := total + i;
     <p data-i18n="pcase_p">Two independent configs: <code>simple</code> (value switch) and <code>searched</code> (condition switch).</p>
 
     <pre><code>layout:
+  mode: format
   dollar_quote:
     plpgsql:
       control_flow:
@@ -1873,6 +1879,7 @@ total := total + i;
 
     layout_h2: `Rozvržení`,
     layout_p: `Sekce <code>layout</code> řídí zalomení řádků a odsazení. <code>mode: preserve</code> (výchozí) je ponechá, jak jsou, a použije jen pravidla mimo tuto sekci; <code>mode: format</code>, který používají šablony, spočítá rozložení jen ze SQL a voleb, takže příkaz dopadne stejně, ať byl napsán jakkoli. Volby níže fungují s <code>mode: format</code>; uvedené hodnoty jsou výchozí.`,
+    layout_upgrade_p: `<strong>Přechod z 0.7:</strong> verze 0.8 není plně zpětně kompatibilní. Konfigurace se sekcí <code>layout</code> potřebuje <code>mode: format</code>, jednotlivé volby už nemají <code>preserve</code> a šablony stažené přes <code>--install-templates</code> je potřeba stáhnout znovu. Viz <a href="https://github.com/heptau/pg_procrustes#upgrading-from-07">poznámky k přechodu</a>.`,
     layout_union_p: `Ovládá prázdné řádky kolem <code>UNION</code>, <code>UNION ALL</code>, <code>INTERSECT</code> a <code>EXCEPT</code>.`,
     layout_union_none: `Žádné prázdné řádky — množinové operátory na stejné úrovni jako okolní SELECTy`,
     layout_union_before: `Prázdný řádek před klíčovým slovem množinového operátoru`,
@@ -2130,6 +2137,7 @@ total := total + i;
 
   layout_h2: `Diseño`,
   layout_p: `La sección <code>layout</code> controla los saltos de línea y la sangría. <code>mode: preserve</code> (por defecto) los deja como están y aplica solo las reglas ajenas a esta sección; <code>mode: format</code>, que usan las plantillas, calcula la disposición solo a partir del SQL y las opciones, así que una sentencia queda igual se haya escrito como se haya escrito. Las opciones siguientes funcionan con <code>mode: format</code>; los valores mostrados son los predeterminados.`,
+  layout_upgrade_p: `<strong>Actualizar desde 0.7:</strong> la versión 0.8 no es totalmente compatible con la anterior. Una configuración con sección <code>layout</code> necesita <code>mode: format</code>, las opciones sueltas ya no admiten <code>preserve</code> y las plantillas descargadas con <code>--install-templates</code> deben descargarse de nuevo. Consulte <a href="https://github.com/heptau/pg_procrustes#upgrading-from-07">las notas de actualización</a>.`,
   layout_union_p: `Controla las líneas en blanco alrededor de <code>UNION</code>, <code>UNION ALL</code>, <code>INTERSECT</code> y <code>EXCEPT</code>.`,
   layout_union_none: `Sin líneas en blanco — los operadores de conjunto siguen el mismo flujo que los SELECT circundantes`,
   layout_union_before: `Línea en blanco antes de la palabra clave del operador de conjunto`,
@@ -2386,6 +2394,7 @@ total := total + i;
 
     layout_h2: `Layout`,
     layout_p: `Der Abschnitt <code>layout</code> steuert Zeilenumbrüche und Einrückung. <code>mode: preserve</code> (Standard) lässt sie wie geschrieben und wendet nur die Regeln außerhalb dieses Abschnitts an; <code>mode: format</code>, das die Vorlagen verwenden, berechnet das Layout allein aus dem SQL und den Optionen, sodass eine Anweisung immer gleich aussieht, egal wie sie getippt wurde. Die folgenden Optionen wirken mit <code>mode: format</code>; gezeigt sind ihre Standardwerte.`,
+    layout_upgrade_p: `<strong>Umstieg von 0.7:</strong> Version 0.8 ist nicht vollständig abwärtskompatibel. Eine Konfiguration mit einem Abschnitt <code>layout</code> braucht <code>mode: format</code>, einzelne Optionen kennen kein <code>preserve</code> mehr, und mit <code>--install-templates</code> geladene Vorlagen müssen neu geladen werden. Siehe <a href="https://github.com/heptau/pg_procrustes#upgrading-from-07">Hinweise zum Umstieg</a>.`,
     layout_union_p: `Steuert Leerzeilen um <code>UNION</code>, <code>UNION ALL</code>, <code>INTERSECT</code> und <code>EXCEPT</code>.`,
     layout_union_none: `Keine Leerzeilen — Mengenoperatoren im selben Fluss wie die umgebenden SELECTs`,
     layout_union_before: `Leerzeile vor dem Schlüsselwort des Mengenoperators`,
@@ -2642,6 +2651,7 @@ total := total + i;
 
     layout_h2: `Mise en page`,
     layout_p: `La section <code>layout</code> contrôle les retours à la ligne et l'indentation. <code>mode: preserve</code> (par défaut) les garde tels quels et n'applique que les règles hors de cette section ; <code>mode: format</code>, utilisé par les modèles, calcule la mise en page à partir du SQL et des options seuls : une instruction ressort identique quelle que soit la façon dont elle a été saisie. Les options ci-dessous agissent avec <code>mode: format</code> ; les valeurs affichées sont leurs valeurs par défaut.`,
+    layout_upgrade_p: `<strong>Passer de 0.7 à 0.8 :</strong> la version 0.8 n’est pas entièrement rétrocompatible. Une configuration avec une section <code>layout</code> a besoin de <code>mode: format</code>, les options isolées n’acceptent plus <code>preserve</code> et les modèles téléchargés avec <code>--install-templates</code> doivent l’être à nouveau. Voir <a href="https://github.com/heptau/pg_procrustes#upgrading-from-07">les notes de mise à niveau</a>.`,
     layout_union_p: `Contrôle les lignes vides autour de <code>UNION</code>, <code>UNION ALL</code>, <code>INTERSECT</code>, et <code>EXCEPT</code>.`,
     layout_union_none: `Aucune ligne vide — les opérateurs ensemblistes suivent le même enchaînement que les SELECT environnants`,
     layout_union_before: `Ligne vide avant le mot-clé de l'opérateur ensembliste`,
@@ -2898,6 +2908,7 @@ total := total + i;
 
     layout_h2: `Layout`,
     layout_p: `A seção <code>layout</code> controla as quebras de linha e a indentação. <code>mode: preserve</code> (padrão) mantém-nas como estão e aplica só as regras fora desta seção; <code>mode: format</code>, usado pelos modelos, calcula o layout apenas a partir do SQL e das opções, por isso uma instrução fica igual, seja como for que tenha sido escrita. As opções abaixo funcionam com <code>mode: format</code>; os valores mostrados são os padrões.`,
+    layout_upgrade_p: `<strong>Atualizar da 0.7:</strong> a versão 0.8 não é totalmente compatível com a anterior. Uma configuração com a seção <code>layout</code> precisa de <code>mode: format</code>, as opções isoladas não aceitam mais <code>preserve</code> e os modelos baixados com <code>--install-templates</code> precisam ser baixados de novo. Veja <a href="https://github.com/heptau/pg_procrustes#upgrading-from-07">as notas de atualização</a>.`,
     layout_union_p: `Controla as linhas em branco em torno de <code>UNION</code>, <code>UNION ALL</code>, <code>INTERSECT</code> e <code>EXCEPT</code>.`,
     layout_union_none: `Sem linhas em branco — operadores de conjunto no mesmo fluxo dos SELECTs ao redor`,
     layout_union_before: `Linha em branco antes da palavra-chave do operador de conjunto`,
@@ -3154,6 +3165,7 @@ total := total + i;
 
   layout_h2: `Layout`,
   layout_p: `La sezione <code>layout</code> controlla interruzioni di riga e rientri. <code>mode: preserve</code> (predefinito) li lascia come scritti e applica solo le regole esterne a questa sezione; <code>mode: format</code>, usato dai modelli, calcola il layout solo dall'SQL e dalle opzioni, quindi un'istruzione risulta uguale comunque sia stata scritta. Le opzioni seguenti valgono con <code>mode: format</code>; i valori mostrati sono quelli predefiniti.`,
+  layout_upgrade_p: `<strong>Aggiornare dalla 0.7:</strong> la versione 0.8 non è del tutto retrocompatibile. Una configurazione con la sezione <code>layout</code> richiede <code>mode: format</code>, le singole opzioni non accettano più <code>preserve</code> e i modelli scaricati con <code>--install-templates</code> vanno scaricati di nuovo. Vedi <a href="https://github.com/heptau/pg_procrustes#upgrading-from-07">le note di aggiornamento</a>.`,
   layout_union_p: `Controlla le righe vuote attorno a <code>UNION</code>, <code>UNION ALL</code>, <code>INTERSECT</code> ed <code>EXCEPT</code>.`,
   layout_union_none: `Nessuna riga vuota — gli operatori d'insieme seguono lo stesso flusso dei SELECT circostanti`,
   layout_union_before: `Riga vuota prima della parola chiave dell'operatore d'insieme`,

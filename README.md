@@ -773,7 +773,7 @@ layout:
 
 #### Clause breaking
 
-`clauses.break: auto` breaks all clauses when the full flat statement length exceeds `line_length`. Breaking is all-or-none — either every clause breaks or none do.
+`clauses.break: auto` breaks all clauses when the full flat statement length exceeds `line_length`. Breaking is all-or-none — either every clause breaks or none do. They also break when an option always breaks the items of one of them (`content.select_list.break: always`).
 
 ```sql
 -- auto, line_length: 80
@@ -819,8 +819,7 @@ WITH
 -- insert_columns: { break: always, first_item: inline }
 INSERT INTO users (id,
    name,
-   email
-)
+   email)
 ```
 
 #### CASE expressions
@@ -832,11 +831,12 @@ INSERT INTO users (id,
 SELECT CASE WHEN status = 'active' THEN 1 WHEN status = 'pending' THEN 0 ELSE -1 END FROM t
 
 -- after (break: always, indent: indent)
-SELECT CASE status
-  WHEN 'active' THEN 1
-  WHEN 'pending' THEN 0
+SELECT CASE
+  WHEN status = 'active' THEN 1
+  WHEN status = 'pending' THEN 0
   ELSE -1
-END FROM t
+END
+FROM t
 ```
 
 `case.break: auto` expands CASE only when the flat `CASE…END` length exceeds `line_length`.
@@ -929,7 +929,6 @@ BEGIN
    FOR i IN 1..10 LOOP
 
       total := total + i;
-
    END LOOP;
 END
 ```
@@ -985,15 +984,51 @@ END
 
 The `control_flow` settings apply equally to the EXCEPTION section body — IF, LOOP, and CASE blocks inside exception handlers are formatted with the same rules.
 
-## Migrating from 0.7.x
+## Upgrading from 0.7
 
-Up to 0.7.1 every `layout` option worked on its own on the line breaks of the input. Now the layout is either kept (`layout.mode: preserve`) or computed as a whole (`layout.mode: format`):
+0.8 is **not fully backward compatible**: the engine that breaks lines and indents was replaced. Up to 0.7.1 every `layout` option worked on its own on the line breaks of the input. Now the layout is either kept as written (`layout.mode: preserve`) or computed as a whole (`layout.mode: format`).
 
-- A config with a `layout` section needs `mode: format` in it; without it the program stops with an error that says so. Files are reformatted once.
-- `preserve` is no value of a single `layout` option any more; leave the option out for its default (`auto`, `indent`, `none`, …).
-- Formatting only a part of the layout (only `CASE`, only PL/pgSQL blocks, only the indentation) is not possible any more.
-- Removed: `indent.normalize` and `indent.remainder` (the indentation is always written anew), `content.wrap_expressions` (what is too long is always broken), `clauses.exception` and `content.join_on.first_item` (no effect), `declare_when_empty: add`.
-- A config without a `layout` section works as before.
+| Your config | What to do |
+|---|---|
+| has no `layout` section and no template | Nothing. Line breaks and indents stay as written. A few words are cased or get their `AS` where 0.7 missed them. |
+| starts from a shipped template (`template: postgresql`, …) | If you downloaded the templates with `--install-templates`, run it again: the ones of 0.7 are refused. Then reformat your files once. |
+| has a `layout` section to format with | Add `mode: format`, delete options with the value `preserve` and the removed ones (below), reformat your files once. |
+| has a `layout` section, but everything in it is `preserve` | Delete the section. |
+
+Before, with 0.7:
+
+```yaml
+layout:
+  line_length: 100
+  indent:
+    size: 2
+    normalize: change      # removed
+  clauses:
+    break: auto
+  case:
+    break: preserve        # no preserve any more
+```
+
+After, with 0.8:
+
+```yaml
+layout:
+  mode: format             # new, required
+  line_length: 100
+  indent:
+    size: 2
+  clauses:
+    break: auto
+```
+
+A config that needs a change is refused with an error that names the option and says what to do; nothing is ignored silently and no file is touched. `pg_procrustes --print-config` shows the result, `pg_procrustes --diff` what it does to your files. Commit the one-time reformatting separately (and list it in `.git-blame-ignore-revs`).
+
+- **Formatting only a part of the layout** (only `CASE`, only PL/pgSQL blocks, only the indentation) is not possible any more. For casing and spacing alone use `layout: {mode: preserve}`, also below a `template:`.
+- **`preserve`** is no value of a layout option any more, except for `declare_when_empty`, `end_semicolon` and the `blank_line_before` / `blank_line_after` options of PL/pgSQL. With `mode: format` some options outside `layout` do not take it either (see [Layout](#layout)).
+- **Removed**: `indent.normalize` and `indent.remainder` (the indentation is always written anew), `content.wrap_expressions` (what is too long is always broken), `clauses.exception` and `content.join_on.first_item` (no effect), `declare_when_empty: add`.
+- **Stricter checks**: a value an option does not know and a second YAML document in a config are errors now, and so are file arguments that match no `.sql` file (before, the program read stdin).
+
+To stay on the old layout, pin the version: `go install github.com/heptau/pg_procrustes/cmd/pg_procrustes@v0.7.1`.
 
 ## Troubleshooting
 

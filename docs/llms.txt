@@ -2,7 +2,7 @@
 
 > A fast, flexible PostgreSQL SQL formatter written in Go. Driven by the native PostgreSQL parser (libpg_query), it understands SQL exactly like the database itself and reformats it according to a declarative YAML configuration.
 
-pg_procrustes reformats PostgreSQL SQL files according to `.pg_procrustes.yaml`. It is idempotent: running it twice produces the same result. It handles plain SQL, DML, DDL, CTEs, and PL/pgSQL function bodies (dollar-quoted blocks). Every option can be set to `preserve`, so the formatter only touches what you ask it to.
+pg_procrustes reformats PostgreSQL SQL files according to `.pg_procrustes.yaml`. It is idempotent: running it twice produces the same result. It handles plain SQL, DML, DDL, CTEs, and PL/pgSQL function bodies (dollar-quoted blocks). Line breaks and indents are touched only with `layout.mode: format` (the templates set it); without it only casing, spelling and spacing rules apply, each of which can be `preserve`.
 
 For the complete documentation in a single file (README + fully commented reference config), read [llms-full.txt](https://pg_procrustes.80.cz/llms-full.txt).
 
@@ -46,13 +46,13 @@ A directory argument is searched recursively for `*.sql` (hidden directories and
 - Data type form: long (`character varying`), short (`varchar`), or long without spaces
 - Alias `AS`: add / remove; `<>` vs `!=`; `NOT IN` vs `<> ALL`; `CAST(x AS t)` vs `x::t`; explicit/implicit `ASC`; short/long JOIN form; removing `public.` and safe double quotes
 - Spacing: operators, commas, parentheses, inline whitespace; trailing whitespace, trailing newline, semicolons, blank lines
-- Layout: clause breaking (including WINDOW), content breaking (comma lists, AND/OR conditions, wrapping of long argument lists and OVER (…) specifications), CASE expressions, subqueries and CTE bodies opened on their own lines (`layout.subquery.break`), `(` placed above its `)` (`layout.paren_indent.open`), UNION blank lines, paren-indented blocks, indentation
-- DDL layout (`layout.ddl.*`, all `preserve | never | always | auto`): CREATE TABLE (one column per line, `align`), ALTER TABLE (actions, constraint parts), CREATE FUNCTION / PROCEDURE, INDEX, VIEW, TRIGGER, POLICY, TYPE, SEQUENCE, DOMAIN, EXTENSION, partitions, DROP, GRANT / REVOKE
+- Layout, all or nothing: `layout.mode: preserve` (default) keeps the line breaks as written, `layout.mode: format` computes them from the SQL and the options alone; a config with other `layout` options and no `mode` is an error (changed in 0.8, see "Upgrading from 0.7" in the README). With `format`: clause breaking (including WINDOW), content breaking (comma lists, AND/OR conditions, wrapping of long argument lists and OVER (…) specifications), CASE expressions, subqueries and CTE bodies opened on their own lines (`layout.subquery.break`), `(` placed above its `)` (`layout.paren_indent.open`), UNION blank lines, paren-indented blocks, indentation
+- DDL layout (`layout.ddl.*`, all `never | always | auto`): CREATE TABLE (one column per line, `align`), ALTER TABLE (actions, constraint parts), CREATE FUNCTION / PROCEDURE, INDEX, VIEW, TRIGGER, POLICY, TYPE, SEQUENCE, DOMAIN, EXTENSION, partitions, DROP, GRANT / REVOKE
 - PL/pgSQL: DECLARE/BEGIN/EXCEPTION/END structure, IF/ELSIF/ELSE, LOOP/FOR/WHILE, CASE statements, `:=` vs `=` for assignments (`plpgsql_assignment`)
 
 ## Top-level config keys
 
-`template`, `reserved_keywords`, `keywords`, `data_types`, `literals`, `operators`, `schemas`, `tables`, `columns`, `functions`, `conditional_functions`, `system_functions`, `aliases`, `plpgsql_variables`, `plpgsql_keywords`, `trailing_whitespace`, `trailing_newline`, `semicolons`, `inequality_op`, `join_form`, `operator_spacing`, `comma_spacing`, `syntax_errors`, `output_check`, `statement_break`, `plpgsql_assignment`, `line_endings`, `comments`, `blank_lines_between_statements`, `arithmetic_spacing`, `blank_lines`, `paren_spacing`, `inline_spacing`, `quoted_identifiers`, `schema_qualification`, `cast_style`, `order_asc`, `not_in`, `layout` (`line_length`, `indent`, `clauses`, `content`, `case`, `union`, `subquery`, `dollar_quote`, `paren_indent`, `ddl`).
+`template`, `reserved_keywords`, `keywords`, `data_types`, `literals`, `operators`, `schemas`, `tables`, `columns`, `functions`, `conditional_functions`, `system_functions`, `aliases`, `plpgsql_variables`, `plpgsql_keywords`, `trailing_whitespace`, `trailing_newline`, `semicolons`, `inequality_op`, `join_form`, `operator_spacing`, `comma_spacing`, `syntax_errors`, `output_check`, `statement_break`, `plpgsql_assignment`, `line_endings`, `comments`, `blank_lines_between_statements`, `arithmetic_spacing`, `blank_lines`, `paren_spacing`, `inline_spacing`, `quoted_identifiers`, `schema_qualification`, `cast_style`, `order_asc`, `not_in`, `layout` (`mode`, `line_length`, `indent`, `clauses`, `content`, `case`, `union`, `subquery`, `dollar_quote`, `paren_indent`, `ddl`).
 
 ## Docs
 

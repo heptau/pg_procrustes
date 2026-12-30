@@ -33,22 +33,25 @@ pg_procrustes/
 └── .pg_procrustes.yaml     # Reference config (all options, all commented)
 ```
 
-## Architecture: two-layer pipeline
+## Architecture
 
 ```
 Input SQL
     │
     ▼
-formatter.Format()       ← keyword casing, operator spacing, identifier casing,
-    │                       dollar-quote reformatting, PL/pgSQL control flow
+canon.Flatten()          ← takes the line breaks out of the input       (layout.mode: format only)
+    │
     ▼
-layout.Apply()           ← clause breaks, content breaks, indent normalisation,
-    │                       CASE expression reformatting
+token rules              ← casing, spelling, spacing inside a line      (always; formatter/formatter.go)
+    │
     ▼
-Output SQL
+canon.Layout()           ← the gap before every token: nothing,         (layout.mode: format only)
+    │                       a blank, or a line break and an indent
+    ▼
+output check             ← same parse tree as the input, or an error    (formatter/verify.go)
 ```
 
-The two layers are **independent**: formatter produces clean token-level text; layout works on that output to control whitespace structure.
+`formatter/canonical.go` runs the steps. The token rules never change line breaks (unless an option such as `statement_break` says so); the layout never changes tokens and never looks at the line breaks of the input. With `layout.mode: preserve` only the token rules run. [AGENTS.md](AGENTS.md) describes the internals in detail.
 
 ## Building and testing
 
@@ -87,65 +90,28 @@ Both have their own version (`package.json`, `extension.toml` + `Cargo.toml`) in
 5. **Add tests** covering at least: preserve (no-op) if the option has it, each non-trivial value, and idempotence (applying the same config twice produces the same result).
 6. **Document** in `.pg_procrustes.yaml` with inline comments and in `README.md` under the relevant section.
 
-## Formatter layer internals
+## Token rules (`formatter/`)
 
-`formatter.Format()` tokenizes SQL using `pg_query.Scan()` and rewrites tokens in a single left-to-right pass. Each token is classified (reserved keyword, identifier, literal, operator, …) and rewritten per config.
+The SQL is tokenized with `pg_query.Scan()` and rewritten in a single left-to-right pass. Each token is classified (reserved keyword, identifier, literal, operator, …) with the help of the parse tree and rewritten per config.
 
-Dollar-quoted blocks (`$$…$$`, `$func$…$func$`) are detected by `formatDollarQuoted()`. The token rules apply inside them as well; the blocks of PL/pgSQL are laid out by `internal/canon/plpgsql.go`.
+Dollar-quoted blocks (`$$…$$`, `$func$…$func$`) are detected by `formatDollarQuoted()`; the token rules apply inside them as well.
 
-### PL/pgSQL control flow
+## Layout (`internal/canon/`)
 
-`reformatControlFlow()` is an event-based scanner. It walks lines, emits events (`evIF`, `evELSIF`, `evELSE`, `evTHEN`, `evENDIF`, `evLOOP`, `evENDLOOP`, `evCASE`, `evWHEN`, `evELSECASE`, `evENDCASE`), and groups lines into blocks. The block accumulator then applies indent and blank-line rules from config.
+- `token.go` — the tokens with their comments; `flatten.go` — `Flatten()`.
+- `print.go` — the printer: whether something fits on the line, parentheses, lists, AND/OR conditions, `CASE` expressions. `printer.emit()` is the only place code is written.
+- `query.go` — the clauses of a query and their options; `ddl.go` — `CREATE`, `ALTER`, `DROP`, `GRANT`, ….
+- `plpgsql.go` — a parser of PL/pgSQL blocks (`IF`, `LOOP`, `CASE` statements, exception handlers) and their layout. A body it does not understand stays as written.
 
-`restructurePLpgSQL()` applies the block structure into the final string. Depth tracking uses a counter incremented on block-open events and decremented on block-close events.
-
-Key invariants:
-- The loop header (everything before `LOOP`) is never touched — only body lines are restructured.
-- Every scanner event must correspond to a unique line prefix match to avoid false positives (e.g., `END IF` must not match a column named `end_if`).
-- `reformatCaseExprs()` in layout is separate from PL/pgSQL CASE — they handle different constructs.
-
-## Layout layer internals
-
-`layout.Apply()`:
-1. Calls `pg_query.Scan()` to get a token list.
-2. Groups tokens into statements (`;` boundary) and clauses (keyword boundary).
-3. Decides break/no-break for each clause.
-4. Calls `rebuildStatement()` to assemble the final string, applying content-break and CASE reformatting.
-
-### CASE expression reformatting
-
-`reformatCaseExprs(item, baseIndent, cfg, indentUnit, lineLen)` scans a content string for `CASE` tokens at depth 0 (no paren wrapping) and rewrites each `CASE…END` block:
-- `break: never` → `flattenCaseExpr()`: joins all tokens with single spaces.
-- `break: always` → `expandCaseExpr()`: emits each WHEN/ELSE on its own line, indented per `indent` setting.
-- `break: auto` → flat if the token-joined length ≤ `lineLen`, else expand.
-
-Simple (`CASE expr WHEN`) vs searched (`CASE WHEN`) form is detected by checking whether any tokens exist between CASE and the first WHEN.
-
-`splitAtAndOr()` tracks both `parenDepth` and `caseDepth` so that AND/OR inside a CASE condition are not treated as WHERE/HAVING condition separators.
+A `CASE` expression (`caseExpr` in `print.go`) and a PL/pgSQL `CASE` statement (`caseStmt` in `plpgsql.go`) are separate code with separate options.
 
 ## Test patterns
 
-Tests use `assertFormat(t, input, cfg, want)` in formatter tests and `assertLayoutFormat(t, sql, cfg, want)` in layout tests.
-
-All formatter tests check idempotence by applying the same format twice:
-```go
-pass1 := mustFormat(t, input, cfg)
-pass2 := mustFormat(t, pass1, cfg)
-require.Equal(t, pass1, pass2, "not idempotent")
-```
-
-Layout tests build configs inline:
-```go
-cfg := &config.LayoutConfig{
-    LineLength: 80,
-    Indent:     config.IndentCfg{Size: 2, Type: config.IndentTypeSpaces, ...},
-    Clauses:    config.ClausesCfg{Break: config.BreakAlways, Align: config.AlignSame},
-    ...
-}
-```
+- `formatTwice(t, cfg, input)` formats, checks that a second pass changes nothing and returns the text; `wsCfg(t, mutate)` builds a config. A test of a layout option needs `layout.mode: format` (`formatLayout`), or the option has no effect.
+- Golden cases are folders in `formatter/testdata` (`input.sql`, optional `config.yaml`, `want.sql`); `make test-update` rewrites `want.sql` after an intended change.
+- `internal/sweep` runs every option value and pair over a small corpus and checks that the result parses, means the same and is stable.
 
 ## Known limitations
 
-- The formatter makes a single left-to-right token pass; context beyond the current token is limited. Multi-word data type normalization uses a small look-ahead but is not a full parser.
-- PL/pgSQL control-flow parsing is line-oriented. Statements spread across multiple lines that start with a keyword (e.g. `IF` as part of a longer identifier) can cause false event matches — the scanner uses keyword-boundary checks to mitigate this.
-- CASE reformatting in layout operates on tokenized content items; it does not parse subqueries or function call bodies that may appear inside CASE branches.
+- Some text cannot be broken and may be longer than `line_length`: string constants, bodies in languages other than SQL and PL/pgSQL, a few rare constructs.
+- A PL/pgSQL body with `#variable_conflict` lines or incomplete code keeps its layout.

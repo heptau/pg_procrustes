@@ -30,8 +30,8 @@ jobs:
       - name: Extract changelog notes
         run: |
           VERSION="${{ steps.version.outputs.version }}"
-          awk "/^\#\# \[${VERSION}\]/{found=1; next} found && /^\#\# \[/{exit} found && NF{print}" CHANGELOG.md > notes.txt
-          if [[ ! -s notes.txt ]]; then echo "Release v${VERSION}" > notes.txt; fi
+          awk "/^\#\# \[${VERSION}\]/{found=1; next} found && /^\#\# \[/{exit} found{print}" CHANGELOG.md > notes.txt
+          if ! grep -q '[^[:space:]]' notes.txt; then echo "Release v${VERSION}" > notes.txt; fi
 
       - name: Create GitHub release
         env:

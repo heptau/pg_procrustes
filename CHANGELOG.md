@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### ⚠ Breaking changes
+
+**This release is not fully backward compatible: the engine that breaks lines and indents was replaced.** A config that needs a change is refused with an error that says what to do, and no file is touched. Step by step: [Upgrading from 0.7](https://github.com/heptau/pg_procrustes#upgrading-from-07).
+
+| Your config | What to do |
+|---|---|
+| no `layout` section, no template | nothing |
+| a shipped template | run `pg_procrustes --install-templates` again if you got the templates that way (those of 0.7 are refused), reformat your files once |
+| a `layout` section | add `mode: format`, delete `preserve` values and removed options, reformat your files once |
+
+- **`layout.mode: format` is required** in a config with `layout` options. The layout is computed as a whole, from the SQL and the options alone; files are reformatted once, also with the templates `ai`, `modern` and `postgresql`. Without a `layout` section line breaks and indents stay as written, as before
+- **Single `layout` options have no `preserve` any more**, so formatting only a part of the layout (only `CASE`, only PL/pgSQL blocks, only the indentation) is not possible; leave an option out for its default. `trailing_whitespace`, `statement_break`, `inline_spacing`, `paren_spacing`, `comma_spacing`, `cast_spacing` and `comments.align_trailing` refuse `preserve` with `mode: format`
+- **Removed options**: `layout.indent.normalize`, `layout.indent.remainder` (the indentation is always written anew), `layout.content.wrap_expressions` (long lines are always broken where possible), `layout.clauses.exception` and `layout.content.join_on.first_item` (no effect), `declare_when_empty: add`
+- **Stricter configs**: a value outside the allowed ones is an error for every option (41 options accepted anything), and so is a second YAML document, which was silently ignored
+- **CLI**: arguments that match no `.sql` file are an error instead of reading stdin (a false pass of `--check` in CI); `--backup=` with an empty value and `--diff` with `--out-dir` are errors
+
 ### Added
 
 - `layout.mode`: `preserve` (default) keeps the line breaks and indents as written and applies only the other rules; `format` computes the whole layout from the SQL and the options alone, so a statement comes out the same however it was typed. With `format` options have defaults of their own (`auto`, `indent`, …; `--print-config` shows them)
@@ -15,8 +31,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- **Breaking: a config with `layout` options needs `layout.mode: format`**; without a mode it is refused with an error that says so. The layout is computed by a new engine, the old one is gone: files are reformatted once, also with the templates `ai`, `modern` and `postgresql`. A config without a `layout` section works as before
-- **Breaking: single `layout` options have no `preserve` any more**, so formatting only a part of the layout (only `CASE`, only PL/pgSQL blocks, only the indentation) is not possible; leave an option out for its default. `trailing_whitespace`, `statement_break`, `inline_spacing`, `paren_spacing`, `comma_spacing`, `cast_spacing` and `comments.align_trailing` refuse `preserve` with `mode: format`
+- Clauses get lines of their own when an option always breaks the items of one of them (`select_list.break: always` with `clauses.break: auto`), not only when the statement is too long
 - Blank lines right inside a PL/pgSQL block are removed by default
 - Long lines are also broken in expressions (`a OR b`, `a + b`), lists without options of their own (`RAISE … a, b`, `CREATE PUBLICATION`), the options of `CREATE FUNCTION … AS 'library'`, `CREATE RULE`, `ALTER DEFAULT PRIVILEGES` and operator classes, column definitions of `CREATE TABLE` (at their constraints), `RAISE` / `EXECUTE` (at `INTO` and `USING`) and the items of `FROM` behind a `JOIN`
 - `insert_columns.first_item: inline` puts the closing parenthesis behind the last column; the `postgresql` template writes each column on a line of its own
@@ -24,10 +39,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `output_check: skip`: a statement whose layout would change its meaning now still gets the token rules (casing, spacing); it stays as written only when those fail as well
 - VS Code extension: `vscode-languageclient` 12.0.0, TypeScript 7.1; GitHub Actions `checkout`, `setup-node`, `upload-artifact`, `download-artifact` and `golangci-lint-action` updated
 - `scripts/corpus_check.go -fp` uses the output check, so spellings that options rewrite on purpose are no longer reported as `ast-changed`
-
-### Removed
-
-- `layout.indent.normalize`, `layout.indent.remainder` (the indentation is always written anew), `layout.content.wrap_expressions` (long lines are always broken where possible), `layout.clauses.exception` and `layout.content.join_on.first_item` (no effect), `declare_when_empty: add`. A config that uses them is refused with an explanation
 
 ### Fixed
 
@@ -62,8 +73,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - psql scripts: `aliases.as: add` put `AS` in front of a variable (`from t :limit`), which breaks the script for psql; `:{?name}` and a variable after `@ ^ & # % ?` were syntax errors
 - PL/pgSQL: a body starting with a `<<label>>` was not treated as PL/pgSQL; labels were cased like keywords
 - `national character varying` became `national varchar`, `U&"…"` identifiers were case-folded, `CAST` in `CREATE STATISTICS` and the name in `xmlpi` were rewritten: all refused by the output check
-- A config now refuses a value outside the allowed ones for every option (41 options accepted anything), and a second YAML document, which was silently ignored; an empty section (all its options commented out) no longer wipes what the `template:` set
-- CLI: arguments that match no `.sql` file are an error instead of reading stdin (a false pass of `--check` in CI); linked directories and linked `.sql` files are searched; `--out-dir` inside the input directory is not read back; a file named like a flag works after `--`; `-w` no longer replaces a read-only file; `--backup=` with an empty value and `--diff` with `--out-dir` are errors
+- Config: an empty section (all its options commented out) no longer wipes what the `template:` set
+- CLI: linked directories and linked `.sql` files are searched; `--out-dir` inside the input directory is not read back; a file named like a flag works after `--`; `-w` no longer replaces a read-only file
 - LSP: edits are placed correctly in a document with lone `\r` line breaks; a panic while computing diagnostics no longer stops the server
 - Neovim: formatting an already formatted buffer no longer marks it modified
 - VS Code: restarting while the server is still starting no longer leaves two servers running; `pgProcrustes.configPath` is no longer offered per folder, where it was ignored
