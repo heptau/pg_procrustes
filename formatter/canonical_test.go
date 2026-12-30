@@ -3,7 +3,6 @@ package formatter_test
 import (
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -11,8 +10,8 @@ import (
 	"github.com/heptau/pg_procrustes/formatter"
 )
 
-// Tests of layout.engine: canonical as a whole. That its result does not depend on the line breaks of
-// the input is checked on the sweep corpus (internal/sweep, TestCanonicalIgnoresInputLayout).
+// Tests of layout.mode: format as a whole. That its result does not depend on the line breaks of
+// the input is checked on the sweep corpus (internal/sweep, TestFormatIgnoresInputLayout).
 
 func template(t *testing.T, name string) *config.Config {
 	t.Helper()
@@ -20,8 +19,8 @@ func template(t *testing.T, name string) *config.Config {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Layout.Engine != config.EngineCanonical {
-		t.Fatalf("template %s does not use the canonical engine", name)
+	if c.Layout.Mode != config.LayoutFormat {
+		t.Fatalf("template %s does not format the layout", name)
 	}
 	return c
 }
@@ -77,24 +76,16 @@ func TestCanonicalLayout(t *testing.T) {
 	}
 }
 
-// A classic layout that needs two passes comes out settled.
+// A result that needs two passes comes out settled.
 func TestFormatRepeatsAnUnstablePass(t *testing.T) {
-	c := wsCfg(t, func(c *config.Config) {
-		c.Layout.Clauses.Align = config.AlignIndent
-		c.Layout.Clauses.Break = config.BreakAlways
-		c.Layout.Content.Break = config.BreakAlways
-		c.Layout.Indent.Normalize = config.IndentNormalizeChange
-		c.Layout.Indent.Type = config.IndentTypeTab
+	c := template(t, "ai")
+	formatter.SetUnstableForTest(func(out string) string {
+		return strings.Replace(strings.Replace(out, "/* 2 */", "/* 3 */", 1), "/* 1 */", "/* 2 */", 1)
 	})
-	in := "select\nfrom\n  (values\n    ($$ i @> '{1}' and j @> '{10}' $$)\n  ) q(query),\n  lateral execute_text_query_heap($$select string_agg((i, j)::text, ' ') from t where $$ || query) res_heap;\n"
-	one, err := formatter.FormatOnce(in, c)
-	if err != nil {
-		t.Fatal(err)
+	defer formatter.SetUnstableForTest(nil)
+	if got := formatTwice(t, c, "select a /* 1 */ from t;\n"); !strings.Contains(got, "/* 3 */") {
+		t.Errorf("got %q", got)
 	}
-	if two, _ := formatter.FormatOnce(one, c); two == one {
-		t.Skip("no unstable example any more")
-	}
-	formatTwice(t, c, in)
 }
 
 // output_check: skip — a statement the layout would break keeps its line breaks but gets the token rules.
@@ -117,48 +108,20 @@ func TestOutputCheckSkipFallsBackToTokenRules(t *testing.T) {
 
 // A statement no number of passes settles stays as written; the others are formatted as usual.
 func TestStatementWithoutStableResultStaysAsWritten(t *testing.T) {
-	c := loadYAML(t, "template: "+strconv.Quote(templatePath(t, "ai"))+"\nlayout:\n  engine: classic\n")
-	fn := `create function explain_sort() returns setof text
-language plpgsql as
-$$
-declare ln text;
-begin
-    for ln in
-        explain (analyze, timing off, summary off, costs off, buffers off)
-          select * from
-          (select ten from tenk1 where ten < 100 order by ten) ss
-          right join (values (1),(2),(3)) v(x) on true
-    loop
-        ln := regexp_replace(ln, 'Memory: \S*',  'Memory: xxx');
-        return next ln;
-    end loop;
-end;
-$$;`
-	in := "SELECT 1;\n\n" + fn + "\n\nSELECT 2;\n"
-	out, diags, err := formatter.FormatWithDiagnostics(in, c)
+	c := template(t, "ai")
+	formatter.SetUnstableForTest(func(out string) string { return strings.ReplaceAll(out, "grows", "grows /* x */") })
+	defer formatter.SetUnstableForTest(nil)
+	fn := "SELECT   1 AS grows"
+	out, diags, err := formatter.FormatWithDiagnostics("SELECT 1;\n\n"+fn+";\n\nSELECT 2;\n", c)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(diags) == 0 {
-		t.Skip("the classic engine settles this function now")
+	if len(diags) != 1 || !diags[0].Warning || !strings.Contains(diags[0].Message, "left as written") {
+		t.Errorf("diagnostics: %v", diags)
 	}
-	if want := "select 1;\n" + fn + "\nselect 2;"; strings.TrimSpace(out) != want {
+	if want := "select 1;\n" + fn + ";\nselect 2;"; strings.TrimSpace(out) != want {
 		t.Errorf("got:\n%s", out)
 	}
-	formatTwice(t, c, in)
-	// the canonical engine has no trouble with it
-	if _, diags, err := formatter.FormatWithDiagnostics(in, template(t, "ai")); err != nil || len(diags) > 0 {
-		t.Errorf("canonical: %v %v", diags, err)
-	}
-}
-
-func templatePath(t *testing.T, name string) string {
-	t.Helper()
-	p, err := filepath.Abs("../templates/" + name + ".yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return p
 }
 
 func loadYAML(t *testing.T, text string) *config.Config {
@@ -182,7 +145,7 @@ func TestCanonicalJoinOn(t *testing.T) {
 		"inline":  "from orders o\njoin customers c on c.id = o.customer_id\njoin (select id from items where kind = 1) items on items.identifier = o.item_identifier\n  and items.active;",
 		"newline": "from orders o\njoin customers c on c.id = o.customer_id\njoin (select id from items where kind = 1) items\n  on items.identifier = o.item_identifier and items.active;",
 	} {
-		c := loadYAML(t, "layout:\n  engine: canonical\n  line_length: 90\n  content: {join_on_position: "+pos+"}\n")
+		c := loadYAML(t, "layout:\n  mode: format\n  line_length: 90\n  content: {join_on_position: "+pos+"}\n")
 		if got := formatTwice(t, c, in); !strings.HasSuffix(got, want) {
 			t.Errorf("%s: got\n%s\nwant the end\n%s", pos, got, want)
 		}
@@ -191,7 +154,7 @@ func TestCanonicalJoinOn(t *testing.T) {
 
 // json_build_object: a key and its value on a line; an odd number of arguments is a plain list.
 func TestCanonicalKeyValuePairs(t *testing.T) {
-	c := loadYAML(t, "layout:\n  engine: canonical\n  line_length: 40\n")
+	c := loadYAML(t, "layout:\n  mode: format\n  line_length: 40\n")
 	for in, want := range map[string]string{
 		"select jsonb_build_object('id', o.id, 'items', json_build_object('count', count(i.id), 'total', sum(i.amount)), 'at', now());": "select jsonb_build_object(\n  'id', o.id,\n  'items', json_build_object(\n    'count', count(i.id),\n    'total', sum(i.amount)\n  ),\n  'at', now()\n);",
 		"select jsonb_build_object('identifier', o.id, 'something');":                                                                   "select jsonb_build_object(\n  'identifier',\n  o.id,\n  'something'\n);",
@@ -260,11 +223,11 @@ exception
     raise;
 end;
 $$;`
-	if got := formatTwice(t, loadYAML(t, "layout:\n  engine: canonical\n"), in); got != tight {
+	if got := formatTwice(t, loadYAML(t, "layout:\n  mode: format\n"), in); got != tight {
 		t.Errorf("default: got\n%s", got)
 	}
 	keep := loadYAML(t, `layout:
-  engine: canonical
+  mode: format
   dollar_quote:
     plpgsql:
       declare: {blank_line_before: preserve, blank_line_after: preserve}
@@ -276,5 +239,14 @@ $$;`
 	want := strings.Replace(strings.Replace(in, "$$\n\ndeclare", "$$\ndeclare", 1), "end;\n\n$$", "end;\n$$", 1)
 	if got := formatTwice(t, keep, in); got != want {
 		t.Errorf("preserve: got\n%s", got)
+	}
+}
+
+// JOIN is the name of an option of CREATE OPERATOR, also with a comment in front of its "=".
+func TestJoinFormLeavesOperatorOption(t *testing.T) {
+	c := wsCfg(t, func(c *config.Config) { c.JoinForm = config.JoinFormLong })
+	in := "create operator = (procedure = f, leftarg = int, rightarg = int, join -- c\n = eqjoinsel);\n"
+	if got := formatTwice(t, c, in); strings.Contains(strings.ToLower(got), "inner") {
+		t.Errorf("got:\n%s", got)
 	}
 }

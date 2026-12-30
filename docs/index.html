@@ -1183,27 +1183,26 @@ line_endings:         preserve   <span class="cm"># preserve | lf | crlf</span><
   <!-- ── LAYOUT ── -->
   <section id="layout">
     <h2 data-i18n="layout_h2">Layout</h2>
-    <p data-i18n="layout_p">The <code>layout</code> section controls clause-level line breaking and indentation. All modes default to <code>preserve</code>.</p>
+    <p data-i18n="layout_p">The <code>layout</code> section controls line breaks and indentation. <code>mode: preserve</code> (default) keeps them as written and applies only the rules outside this section; <code>mode: format</code>, used by the templates, computes the layout from the SQL and the options alone, so a statement comes out the same however it was typed. The options below work with <code>mode: format</code>; the values shown are their defaults.</p>
 
     <pre><code>layout:
+  mode: format        <span class="cm"># preserve | format</span>
   line_length: 128
 
   indent:
     size: 2           <span class="cm"># spaces per level (ignored when type: tab)</span>
     type: spaces      <span class="cm"># spaces | tab</span>
-    normalize: preserve
-    remainder: keep   <span class="cm"># keep | add | remove | round</span>
 
   union:
-    blank_line: preserve   <span class="cm"># preserve | none | before | after | both</span>
+    blank_line: none       <span class="cm"># none | before | after | both</span>
 
   paren_indent:
-    mode: preserve         <span class="cm"># preserve | indent | none</span>
+    mode: indent           <span class="cm"># indent | none</span>
     close_first_on_line: before  <span class="cm"># before | after</span>
-    open: preserve         <span class="cm"># preserve | own_line</span>
+    open: same_line        <span class="cm"># same_line | own_line</span>
 
   subquery:
-    break: preserve        <span class="cm"># preserve | never | always | auto</span></code></pre>
+    break: auto            <span class="cm"># never | always | auto</span></code></pre>
 
     <h4 data-i18n="layout_union_h4">union.blank_line</h4>
     <p data-i18n="layout_union_p">Controls blank lines around <code>UNION</code>, <code>UNION ALL</code>, <code>INTERSECT</code>, and <code>EXCEPT</code>.</p>
@@ -1229,7 +1228,7 @@ line_endings:         preserve   <span class="cm"># preserve | lf | crlf</span><
     <p data-i18n="clauses_p2">Individual clauses can override the default:</p>
     <pre><code>layout:
   clauses:
-    break: auto       <span class="cm"># preserve | never | always | auto</span>
+    break: auto       <span class="cm"># never | always | auto</span>
     align: same       <span class="cm"># same | indent</span>
     join:  { break: always }
     limit: { break: never  }</code></pre>
@@ -1259,7 +1258,6 @@ line_endings:         preserve   <span class="cm"># preserve | lf | crlf</span><
     <div class="table-scroll"><table>
       <thead><tr><th data-i18n="th_mode">mode</th><th data-i18n="th_effect">Effect</th></tr></thead>
       <tbody>
-        <tr><td><code>preserve</code></td><td data-i18n="content_mode_preserve">Leave as written (default)</td></tr>
         <tr><td><code>never</code></td><td data-i18n="content_mode_never">Always collapse to one line</td></tr>
         <tr><td><code>always</code></td><td data-i18n="content_mode_always">Always break each item onto its own line</td></tr>
         <tr><td><code>auto</code></td><td data-i18n="content_mode_auto">Break when clause content length exceeds <code>line_length</code></td></tr>
@@ -1294,7 +1292,7 @@ line_endings:         preserve   <span class="cm"># preserve | lf | crlf</span><
     returning_list: { break: always, first_item: inline }  <span class="cm"># RETURNING items (comma)</span>
     with_list:      { break: always }                      <span class="cm"># WITH CTE definitions (comma)</span>
     merge_on:       { break: always }                      <span class="cm"># MERGE ON conditions (AND/OR)</span>
-    when_actions:   { break: always }                      <span class="cm"># MERGE WHEN … THEN action (default: never)</span></code></pre>
+    when_actions:   { break: always }                      <span class="cm"># MERGE WHEN … THEN action (default: auto)</span></code></pre>
 
     <h3>break: always + first_item</h3>
     <div class="ba-grid">
@@ -1319,7 +1317,7 @@ line_endings:         preserve   <span class="cm"># preserve | lf | crlf</span><
     </div>
 
     <h3 data-i18n="content_insertcol_h3">INSERT column list</h3>
-    <p data-i18n="content_insertcol_p"><code>insert_columns</code> controls the <code>(col1, col2, …)</code> list after the table name in INSERT statements. For <code>always</code> the opening paren gets its own line; for <code>first_inline</code> the first column stays on the paren line.</p>
+    <p data-i18n="content_insertcol_p"><code>insert_columns</code> controls the <code>(col1, col2, …)</code> list after the table name in INSERT statements. For <code>always</code> the opening paren gets its own line; for <code>first_item: inline</code> the first column stays on the paren line.</p>
     <div class="ba-grid">
       <div>
         <div class="ba-label" data-i18n="lbl_insertcol_always">insert_columns: always</div>
@@ -1331,7 +1329,7 @@ line_endings:         preserve   <span class="cm"># preserve | lf | crlf</span><
 <span class="kw">VALUES</span> (...)</code></pre>
       </div>
       <div>
-        <div class="ba-label" data-i18n="lbl_insertcol_inline">insert_columns: first_inline</div>
+        <div class="ba-label" data-i18n="lbl_insertcol_inline">insert_columns: always, first_item: inline</div>
         <pre><code><span class="kw">INSERT INTO</span> users (id,
    name,
    email
@@ -1359,8 +1357,8 @@ line_endings:         preserve   <span class="cm"># preserve | lf | crlf</span><
     <p data-i18n="casesql_p">Controls SQL <code>CASE … END</code> expressions in SELECT, WHERE, and other clauses.</p>
     <pre><code>layout:
   case:
-    break: preserve   <span class="cm"># preserve | never | always | auto</span>
-    indent: indent    <span class="cm"># preserve | none | indent</span></code></pre>
+    break: auto       <span class="cm"># never | always | auto</span>
+    indent: indent    <span class="cm"># none | indent</span></code></pre>
 
     <div class="table-scroll"><table>
       <thead><tr><th data-i18n="th_break">break</th><th data-i18n="th_effect">Effect</th></tr></thead>
@@ -1368,7 +1366,6 @@ line_endings:         preserve   <span class="cm"># preserve | lf | crlf</span><
         <tr><td><code>never</code></td><td data-i18n="casesql_never">Collapse <code>CASE…END</code> to a single line</td></tr>
         <tr><td><code>always</code></td><td data-i18n="casesql_always">Each WHEN / ELSE / END on its own line</td></tr>
         <tr><td><code>auto</code></td><td data-i18n="casesql_auto">Expand only when the flat CASE length exceeds <code>line_length</code></td></tr>
-        <tr><td><code>preserve</code></td><td data-i18n="casesql_preserve">Leave as written</td></tr>
       </tbody>
     </table></div>
 
@@ -1395,7 +1392,7 @@ line_endings:         preserve   <span class="cm"># preserve | lf | crlf</span><
   <!-- ── SUBQUERIES ── -->
   <section id="subqueries">
     <h2 data-i18n="sub_h2">Subqueries &amp; windows</h2>
-    <p data-i18n="sub_p1"><code>layout.subquery.break</code> lays out parenthesised subqueries and CTE bodies — <code>(SELECT …)</code>, <code>(WITH …)</code>, <code>(VALUES …)</code> — with the same rules, one level deeper: <code>(</code> stays on its line, the body goes below it, <code>)</code> gets a line of its own. <code>never</code> joins them onto one line, <code>auto</code> opens only those on a line longer than <code>line_length</code>, <code>preserve</code> (default) leaves them alone.</p>
+    <p data-i18n="sub_p1"><code>layout.subquery.break</code> lays out parenthesised subqueries and CTE bodies — <code>(SELECT …)</code>, <code>(WITH …)</code>, <code>(VALUES …)</code> — with the same rules, one level deeper: <code>(</code> stays on its line, the body goes below it, <code>)</code> gets a line of its own. <code>never</code> joins them onto one line, <code>auto</code> opens only those on a line longer than <code>line_length</code>.</p>
     <div class="ba-stack">
       <div>
         <div class="ba-label" data-i18n="lbl_before">Before</div>
@@ -1425,7 +1422,7 @@ line_endings:         preserve   <span class="cm"># preserve | lf | crlf</span><
 ) s</code></pre>
       </div>
     </div>
-    <p data-i18n="sub_win_p"><code>WINDOW name AS (…)</code> is a clause of its own (<code>clauses.window</code>, <code>content.window_list</code>) and, with <code>content.wrap_expressions: wrap</code>, a long <code>OVER (…)</code> puts <code>PARTITION BY</code>, <code>ORDER BY</code> and the frame on a line each.</p>
+    <p data-i18n="sub_win_p"><code>WINDOW name AS (…)</code> is a clause of its own (<code>clauses.window</code>, <code>content.window_list</code>) and a long <code>OVER (…)</code> puts <code>PARTITION BY</code>, <code>ORDER BY</code> and the frame on a line each.</p>
     <pre><code><span class="kw">sum</span>(amount) <span class="kw">OVER</span> (
   <span class="kw">PARTITION BY</span> client
   <span class="kw">ORDER BY</span> created
@@ -1436,7 +1433,7 @@ line_endings:         preserve   <span class="cm"># preserve | lf | crlf</span><
   <!-- ── DDL ── -->
   <section id="ddl">
     <h2 data-i18n="ddl_h2">DDL statements</h2>
-    <p data-i18n="ddl_p"><code>layout.ddl</code> lays out the common DDL statements. Every option takes <code>preserve</code> (default, leave as written), <code>never</code> (one line), <code>always</code> or <code>auto</code> (break only when the statement is longer than <code>line_length</code>); a statement with a <code>--</code> comment inside is left alone.</p>
+    <p data-i18n="ddl_p"><code>layout.ddl</code> lays out the common DDL statements. Every option takes <code>never</code> (one line), <code>always</code> or <code>auto</code> (default; break only when the statement is longer than <code>line_length</code>).</p>
     <div class="ba-stack">
       <div>
         <div class="ba-label" data-i18n="lbl_before">Before</div>
@@ -1482,28 +1479,28 @@ line_endings:         preserve   <span class="cm"># preserve | lf | crlf</span><
     <p data-i18n="plpgsql_p">Dollar-quoted function and procedure bodies are formatted recursively. The <code>layout.dollar_quote.plpgsql</code> section controls block structure.</p>
     <pre><code>layout:
   dollar_quote:
-    newline_after_open:   preserve  <span class="cm"># preserve | add | remove</span>
-    newline_before_close: preserve
+    newline_after_open:   auto      <span class="cm"># auto | add | remove</span>
+    newline_before_close: auto
 
     sql:                            <span class="cm"># for LANGUAGE sql bodies</span>
-      body_indent:       preserve   <span class="cm"># preserve | none | indent</span>
-      blank_line_before: preserve   <span class="cm"># blank line after opening $$</span>
-      blank_line_after:  preserve   <span class="cm"># blank line before closing $$</span>
+      body_indent:       indent     <span class="cm"># none | indent</span>
+      blank_line_before: remove     <span class="cm"># blank line after opening $$</span>
+      blank_line_after:  remove     <span class="cm"># blank line before closing $$</span>
 
     plpgsql:
-      keyword_indent:     preserve  <span class="cm"># preserve | none | indent  (DECLARE/BEGIN/END)</span>
-      declare_when_empty: preserve  <span class="cm"># preserve | add | remove</span>
+      keyword_indent:     none      <span class="cm"># none | indent  (DECLARE/BEGIN/END)</span>
+      declare_when_empty: preserve  <span class="cm"># preserve | remove</span>
       end_semicolon:      preserve  <span class="cm"># preserve | add | remove</span>
 
       declare:
-        indent:            preserve
-        blank_line_before: preserve
-        blank_line_after:  preserve
+        indent:            indent
+        blank_line_before: remove
+        blank_line_after:  remove
 
       begin_body:
-        indent:            preserve
-        blank_line_before: preserve
-        blank_line_after:  preserve</code></pre>
+        indent:            indent
+        blank_line_before: remove
+        blank_line_after:  remove</code></pre>
   </section>
 
   <!-- ── PLPGSQL IF ── -->
@@ -1514,9 +1511,9 @@ line_endings:         preserve   <span class="cm"># preserve | lf | crlf</span><
     plpgsql:
       control_flow:
         if:
-          body_indent:       preserve  <span class="cm"># preserve | none | indent</span>
-          blank_line_before: preserve  <span class="cm"># preserve | add | remove</span>
-          blank_line_after:  preserve</code></pre>
+          body_indent:       indent    <span class="cm"># none | indent</span>
+          blank_line_before: remove_inside  <span class="cm"># preserve | add | remove | remove_inside</span>
+          blank_line_after:  remove</code></pre>
 
     <div class="ba-grid">
       <div>
@@ -1549,15 +1546,15 @@ y := <span class="str">'c'</span>;
   <!-- ── PLPGSQL LOOP ── -->
   <section id="plpgsql-loop">
     <h2 data-i18n="ploop_h2">PL/pgSQL — LOOP blocks</h2>
-    <p data-i18n="ploop_p">Covers plain <code>LOOP</code>, <code>FOR i IN … LOOP</code>, <code>FOR rec IN SELECT … LOOP</code>, and <code>WHILE cond LOOP</code>. The loop header is preserved verbatim.</p>
+    <p data-i18n="ploop_p">Covers plain <code>LOOP</code>, <code>FOR i IN … LOOP</code>, <code>FOR rec IN SELECT … LOOP</code>, and <code>WHILE cond LOOP</code>. A loop header that is too long is broken: the query of <code>FOR … IN query</code> goes below it.</p>
     <pre><code>layout:
   dollar_quote:
     plpgsql:
       control_flow:
         loop:
-          body_indent:       preserve
-          blank_line_before: preserve
-          blank_line_after:  preserve</code></pre>
+          body_indent:       indent
+          blank_line_before: remove_inside
+          blank_line_after:  remove</code></pre>
 
     <div class="ba-grid">
       <div>
@@ -1592,13 +1589,13 @@ total := total + i;
       control_flow:
         case:
           simple:                   <span class="cm"># CASE expr WHEN value THEN …</span>
-            when_indent:  preserve  <span class="cm"># preserve | none | indent</span>
-            then_break:   preserve  <span class="cm"># preserve | never | always | auto</span>
-            then_indent:  preserve  <span class="cm"># preserve | none | indent</span>
-            body_break:   preserve  <span class="cm"># preserve | never | always | auto</span>
-            body_indent:  preserve  <span class="cm"># preserve | none | indent</span>
-            blank_line_before: preserve
-            blank_line_after:  preserve
+            when_indent:  indent    <span class="cm"># none | indent</span>
+            then_break:   auto      <span class="cm"># never | always | auto</span>
+            then_indent:  none      <span class="cm"># none | indent</span>
+            body_break:   always    <span class="cm"># never | always | auto</span>
+            body_indent:  indent    <span class="cm"># none | indent</span>
+            blank_line_before: remove
+            blank_line_after:  remove
           searched:               <span class="cm"># CASE WHEN condition THEN …</span>
             <span class="cm"># same settings as simple</span></code></pre>
 
@@ -1826,7 +1823,7 @@ total := total + i;
     nav_ddl: `DDL příkazy`,
     lsp_ext_p: `V repozitáři jsou i samostatná rozšíření pro <strong>VS Code</strong> (<a href="https://github.com/heptau/pg_procrustes/tree/main/editors/vscode"><code>editors/vscode</code></a>) a <strong>Zed</strong> (<a href="https://github.com/heptau/pg_procrustes/tree/main/editors/zed"><code>editors/zed</code></a>); spouštějí <code>pg_procrustes --lsp</code> a přidávají nastavení editoru (cesta k binárce, pevná konfigurace, trace). Zatím nejsou v žádném marketplace — sestavte je ze zdrojů podle jejich README: <code>npm run package</code> a <code>code --install-extension</code> pro VS Code, <em>zed: install dev extension</em> pro Zed.`,
     ddl_h2: `DDL příkazy`,
-    ddl_p: `<code>layout.ddl</code> upravuje rozložení běžných DDL příkazů. Každá volba přijímá <code>preserve</code> (výchozí, ponechat jak je), <code>never</code> (jeden řádek), <code>always</code> nebo <code>auto</code> (zalomit, jen když je příkaz delší než <code>line_length</code>); příkaz s komentářem <code>--</code> uvnitř zůstane beze změny.`,
+    ddl_p: `<code>layout.ddl</code> upravuje rozložení běžných DDL příkazů. Každá volba přijímá <code>never</code> (jeden řádek), <code>always</code> nebo <code>auto</code> (výchozí; zalomit, jen když je příkaz delší než <code>line_length</code>).`,
     ddl_lbl_after: `Po — create_table.break: always, align: types, alter_table.break / constraints: always`,
     ddl_th_option: `Volba`,
     ddl_th_lays: `Co rozloží`,
@@ -1846,10 +1843,10 @@ total := total + i;
     usage_flag_stdinpath: `Při čtení ze stdin: cesta, ke které text patří (nemusí existovat); konfigurace se hledá od adresáře tohoto souboru místo pracovního adresáře`,
     usage_flag_lsp: `Spustí jako Language Server (LSP přes stdio): formátování dokumentu a výběru a syntaktické chyby jako diagnostika; konfigurace se hledá pro každý dokument zvlášť`,
     sub_h2: `Poddotazy a okna`,
-    sub_p1: `<code>layout.subquery.break</code> rozloží poddotazy v závorkách a těla CTE — <code>(SELECT …)</code>, <code>(WITH …)</code>, <code>(VALUES …)</code> — stejnými pravidly o úroveň hlouběji: <code>(</code> zůstane na řádku, tělo je pod ním a <code>)</code> dostane vlastní řádek. <code>never</code> je spojí na jeden řádek, <code>auto</code> otevře jen ty na řádku delším než <code>line_length</code>, <code>preserve</code> (výchozí) je nechá být.`,
+    sub_p1: `<code>layout.subquery.break</code> rozloží poddotazy v závorkách a těla CTE — <code>(SELECT …)</code>, <code>(WITH …)</code>, <code>(VALUES …)</code> — stejnými pravidly o úroveň hlouběji: <code>(</code> zůstane na řádku, tělo je pod ním a <code>)</code> dostane vlastní řádek. <code>never</code> je spojí na jeden řádek, <code>auto</code> otevře jen ty na řádku delším než <code>line_length</code>.`,
     sub_lbl_after: `Potom — clauses.break: always, subquery.break: always`,
     sub_lbl_after_open: `Potom — navíc paren_indent.open: own_line`,
-    sub_win_p: `<code>WINDOW název AS (…)</code> je samostatná klauzule (<code>clauses.window</code>, <code>content.window_list</code>) a s <code>content.wrap_expressions: wrap</code> dlouhé <code>OVER (…)</code> dá <code>PARTITION BY</code>, <code>ORDER BY</code> a rámec každé na řádek.`,
+    sub_win_p: `<code>WINDOW název AS (…)</code> je samostatná klauzule (<code>clauses.window</code>, <code>content.window_list</code>) a dlouhé <code>OVER (…)</code> dá <code>PARTITION BY</code>, <code>ORDER BY</code> a rámec každé na řádek.`,
     usage_lookup_h4: `Vyhledávání konfiguračního souboru`,
     usage_lookup_p: `
       pg_procrustes vyhledává <code>.pg_procrustes.yaml</code> od aktuálního adresáře směrem nahoru až ke kořeni systému souborů.
@@ -1875,7 +1872,7 @@ total := total + i;
     punct_h2: `Interpunkce &amp; mezery`,
 
     layout_h2: `Rozvržení`,
-    layout_p: `Sekce <code>layout</code> ovládá zalamování řádků na úrovni klauzulí a odsazení. Všechny režimy mají výchozí hodnotu <code>preserve</code>.`,
+    layout_p: `Sekce <code>layout</code> řídí zalomení řádků a odsazení. <code>mode: preserve</code> (výchozí) je ponechá, jak jsou, a použije jen pravidla mimo tuto sekci; <code>mode: format</code>, který používají šablony, spočítá rozložení jen ze SQL a voleb, takže příkaz dopadne stejně, ať byl napsán jakkoli. Volby níže fungují s <code>mode: format</code>; uvedené hodnoty jsou výchozí.`,
     layout_union_p: `Ovládá prázdné řádky kolem <code>UNION</code>, <code>UNION ALL</code>, <code>INTERSECT</code> a <code>EXCEPT</code>.`,
     layout_union_none: `Žádné prázdné řádky — množinové operátory na stejné úrovni jako okolní SELECTy`,
     layout_union_before: `Prázdný řádek před klíčovým slovem množinového operátoru`,
@@ -1890,7 +1887,6 @@ total := total + i;
     content_h2: `Zalamování obsahu`,
     content_p: `Ovládá, jak jsou rozvrženy položky <em>uvnitř</em> klauzule. SELECT a RETURNING se dělí na čárkách; podmínky WHERE, HAVING a JOIN se dělí na AND/OR (operátor je umístěn na začátek pokračujícího řádku).`,
     content_modes_h3: `Režimy zalomení`,
-    content_mode_preserve: `Zachovat tak, jak je napsáno (výchozí)`,
     content_mode_never: `Vždy sloučit na jeden řádek`,
     content_mode_always: `Vždy zalomit každou položku na vlastní řádek`,
     content_mode_auto: `Zalomit, když délka obsahu klauzule přesáhne <code>line_length</code>`,
@@ -1898,7 +1894,7 @@ total := total + i;
     content_firstitem_break: `První položka na novém odsazeném řádku (výchozí)`,
     content_firstitem_inline: `První položka zůstane na stejném řádku jako klíčové slovo klauzule`,
     content_insertcol_h3: `Seznam sloupců u INSERT`,
-    content_insertcol_p: `<code>insert_columns</code> ovládá seznam <code>(col1, col2, …)</code> za názvem tabulky v příkazech INSERT. Pro <code>always</code> dostane otevírací závorka vlastní řádek; pro <code>first_inline</code> zůstane první sloupec na řádku se závorkou.`,
+    content_insertcol_p: `<code>insert_columns</code> ovládá seznam <code>(col1, col2, …)</code> za názvem tabulky v příkazech INSERT. Pro <code>always</code> dostane otevírací závorka vlastní řádek; pro <code>first_item: inline</code> zůstane první sloupec na řádku se závorkou.`,
     content_with_h3: `Klauzule WITH`,
     content_with_p: `<code>with_list: always</code> umístí každou definici CTE na vlastní odsazený řádek:`,
 
@@ -1907,7 +1903,6 @@ total := total + i;
     casesql_never: `Sloučit <code>CASE…END</code> na jeden řádek`,
     casesql_always: `Každé WHEN / ELSE / END na vlastním řádku`,
     casesql_auto: `Rozbalit pouze když délka plochého CASE přesáhne <code>line_length</code>`,
-    casesql_preserve: `Zachovat tak, jak je napsáno`,
 
     plpgsql_h2: `Formátování PL/pgSQL`,
     plpgsql_p: `Těla funkcí a procedur v dollar-quoted syntaxi jsou formátována rekurzivně. Sekce <code>layout.dollar_quote.plpgsql</code> ovládá strukturu bloků.`,
@@ -1915,7 +1910,7 @@ total := total + i;
     plif_h2: `PL/pgSQL — bloky IF`,
 
     ploop_h2: `PL/pgSQL — bloky LOOP`,
-    ploop_p: `Pokrývá jednoduchý <code>LOOP</code>, <code>FOR i IN … LOOP</code>, <code>FOR rec IN SELECT … LOOP</code> a <code>WHILE cond LOOP</code>. Hlavička smyčky je zachována přesně tak, jak je napsána.`,
+    ploop_p: `Pokrývá jednoduchý <code>LOOP</code>, <code>FOR i IN … LOOP</code>, <code>FOR rec IN SELECT … LOOP</code> a <code>WHILE cond LOOP</code>. Příliš dlouhá hlavička smyčky se zalomí: dotaz z <code>FOR … IN dotaz</code> přijde pod ni.`,
 
     pcase_h2: `PL/pgSQL — příkazy CASE`,
     pcase_p: `Dvě nezávislé konfigurace: <code>simple</code> (přepínač podle hodnoty) a <code>searched</code> (přepínač podle podmínky).`,
@@ -2085,7 +2080,7 @@ total := total + i;
   nav_ddl: `Sentencias DDL`,
   lsp_ext_p: `En el repositorio hay extensiones propias para <strong>VS Code</strong> (<a href="https://github.com/heptau/pg_procrustes/tree/main/editors/vscode"><code>editors/vscode</code></a>) y <strong>Zed</strong> (<a href="https://github.com/heptau/pg_procrustes/tree/main/editors/zed"><code>editors/zed</code></a>); inician <code>pg_procrustes --lsp</code> y añaden los ajustes del editor (ruta del binario, configuración fija, trace). Todavía no están en ningún marketplace: compílalas desde el código fuente como indican sus README: <code>npm run package</code> y <code>code --install-extension</code> para VS Code, <em>zed: install dev extension</em> para Zed.`,
   ddl_h2: `Sentencias DDL`,
-  ddl_p: `<code>layout.ddl</code> da formato a las sentencias DDL más habituales. Cada opción acepta <code>preserve</code> (por defecto, dejar como está), <code>never</code> (una línea), <code>always</code> o <code>auto</code> (dividir solo cuando la sentencia supera <code>line_length</code>); una sentencia con un comentario <code>--</code> dentro se deja intacta.`,
+  ddl_p: `<code>layout.ddl</code> da formato a las sentencias DDL más habituales. Cada opción acepta <code>never</code> (una línea), <code>always</code> o <code>auto</code> (por defecto; dividir solo cuando la sentencia supera <code>line_length</code>).`,
   ddl_lbl_after: `Después — create_table.break: always, align: types, alter_table.break / constraints: always`,
   ddl_th_option: `Opción`,
   ddl_th_lays: `Qué distribuye`,
@@ -2105,10 +2100,10 @@ total := total + i;
   usage_flag_stdinpath: `Al leer de stdin: la ruta a la que pertenece el texto (no tiene que existir); la configuración se busca desde el directorio de ese archivo en lugar del directorio de trabajo`,
   usage_flag_lsp: `Se ejecuta como servidor de lenguaje (LSP por stdio): formato de documento y selección y errores de sintaxis como diagnósticos; la configuración se busca por documento`,
   sub_h2: `Subconsultas y ventanas`,
-  sub_p1: `<code>layout.subquery.break</code> dispone las subconsultas entre paréntesis y los cuerpos de CTE — <code>(SELECT …)</code>, <code>(WITH …)</code>, <code>(VALUES …)</code> — con las mismas reglas, un nivel más adentro: <code>(</code> se queda en su línea, el cuerpo va debajo y <code>)</code> ocupa su propia línea. <code>never</code> las une en una línea, <code>auto</code> abre solo las de líneas más largas que <code>line_length</code> y <code>preserve</code> (por defecto) las deja como están.`,
+  sub_p1: `<code>layout.subquery.break</code> dispone las subconsultas entre paréntesis y los cuerpos de CTE — <code>(SELECT …)</code>, <code>(WITH …)</code>, <code>(VALUES …)</code> — con las mismas reglas, un nivel más adentro: <code>(</code> se queda en su línea, el cuerpo va debajo y <code>)</code> ocupa su propia línea. <code>never</code> las une en una línea, <code>auto</code> abre solo las de líneas más largas que <code>line_length</code>.`,
   sub_lbl_after: `Después — clauses.break: always, subquery.break: always`,
   sub_lbl_after_open: `Después — además paren_indent.open: own_line`,
-  sub_win_p: `<code>WINDOW nombre AS (…)</code> es una cláusula propia (<code>clauses.window</code>, <code>content.window_list</code>) y, con <code>content.wrap_expressions: wrap</code>, un <code>OVER (…)</code> largo pone <code>PARTITION BY</code>, <code>ORDER BY</code> y el marco cada uno en una línea.`,
+  sub_win_p: `<code>WINDOW nombre AS (…)</code> es una cláusula propia (<code>clauses.window</code>, <code>content.window_list</code>) y un <code>OVER (…)</code> largo pone <code>PARTITION BY</code>, <code>ORDER BY</code> y el marco cada uno en una línea.`,
   usage_lookup_h4: `Búsqueda del archivo de configuración`,
   usage_lookup_p: `
       pg_procrustes busca <code>.pg_procrustes.yaml</code> empezando en el directorio actual y subiendo hasta la raíz del sistema de archivos.
@@ -2134,7 +2129,7 @@ total := total + i;
   punct_h2: `Puntuación &amp; espaciado`,
 
   layout_h2: `Diseño`,
-  layout_p: `La sección <code>layout</code> controla el salto de línea a nivel de cláusula y la indentación. Todos los modos tienen por defecto <code>preserve</code>.`,
+  layout_p: `La sección <code>layout</code> controla los saltos de línea y la sangría. <code>mode: preserve</code> (por defecto) los deja como están y aplica solo las reglas ajenas a esta sección; <code>mode: format</code>, que usan las plantillas, calcula la disposición solo a partir del SQL y las opciones, así que una sentencia queda igual se haya escrito como se haya escrito. Las opciones siguientes funcionan con <code>mode: format</code>; los valores mostrados son los predeterminados.`,
   layout_union_p: `Controla las líneas en blanco alrededor de <code>UNION</code>, <code>UNION ALL</code>, <code>INTERSECT</code> y <code>EXCEPT</code>.`,
   layout_union_none: `Sin líneas en blanco — los operadores de conjunto siguen el mismo flujo que los SELECT circundantes`,
   layout_union_before: `Línea en blanco antes de la palabra clave del operador de conjunto`,
@@ -2149,7 +2144,6 @@ total := total + i;
   content_h2: `Salto de línea de contenido`,
   content_p: `Controla cómo se disponen los elementos <em>dentro</em> de una cláusula. SELECT y RETURNING se dividen en las comas; las condiciones de WHERE, HAVING y JOIN se dividen en AND/OR (el operador se coloca al inicio de la línea de continuación).`,
   content_modes_h3: `Modos de salto de línea`,
-  content_mode_preserve: `Se deja tal como está escrito (por defecto)`,
   content_mode_never: `Siempre colapsa en una sola línea`,
   content_mode_always: `Siempre coloca cada elemento en su propia línea`,
   content_mode_auto: `Salta de línea cuando la longitud del contenido de la cláusula supera <code>line_length</code>`,
@@ -2157,7 +2151,7 @@ total := total + i;
   content_firstitem_break: `El primer elemento en una nueva línea indentada (por defecto)`,
   content_firstitem_inline: `El primer elemento permanece en la misma línea que la palabra clave de la cláusula`,
   content_insertcol_h3: `Lista de columnas de INSERT`,
-  content_insertcol_p: `<code>insert_columns</code> controla la lista <code>(col1, col2, …)</code> después del nombre de la tabla en las instrucciones INSERT. Con <code>always</code>, el paréntesis de apertura obtiene su propia línea; con <code>first_inline</code>, la primera columna permanece en la línea del paréntesis.`,
+  content_insertcol_p: `<code>insert_columns</code> controla la lista <code>(col1, col2, …)</code> después del nombre de la tabla en las instrucciones INSERT. Con <code>always</code>, el paréntesis de apertura obtiene su propia línea; con <code>first_item: inline</code>, la primera columna permanece en la línea del paréntesis.`,
   content_with_h3: `Cláusula WITH`,
   content_with_p: `<code>with_list: always</code> coloca cada definición de CTE en su propia línea indentada:`,
 
@@ -2166,7 +2160,6 @@ total := total + i;
   casesql_never: `Colapsa <code>CASE…END</code> en una sola línea`,
   casesql_always: `Cada WHEN / ELSE / END en su propia línea`,
   casesql_auto: `Se expande solo cuando la longitud del CASE sin formato supera <code>line_length</code>`,
-  casesql_preserve: `Se deja tal como está escrito`,
 
   plpgsql_h2: `Formateo de PL/pgSQL`,
   plpgsql_p: `Los cuerpos de funciones y procedimientos delimitados con dollar-quoting se formatean de forma recursiva. La sección <code>layout.dollar_quote.plpgsql</code> controla la estructura de los bloques.`,
@@ -2174,7 +2167,7 @@ total := total + i;
   plif_h2: `PL/pgSQL — bloques IF`,
 
   ploop_h2: `PL/pgSQL — bloques LOOP`,
-  ploop_p: `Cubre <code>LOOP</code> simple, <code>FOR i IN … LOOP</code>, <code>FOR rec IN SELECT … LOOP</code> y <code>WHILE cond LOOP</code>. La cabecera del bucle se conserva literalmente.`,
+  ploop_p: `Cubre <code>LOOP</code> simple, <code>FOR i IN … LOOP</code>, <code>FOR rec IN SELECT … LOOP</code> y <code>WHILE cond LOOP</code>. Una cabecera de bucle demasiado larga se divide: la consulta de <code>FOR … IN consulta</code> va debajo.`,
 
   pcase_h2: `PL/pgSQL — instrucciones CASE`,
   pcase_p: `Dos configuraciones independientes: <code>simple</code> (selección por valor) y <code>searched</code> (selección por condición).`,
@@ -2343,7 +2336,7 @@ total := total + i;
     nav_ddl: `DDL-Anweisungen`,
     lsp_ext_p: `Im Repository liegen eigene Erweiterungen für <strong>VS Code</strong> (<a href="https://github.com/heptau/pg_procrustes/tree/main/editors/vscode"><code>editors/vscode</code></a>) und <strong>Zed</strong> (<a href="https://github.com/heptau/pg_procrustes/tree/main/editors/zed"><code>editors/zed</code></a>); sie starten <code>pg_procrustes --lsp</code> und ergänzen die Einstellungen des Editors (Pfad zum Binary, feste Konfiguration, Trace). Sie sind noch in keinem Marktplatz — bauen Sie sie wie in ihren READMEs beschrieben aus dem Quellcode: <code>npm run package</code> und <code>code --install-extension</code> für VS Code, <em>zed: install dev extension</em> für Zed.`,
     ddl_h2: `DDL-Anweisungen`,
-    ddl_p: `<code>layout.ddl</code> gestaltet die gängigen DDL-Anweisungen. Jede Option akzeptiert <code>preserve</code> (Standard, unverändert lassen), <code>never</code> (eine Zeile), <code>always</code> oder <code>auto</code> (nur umbrechen, wenn die Anweisung länger als <code>line_length</code> ist); eine Anweisung mit einem <code>--</code>-Kommentar darin bleibt unangetastet.`,
+    ddl_p: `<code>layout.ddl</code> gestaltet die gängigen DDL-Anweisungen. Jede Option akzeptiert <code>never</code> (eine Zeile), <code>always</code> oder <code>auto</code> (Standard; nur umbrechen, wenn die Anweisung länger als <code>line_length</code> ist).`,
     ddl_lbl_after: `Danach — create_table.break: always, align: types, alter_table.break / constraints: always`,
     ddl_th_option: `Option`,
     ddl_th_lays: `Was umgebrochen wird`,
@@ -2363,10 +2356,10 @@ total := total + i;
     usage_flag_stdinpath: `Beim Lesen von stdin: der Pfad, zu dem der Text gehört (muss nicht existieren); die Konfiguration wird ab dem Verzeichnis dieser Datei statt ab dem Arbeitsverzeichnis gesucht`,
     usage_flag_lsp: `Läuft als Language Server (LSP über stdio): Dokument- und Bereichsformatierung sowie Syntaxfehler als Diagnosen; die Konfiguration wird pro Dokument gesucht`,
     sub_h2: `Unterabfragen &amp; Fenster`,
-    sub_p1: `<code>layout.subquery.break</code> legt Unterabfragen in Klammern und CTE-Rümpfe — <code>(SELECT …)</code>, <code>(WITH …)</code>, <code>(VALUES …)</code> — mit denselben Regeln eine Ebene tiefer aus: <code>(</code> bleibt in seiner Zeile, der Rumpf steht darunter, <code>)</code> bekommt eine eigene Zeile. <code>never</code> fügt sie in einer Zeile zusammen, <code>auto</code> öffnet nur Zeilen, die länger als <code>line_length</code> sind, <code>preserve</code> (Standard) lässt sie unverändert.`,
+    sub_p1: `<code>layout.subquery.break</code> legt Unterabfragen in Klammern und CTE-Rümpfe — <code>(SELECT …)</code>, <code>(WITH …)</code>, <code>(VALUES …)</code> — mit denselben Regeln eine Ebene tiefer aus: <code>(</code> bleibt in seiner Zeile, der Rumpf steht darunter, <code>)</code> bekommt eine eigene Zeile. <code>never</code> fügt sie in einer Zeile zusammen, <code>auto</code> öffnet nur Zeilen, die länger als <code>line_length</code> sind.`,
     sub_lbl_after: `Danach — clauses.break: always, subquery.break: always`,
     sub_lbl_after_open: `Danach — zusätzlich paren_indent.open: own_line`,
-    sub_win_p: `<code>WINDOW name AS (…)</code> ist eine eigene Klausel (<code>clauses.window</code>, <code>content.window_list</code>) und mit <code>content.wrap_expressions: wrap</code> setzt ein langes <code>OVER (…)</code> <code>PARTITION BY</code>, <code>ORDER BY</code> und den Rahmen je auf eine Zeile.`,
+    sub_win_p: `<code>WINDOW name AS (…)</code> ist eine eigene Klausel (<code>clauses.window</code>, <code>content.window_list</code>) und setzt ein langes <code>OVER (…)</code> <code>PARTITION BY</code>, <code>ORDER BY</code> und den Rahmen je auf eine Zeile.`,
     usage_lookup_h4: `Suche nach der Konfigurationsdatei`,
     usage_lookup_p: `
       pg_procrustes sucht nach <code>.pg_procrustes.yaml</code>, beginnend im aktuellen Verzeichnis und aufsteigend bis zur Wurzel des Dateisystems.
@@ -2392,7 +2385,7 @@ total := total + i;
     punct_h2: `Zeichensetzung &amp; Abstände`,
 
     layout_h2: `Layout`,
-    layout_p: `Der Abschnitt <code>layout</code> steuert Zeilenumbrüche auf Klauselebene und die Einrückung. Alle Modi haben standardmäßig den Wert <code>preserve</code>.`,
+    layout_p: `Der Abschnitt <code>layout</code> steuert Zeilenumbrüche und Einrückung. <code>mode: preserve</code> (Standard) lässt sie wie geschrieben und wendet nur die Regeln außerhalb dieses Abschnitts an; <code>mode: format</code>, das die Vorlagen verwenden, berechnet das Layout allein aus dem SQL und den Optionen, sodass eine Anweisung immer gleich aussieht, egal wie sie getippt wurde. Die folgenden Optionen wirken mit <code>mode: format</code>; gezeigt sind ihre Standardwerte.`,
     layout_union_p: `Steuert Leerzeilen um <code>UNION</code>, <code>UNION ALL</code>, <code>INTERSECT</code> und <code>EXCEPT</code>.`,
     layout_union_none: `Keine Leerzeilen — Mengenoperatoren im selben Fluss wie die umgebenden SELECTs`,
     layout_union_before: `Leerzeile vor dem Schlüsselwort des Mengenoperators`,
@@ -2407,7 +2400,6 @@ total := total + i;
     content_h2: `Inhaltsumbruch`,
     content_p: `Steuert, wie Elemente <em>innerhalb</em> einer Klausel angeordnet werden. SELECT und RETURNING werden an Kommas getrennt; Bedingungen in WHERE, HAVING und JOIN werden an AND/OR getrennt (der Operator wird an den Anfang der Folgezeile gesetzt).`,
     content_modes_h3: `Umbruchmodi`,
-    content_mode_preserve: `Bleibt wie geschrieben (Standard)`,
     content_mode_never: `Immer auf eine Zeile zusammenfassen`,
     content_mode_always: `Jedes Element immer auf eine eigene Zeile umbrechen`,
     content_mode_auto: `Umbrechen, wenn die Länge des Klauselinhalts <code>line_length</code> überschreitet`,
@@ -2415,7 +2407,7 @@ total := total + i;
     content_firstitem_break: `Erstes Element auf einer neuen, eingerückten Zeile (Standard)`,
     content_firstitem_inline: `Erstes Element bleibt auf der gleichen Zeile wie das Klausel-Schlüsselwort`,
     content_insertcol_h3: `INSERT-Spaltenliste`,
-    content_insertcol_p: `<code>insert_columns</code> steuert die Liste <code>(col1, col2, …)</code> nach dem Tabellennamen in INSERT-Anweisungen. Bei <code>always</code> erhält die öffnende Klammer eine eigene Zeile; bei <code>first_inline</code> bleibt die erste Spalte auf der Klammerzeile.`,
+    content_insertcol_p: `<code>insert_columns</code> steuert die Liste <code>(col1, col2, …)</code> nach dem Tabellennamen in INSERT-Anweisungen. Bei <code>always</code> erhält die öffnende Klammer eine eigene Zeile; bei <code>first_item: inline</code> bleibt die erste Spalte auf der Klammerzeile.`,
     content_with_h3: `WITH-Klausel`,
     content_with_p: `<code>with_list: always</code> setzt jede CTE-Definition auf eine eigene, eingerückte Zeile:`,
 
@@ -2424,7 +2416,6 @@ total := total + i;
     casesql_never: `<code>CASE…END</code> auf eine einzige Zeile zusammenfassen`,
     casesql_always: `Jedes WHEN / ELSE / END auf eigener Zeile`,
     casesql_auto: `Nur erweitern, wenn die Länge des flachen CASE <code>line_length</code> überschreitet`,
-    casesql_preserve: `Bleibt wie geschrieben`,
 
     plpgsql_h2: `PL/pgSQL-Formatierung`,
     plpgsql_p: `Dollar-quoted Funktions- und Prozedurrümpfe werden rekursiv formatiert. Der Abschnitt <code>layout.dollar_quote.plpgsql</code> steuert die Blockstruktur.`,
@@ -2432,7 +2423,7 @@ total := total + i;
     plif_h2: `PL/pgSQL — IF-Blöcke`,
 
     ploop_h2: `PL/pgSQL — LOOP-Blöcke`,
-    ploop_p: `Deckt einfaches <code>LOOP</code>, <code>FOR i IN … LOOP</code>, <code>FOR rec IN SELECT … LOOP</code> und <code>WHILE cond LOOP</code> ab. Der Schleifenkopf wird unverändert übernommen.`,
+    ploop_p: `Deckt einfaches <code>LOOP</code>, <code>FOR i IN … LOOP</code>, <code>FOR rec IN SELECT … LOOP</code> und <code>WHILE cond LOOP</code> ab. Ein zu langer Schleifenkopf wird umbrochen: die Abfrage von <code>FOR … IN Abfrage</code> steht darunter.`,
 
     pcase_h2: `PL/pgSQL — CASE-Anweisungen`,
     pcase_p: `Zwei unabhängige Konfigurationen: <code>simple</code> (Wertauswahl) und <code>searched</code> (Bedingungsauswahl).`,
@@ -2601,7 +2592,7 @@ total := total + i;
     nav_ddl: `Instructions DDL`,
     lsp_ext_p: `Des extensions dédiées pour <strong>VS Code</strong> (<a href="https://github.com/heptau/pg_procrustes/tree/main/editors/vscode"><code>editors/vscode</code></a>) et <strong>Zed</strong> (<a href="https://github.com/heptau/pg_procrustes/tree/main/editors/zed"><code>editors/zed</code></a>) se trouvent dans le dépôt ; elles lancent <code>pg_procrustes --lsp</code> et ajoutent les réglages de l'éditeur (chemin du binaire, configuration fixe, trace). Elles ne sont pas encore sur une place de marché — compilez-les depuis les sources comme décrit dans leurs README : <code>npm run package</code> puis <code>code --install-extension</code> pour VS Code, <em>zed: install dev extension</em> pour Zed.`,
     ddl_h2: `Instructions DDL`,
-    ddl_p: `<code>layout.ddl</code> met en forme les instructions DDL courantes. Chaque option accepte <code>preserve</code> (par défaut, laisser tel quel), <code>never</code> (une seule ligne), <code>always</code> ou <code>auto</code> (couper seulement si l'instruction dépasse <code>line_length</code>) ; une instruction contenant un commentaire <code>--</code> est laissée intacte.`,
+    ddl_p: `<code>layout.ddl</code> met en forme les instructions DDL courantes. Chaque option accepte <code>never</code> (une seule ligne), <code>always</code> ou <code>auto</code> (par défaut ; couper seulement si l'instruction dépasse <code>line_length</code>).`,
     ddl_lbl_after: `Après — create_table.break: always, align: types, alter_table.break / constraints: always`,
     ddl_th_option: `Option`,
     ddl_th_lays: `Ce qui est mis en forme`,
@@ -2621,10 +2612,10 @@ total := total + i;
     usage_flag_stdinpath: `En lecture sur stdin : le chemin auquel appartient le texte (il n'a pas besoin d'exister) ; la configuration est cherchée depuis le répertoire de ce fichier plutôt que depuis le répertoire de travail`,
     usage_flag_lsp: `S'exécute comme serveur de langage (LSP via stdio) : formatage du document et de la sélection, erreurs de syntaxe en diagnostics ; la configuration est cherchée par document`,
     sub_h2: `Sous-requêtes &amp; fenêtres`,
-    sub_p1: `<code>layout.subquery.break</code> met en forme les sous-requêtes entre parenthèses et les corps de CTE — <code>(SELECT …)</code>, <code>(WITH …)</code>, <code>(VALUES …)</code> — avec les mêmes règles, un niveau plus bas : <code>(</code> reste sur sa ligne, le corps vient en dessous et <code>)</code> a sa propre ligne. <code>never</code> les regroupe sur une ligne, <code>auto</code> n’ouvre que celles d’une ligne plus longue que <code>line_length</code>, <code>preserve</code> (par défaut) les laisse telles quelles.`,
+    sub_p1: `<code>layout.subquery.break</code> met en forme les sous-requêtes entre parenthèses et les corps de CTE — <code>(SELECT …)</code>, <code>(WITH …)</code>, <code>(VALUES …)</code> — avec les mêmes règles, un niveau plus bas : <code>(</code> reste sur sa ligne, le corps vient en dessous et <code>)</code> a sa propre ligne. <code>never</code> les regroupe sur une ligne, <code>auto</code> n’ouvre que celles d’une ligne plus longue que <code>line_length</code>.`,
     sub_lbl_after: `Après — clauses.break: always, subquery.break: always`,
     sub_lbl_after_open: `Après — avec en plus paren_indent.open: own_line`,
-    sub_win_p: `<code>WINDOW nom AS (…)</code> est une clause à part entière (<code>clauses.window</code>, <code>content.window_list</code>) et, avec <code>content.wrap_expressions: wrap</code>, un long <code>OVER (…)</code> place <code>PARTITION BY</code>, <code>ORDER BY</code> et le cadre chacun sur une ligne.`,
+    sub_win_p: `<code>WINDOW nom AS (…)</code> est une clause à part entière (<code>clauses.window</code>, <code>content.window_list</code>) et un long <code>OVER (…)</code> place <code>PARTITION BY</code>, <code>ORDER BY</code> et le cadre chacun sur une ligne.`,
     usage_lookup_h4: `Recherche du fichier de configuration`,
     usage_lookup_p: `
       pg_procrustes recherche <code>.pg_procrustes.yaml</code> en partant du répertoire courant et en remontant jusqu'à la racine du système de fichiers.
@@ -2650,7 +2641,7 @@ total := total + i;
     punct_h2: `Ponctuation &amp; espacement`,
 
     layout_h2: `Mise en page`,
-    layout_p: `La section <code>layout</code> contrôle le saut de ligne au niveau des clauses et l'indentation. Tous les modes ont pour valeur par défaut <code>preserve</code>.`,
+    layout_p: `La section <code>layout</code> contrôle les retours à la ligne et l'indentation. <code>mode: preserve</code> (par défaut) les garde tels quels et n'applique que les règles hors de cette section ; <code>mode: format</code>, utilisé par les modèles, calcule la mise en page à partir du SQL et des options seuls : une instruction ressort identique quelle que soit la façon dont elle a été saisie. Les options ci-dessous agissent avec <code>mode: format</code> ; les valeurs affichées sont leurs valeurs par défaut.`,
     layout_union_p: `Contrôle les lignes vides autour de <code>UNION</code>, <code>UNION ALL</code>, <code>INTERSECT</code>, et <code>EXCEPT</code>.`,
     layout_union_none: `Aucune ligne vide — les opérateurs ensemblistes suivent le même enchaînement que les SELECT environnants`,
     layout_union_before: `Ligne vide avant le mot-clé de l'opérateur ensembliste`,
@@ -2665,7 +2656,6 @@ total := total + i;
     content_h2: `Saut de ligne du contenu`,
     content_p: `Contrôle la disposition des éléments <em>à l'intérieur</em> d'une clause. SELECT et RETURNING se découpent aux virgules ; les conditions WHERE, HAVING et JOIN se découpent sur AND/OR (l'opérateur est placé au début de la ligne de continuation).`,
     content_modes_h3: `Modes de saut de ligne`,
-    content_mode_preserve: `Laisser tel qu'écrit (par défaut)`,
     content_mode_never: `Toujours fusionner sur une seule ligne`,
     content_mode_always: `Toujours faire sauter chaque élément sur sa propre ligne`,
     content_mode_auto: `Sauter la ligne lorsque la longueur du contenu de la clause dépasse <code>line_length</code>`,
@@ -2673,7 +2663,7 @@ total := total + i;
     content_firstitem_break: `Premier élément sur une nouvelle ligne indentée (par défaut)`,
     content_firstitem_inline: `Le premier élément reste sur la même ligne que le mot-clé de la clause`,
     content_insertcol_h3: `Liste de colonnes INSERT`,
-    content_insertcol_p: `<code>insert_columns</code> contrôle la liste <code>(col1, col2, …)</code> après le nom de la table dans les instructions INSERT. Pour <code>always</code>, la parenthèse ouvrante obtient sa propre ligne ; pour <code>first_inline</code>, la première colonne reste sur la ligne de la parenthèse.`,
+    content_insertcol_p: `<code>insert_columns</code> contrôle la liste <code>(col1, col2, …)</code> après le nom de la table dans les instructions INSERT. Pour <code>always</code>, la parenthèse ouvrante obtient sa propre ligne ; pour <code>first_item: inline</code>, la première colonne reste sur la ligne de la parenthèse.`,
     content_with_h3: `Clause WITH`,
     content_with_p: `<code>with_list: always</code> place chaque définition de CTE sur sa propre ligne indentée :`,
 
@@ -2682,7 +2672,6 @@ total := total + i;
     casesql_never: `Fusionner <code>CASE…END</code> sur une seule ligne`,
     casesql_always: `Chaque WHEN / ELSE / END sur sa propre ligne`,
     casesql_auto: `Développer uniquement lorsque la longueur du CASE à plat dépasse <code>line_length</code>`,
-    casesql_preserve: `Laisser tel qu'écrit`,
 
     plpgsql_h2: `Formatage PL/pgSQL`,
     plpgsql_p: `Les corps de fonctions et procédures entre guillemets dollar sont formatés de manière récursive. La section <code>layout.dollar_quote.plpgsql</code> contrôle la structure des blocs.`,
@@ -2690,7 +2679,7 @@ total := total + i;
     plif_h2: `PL/pgSQL — blocs IF`,
 
     ploop_h2: `PL/pgSQL — blocs LOOP`,
-    ploop_p: `Couvre les <code>LOOP</code> simples, <code>FOR i IN … LOOP</code>, <code>FOR rec IN SELECT … LOOP</code>, et <code>WHILE cond LOOP</code>. L'en-tête de la boucle est conservé tel quel.`,
+    ploop_p: `Couvre les <code>LOOP</code> simples, <code>FOR i IN … LOOP</code>, <code>FOR rec IN SELECT … LOOP</code>, et <code>WHILE cond LOOP</code>. Un en-tête de boucle trop long est coupé : la requête de <code>FOR … IN requête</code> vient en dessous.`,
 
     pcase_h2: `PL/pgSQL — instructions CASE`,
     pcase_p: `Deux configurations indépendantes : <code>simple</code> (aiguillage par valeur) et <code>searched</code> (aiguillage par condition).`,
@@ -2859,7 +2848,7 @@ total := total + i;
     nav_ddl: `Instruções DDL`,
     lsp_ext_p: `No repositório há extensões dedicadas para <strong>VS Code</strong> (<a href="https://github.com/heptau/pg_procrustes/tree/main/editors/vscode"><code>editors/vscode</code></a>) e <strong>Zed</strong> (<a href="https://github.com/heptau/pg_procrustes/tree/main/editors/zed"><code>editors/zed</code></a>); elas iniciam <code>pg_procrustes --lsp</code> e adicionam as configurações do editor (caminho do binário, configuração fixa, trace). Ainda não estão em nenhum marketplace — compile-as a partir do código-fonte conforme os README delas: <code>npm run package</code> e <code>code --install-extension</code> para o VS Code, <em>zed: install dev extension</em> para o Zed.`,
     ddl_h2: `Instruções DDL`,
-    ddl_p: `<code>layout.ddl</code> formata as instruções DDL mais comuns. Cada opção aceita <code>preserve</code> (padrão, manter como está), <code>never</code> (uma linha), <code>always</code> ou <code>auto</code> (quebrar só quando a instrução for maior que <code>line_length</code>); uma instrução com um comentário <code>--</code> dentro é deixada intacta.`,
+    ddl_p: `<code>layout.ddl</code> formata as instruções DDL mais comuns. Cada opção aceita <code>never</code> (uma linha), <code>always</code> ou <code>auto</code> (padrão; quebrar só quando a instrução for maior que <code>line_length</code>).`,
     ddl_lbl_after: `Depois — create_table.break: always, align: types, alter_table.break / constraints: always`,
     ddl_th_option: `Opção`,
     ddl_th_lays: `O que distribui`,
@@ -2879,10 +2868,10 @@ total := total + i;
     usage_flag_stdinpath: `Ao ler de stdin: o caminho a que o texto pertence (não precisa existir); a configuração é procurada a partir do diretório desse arquivo em vez do diretório de trabalho`,
     usage_flag_lsp: `Executa como servidor de linguagem (LSP via stdio): formatação de documento e seleção e erros de sintaxe como diagnósticos; a configuração é procurada por documento`,
     sub_h2: `Subconsultas e janelas`,
-    sub_p1: `<code>layout.subquery.break</code> organiza as subconsultas entre parênteses e os corpos de CTE — <code>(SELECT …)</code>, <code>(WITH …)</code>, <code>(VALUES …)</code> — com as mesmas regras, um nível mais fundo: <code>(</code> fica na sua linha, o corpo vai abaixo e <code>)</code> ganha uma linha própria. <code>never</code> junta-as numa linha, <code>auto</code> abre apenas as de linhas mais longas que <code>line_length</code> e <code>preserve</code> (padrão) deixa-as como estão.`,
+    sub_p1: `<code>layout.subquery.break</code> organiza as subconsultas entre parênteses e os corpos de CTE — <code>(SELECT …)</code>, <code>(WITH …)</code>, <code>(VALUES …)</code> — com as mesmas regras, um nível mais fundo: <code>(</code> fica na sua linha, o corpo vai abaixo e <code>)</code> ganha uma linha própria. <code>never</code> junta-as numa linha, <code>auto</code> abre apenas as de linhas mais longas que <code>line_length</code>.`,
     sub_lbl_after: `Depois — clauses.break: always, subquery.break: always`,
     sub_lbl_after_open: `Depois — além disso paren_indent.open: own_line`,
-    sub_win_p: `<code>WINDOW nome AS (…)</code> é uma cláusula própria (<code>clauses.window</code>, <code>content.window_list</code>) e, com <code>content.wrap_expressions: wrap</code>, um <code>OVER (…)</code> longo coloca <code>PARTITION BY</code>, <code>ORDER BY</code> e o frame cada um numa linha.`,
+    sub_win_p: `<code>WINDOW nome AS (…)</code> é uma cláusula própria (<code>clauses.window</code>, <code>content.window_list</code>) e um <code>OVER (…)</code> longo coloca <code>PARTITION BY</code>, <code>ORDER BY</code> e o frame cada um numa linha.`,
     usage_lookup_h4: `Localização do arquivo de configuração`,
     usage_lookup_p: `
       O pg_procrustes procura o <code>.pg_procrustes.yaml</code> a partir do diretório atual, subindo até a raiz do sistema de arquivos.
@@ -2908,7 +2897,7 @@ total := total + i;
     punct_h2: `Pontuação &amp; espaçamento`,
 
     layout_h2: `Layout`,
-    layout_p: `A seção <code>layout</code> controla a quebra de linhas e a indentação em nível de cláusula. Todos os modos têm como padrão <code>preserve</code>.`,
+    layout_p: `A seção <code>layout</code> controla as quebras de linha e a indentação. <code>mode: preserve</code> (padrão) mantém-nas como estão e aplica só as regras fora desta seção; <code>mode: format</code>, usado pelos modelos, calcula o layout apenas a partir do SQL e das opções, por isso uma instrução fica igual, seja como for que tenha sido escrita. As opções abaixo funcionam com <code>mode: format</code>; os valores mostrados são os padrões.`,
     layout_union_p: `Controla as linhas em branco em torno de <code>UNION</code>, <code>UNION ALL</code>, <code>INTERSECT</code> e <code>EXCEPT</code>.`,
     layout_union_none: `Sem linhas em branco — operadores de conjunto no mesmo fluxo dos SELECTs ao redor`,
     layout_union_before: `Linha em branco antes da palavra-chave do operador de conjunto`,
@@ -2923,7 +2912,6 @@ total := total + i;
     content_h2: `Quebra de conteúdo`,
     content_p: `Controla como os itens <em>dentro</em> de uma cláusula são organizados. SELECT e RETURNING dividem nas vírgulas; as condições de WHERE, HAVING e JOIN dividem em AND/OR (o operador é colocado no início da linha de continuação).`,
     content_modes_h3: `Modos de quebra`,
-    content_mode_preserve: `Mantém como está escrito (padrão)`,
     content_mode_never: `Sempre junta numa única linha`,
     content_mode_always: `Sempre quebra cada item em sua própria linha`,
     content_mode_auto: `Quebra quando o comprimento do conteúdo da cláusula ultrapassa <code>line_length</code>`,
@@ -2931,7 +2919,7 @@ total := total + i;
     content_firstitem_break: `Primeiro item numa nova linha indentada (padrão)`,
     content_firstitem_inline: `O primeiro item permanece na mesma linha que a palavra-chave da cláusula`,
     content_insertcol_h3: `Lista de colunas do INSERT`,
-    content_insertcol_p: `<code>insert_columns</code> controla a lista <code>(col1, col2, …)</code> depois do nome da tabela em instruções INSERT. Para <code>always</code>, o parêntese de abertura fica em sua própria linha; para <code>first_inline</code>, a primeira coluna permanece na linha do parêntese.`,
+    content_insertcol_p: `<code>insert_columns</code> controla a lista <code>(col1, col2, …)</code> depois do nome da tabela em instruções INSERT. Para <code>always</code>, o parêntese de abertura fica em sua própria linha; para <code>first_item: inline</code>, a primeira coluna permanece na linha do parêntese.`,
     content_with_h3: `Cláusula WITH`,
     content_with_p: `<code>with_list: always</code> coloca cada definição de CTE em sua própria linha indentada:`,
 
@@ -2940,7 +2928,6 @@ total := total + i;
     casesql_never: `Junta o <code>CASE…END</code> numa única linha`,
     casesql_always: `Cada WHEN / ELSE / END em sua própria linha`,
     casesql_auto: `Expande apenas quando o comprimento do CASE completo ultrapassa <code>line_length</code>`,
-    casesql_preserve: `Mantém como está escrito`,
 
     plpgsql_h2: `Formatação de PL/pgSQL`,
     plpgsql_p: `Os corpos de funções e procedimentos delimitados por dollar-quote são formatados recursivamente. A seção <code>layout.dollar_quote.plpgsql</code> controla a estrutura dos blocos.`,
@@ -2948,7 +2935,7 @@ total := total + i;
     plif_h2: `PL/pgSQL — blocos IF`,
 
     ploop_h2: `PL/pgSQL — blocos LOOP`,
-    ploop_p: `Abrange o <code>LOOP</code> simples, <code>FOR i IN … LOOP</code>, <code>FOR rec IN SELECT … LOOP</code> e <code>WHILE cond LOOP</code>. O cabeçalho do loop é mantido exatamente como está.`,
+    ploop_p: `Abrange o <code>LOOP</code> simples, <code>FOR i IN … LOOP</code>, <code>FOR rec IN SELECT … LOOP</code> e <code>WHILE cond LOOP</code>. Um cabeçalho de loop longo demais é quebrado: a consulta de <code>FOR … IN consulta</code> vai abaixo.`,
 
     pcase_h2: `PL/pgSQL — instruções CASE`,
     pcase_p: `Duas configurações independentes: <code>simple</code> (seleção por valor) e <code>searched</code> (seleção por condição).`,
@@ -3117,7 +3104,7 @@ total := total + i;
   nav_ddl: `Istruzioni DDL`,
   lsp_ext_p: `Nel repository ci sono estensioni dedicate per <strong>VS Code</strong> (<a href="https://github.com/heptau/pg_procrustes/tree/main/editors/vscode"><code>editors/vscode</code></a>) e <strong>Zed</strong> (<a href="https://github.com/heptau/pg_procrustes/tree/main/editors/zed"><code>editors/zed</code></a>); avviano <code>pg_procrustes --lsp</code> e aggiungono le impostazioni dell'editor (percorso del binario, configurazione fissa, trace). Non sono ancora su alcun marketplace — compilale dai sorgenti come descritto nei loro README: <code>npm run package</code> e <code>code --install-extension</code> per VS Code, <em>zed: install dev extension</em> per Zed.`,
   ddl_h2: `Istruzioni DDL`,
-  ddl_p: `<code>layout.ddl</code> dispone le istruzioni DDL più comuni. Ogni opzione accetta <code>preserve</code> (predefinito, lascia com'è), <code>never</code> (una riga), <code>always</code> o <code>auto</code> (va a capo solo quando l'istruzione supera <code>line_length</code>); un'istruzione con un commento <code>--</code> al suo interno viene lasciata intatta.`,
+  ddl_p: `<code>layout.ddl</code> dispone le istruzioni DDL più comuni. Ogni opzione accetta <code>never</code> (una riga), <code>always</code> o <code>auto</code> (predefinito; va a capo solo quando l'istruzione supera <code>line_length</code>).`,
   ddl_lbl_after: `Dopo — create_table.break: always, align: types, alter_table.break / constraints: always`,
   ddl_th_option: `Opzione`,
   ddl_th_lays: `Cosa dispone`,
@@ -3137,10 +3124,10 @@ total := total + i;
   usage_flag_stdinpath: `Leggendo da stdin: il percorso a cui appartiene il testo (non deve esistere); la configurazione viene cercata a partire dalla directory di quel file anziché dalla directory di lavoro`,
   usage_flag_lsp: `Si avvia come language server (LSP via stdio): formattazione di documento e selezione ed errori di sintassi come diagnostica; la configurazione viene cercata per documento`,
   sub_h2: `Sottoquery e finestre`,
-  sub_p1: `<code>layout.subquery.break</code> dispone le sottoquery tra parentesi e i corpi dei CTE — <code>(SELECT …)</code>, <code>(WITH …)</code>, <code>(VALUES …)</code> — con le stesse regole, un livello più in basso: <code>(</code> resta sulla sua riga, il corpo va sotto e <code>)</code> ha una riga propria. <code>never</code> le unisce su una riga, <code>auto</code> apre solo quelle su una riga più lunga di <code>line_length</code>, <code>preserve</code> (predefinito) le lascia com’erano.`,
+  sub_p1: `<code>layout.subquery.break</code> dispone le sottoquery tra parentesi e i corpi dei CTE — <code>(SELECT …)</code>, <code>(WITH …)</code>, <code>(VALUES …)</code> — con le stesse regole, un livello più in basso: <code>(</code> resta sulla sua riga, il corpo va sotto e <code>)</code> ha una riga propria. <code>never</code> le unisce su una riga, <code>auto</code> apre solo quelle su una riga più lunga di <code>line_length</code>.`,
   sub_lbl_after: `Dopo — clauses.break: always, subquery.break: always`,
   sub_lbl_after_open: `Dopo — in più paren_indent.open: own_line`,
-  sub_win_p: `<code>WINDOW nome AS (…)</code> è una clausola a sé (<code>clauses.window</code>, <code>content.window_list</code>) e, con <code>content.wrap_expressions: wrap</code>, un lungo <code>OVER (…)</code> mette <code>PARTITION BY</code>, <code>ORDER BY</code> e il frame ciascuno su una riga.`,
+  sub_win_p: `<code>WINDOW nome AS (…)</code> è una clausola a sé (<code>clauses.window</code>, <code>content.window_list</code>) e un lungo <code>OVER (…)</code> mette <code>PARTITION BY</code>, <code>ORDER BY</code> e il frame ciascuno su una riga.`,
   usage_lookup_h4: `Ricerca del file di configurazione`,
   usage_lookup_p: `
     pg_procrustes cerca <code>.pg_procrustes.yaml</code> a partire dalla directory corrente risalendo fino alla radice del filesystem.
@@ -3166,7 +3153,7 @@ total := total + i;
   punct_h2: `Punteggiatura &amp; spaziatura`,
 
   layout_h2: `Layout`,
-  layout_p: `La sezione <code>layout</code> controlla l'interruzione di riga a livello di clausola e l'indentazione. Tutte le modalità hanno come valore predefinito <code>preserve</code>.`,
+  layout_p: `La sezione <code>layout</code> controlla interruzioni di riga e rientri. <code>mode: preserve</code> (predefinito) li lascia come scritti e applica solo le regole esterne a questa sezione; <code>mode: format</code>, usato dai modelli, calcola il layout solo dall'SQL e dalle opzioni, quindi un'istruzione risulta uguale comunque sia stata scritta. Le opzioni seguenti valgono con <code>mode: format</code>; i valori mostrati sono quelli predefiniti.`,
   layout_union_p: `Controlla le righe vuote attorno a <code>UNION</code>, <code>UNION ALL</code>, <code>INTERSECT</code> ed <code>EXCEPT</code>.`,
   layout_union_none: `Nessuna riga vuota — gli operatori d'insieme seguono lo stesso flusso dei SELECT circostanti`,
   layout_union_before: `Riga vuota prima della parola chiave dell'operatore d'insieme`,
@@ -3181,7 +3168,6 @@ total := total + i;
   content_h2: `Interruzione del contenuto`,
   content_p: `Controlla come vengono disposti gli elementi <em>all'interno</em> di una clausola. SELECT e RETURNING si dividono sulle virgole; le condizioni WHERE, HAVING e JOIN si dividono su AND/OR (l'operatore viene posizionato all'inizio della riga di continuazione).`,
   content_modes_h3: `Modalità di interruzione`,
-  content_mode_preserve: `Lascia come scritto (predefinito)`,
   content_mode_never: `Comprimi sempre su una riga`,
   content_mode_always: `Interrompi sempre ogni elemento sulla propria riga`,
   content_mode_auto: `Interrompi quando la lunghezza del contenuto della clausola supera <code>line_length</code>`,
@@ -3189,7 +3175,7 @@ total := total + i;
   content_firstitem_break: `Primo elemento su una nuova riga indentata (predefinito)`,
   content_firstitem_inline: `Il primo elemento resta sulla stessa riga della parola chiave della clausola`,
   content_insertcol_h3: `Elenco colonne INSERT`,
-  content_insertcol_p: `<code>insert_columns</code> controlla l'elenco <code>(col1, col2, …)</code> dopo il nome della tabella nelle istruzioni INSERT. Per <code>always</code> la parentesi di apertura ottiene una riga propria; per <code>first_inline</code> la prima colonna resta sulla riga della parentesi.`,
+  content_insertcol_p: `<code>insert_columns</code> controlla l'elenco <code>(col1, col2, …)</code> dopo il nome della tabella nelle istruzioni INSERT. Per <code>always</code> la parentesi di apertura ottiene una riga propria; per <code>first_item: inline</code> la prima colonna resta sulla riga della parentesi.`,
   content_with_h3: `Clausola WITH`,
   content_with_p: `<code>with_list: always</code> pone ogni definizione CTE sulla propria riga indentata:`,
 
@@ -3198,7 +3184,6 @@ total := total + i;
   casesql_never: `Comprimi <code>CASE…END</code> su una singola riga`,
   casesql_always: `Ogni WHEN / ELSE / END sulla propria riga`,
   casesql_auto: `Espandi solo quando la lunghezza del CASE appiattito supera <code>line_length</code>`,
-  casesql_preserve: `Lascia come scritto`,
 
   plpgsql_h2: `Formattazione PL/pgSQL`,
   plpgsql_p: `I corpi di funzioni e procedure con dollar-quoting vengono formattati in modo ricorsivo. La sezione <code>layout.dollar_quote.plpgsql</code> controlla la struttura dei blocchi.`,
@@ -3206,7 +3191,7 @@ total := total + i;
   plif_h2: `PL/pgSQL — blocchi IF`,
 
   ploop_h2: `PL/pgSQL — blocchi LOOP`,
-  ploop_p: `Copre i semplici <code>LOOP</code>, <code>FOR i IN … LOOP</code>, <code>FOR rec IN SELECT … LOOP</code> e <code>WHILE cond LOOP</code>. L'intestazione del ciclo viene preservata testualmente.`,
+  ploop_p: `Copre i semplici <code>LOOP</code>, <code>FOR i IN … LOOP</code>, <code>FOR rec IN SELECT … LOOP</code> e <code>WHILE cond LOOP</code>. Un'intestazione di ciclo troppo lunga viene spezzata: la query di <code>FOR … IN query</code> va sotto.`,
 
   pcase_h2: `PL/pgSQL — istruzioni CASE`,
   pcase_p: `Due configurazioni indipendenti: <code>simple</code> (switch su valore) e <code>searched</code> (switch su condizione).`,

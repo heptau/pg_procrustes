@@ -3,12 +3,7 @@
 
 -- Subquery in FROM.
 SELECT s.id, s.total
-FROM (
-   SELECT id, sum(unit_price * qty) AS total
-   FROM orders
-   WHERE status = 'paid'
-   GROUP BY id
-) AS s
+FROM (SELECT id, sum(unit_price * qty) AS total FROM orders WHERE status = 'paid' GROUP BY id) AS s
 WHERE s.total > 100;
 
 -- JOIN with subquery.
@@ -23,27 +18,22 @@ JOIN (
 ) AS sub ON sub.user_id = u.id;
 
 -- IN with subquery.
-DELETE FROM sessions
-WHERE user_id IN (
-   SELECT id FROM users WHERE is_banned = TRUE
-);
+DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE is_banned = TRUE);
 
 -- CREATE TABLE with column list.
 CREATE TABLE account_balances (
-   id          bigint       NOT NULL,
-   account_id  bigint       NOT NULL,
-   currency    character varying(3)   NOT NULL,
-   amount      numeric      NOT NULL DEFAULT 0,
-   updated_at  timestamp with time zone  NOT NULL DEFAULT now(),
+   id bigint NOT NULL,
+   account_id bigint NOT NULL,
+   currency character varying(3) NOT NULL,
+   amount numeric NOT NULL DEFAULT 0,
+   updated_at timestamp with time zone NOT NULL DEFAULT now(),
    CONSTRAINT pk_account_balances PRIMARY KEY (id),
    CONSTRAINT fk_account FOREIGN KEY (account_id) REFERENCES accounts (id)
 );
 
 -- PL/pgSQL function: dollar-quoted body must not be re-indented.
-CREATE OR REPLACE FUNCTION add_nums(a integer, b integer)
-RETURNS integer
-LANGUAGE plpgsql AS $$
+CREATE OR REPLACE FUNCTION add_nums(a integer, b integer) RETURNS integer LANGUAGE plpgsql AS $$
 BEGIN
-RETURN a + b;
+   RETURN a + b;
 END;
 $$;

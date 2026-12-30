@@ -32,7 +32,7 @@ operator_spacing: normalize
 paren_spacing: remove
 quoted_identifiers: remove_safe
 comma_spacing: normalize
-layout: {indent: {size: 3}}
+layout: {mode: preserve, indent: {size: 3}}
 `
 
 func mergeMaps(dst, src map[string]any) {
@@ -97,5 +97,40 @@ func TestEmptyConfigIsNoop(t *testing.T) {
 		if got != string(src) {
 			t.Errorf("%s: empty config changed the input\n--- got ---\n%s", f, got)
 		}
+	}
+}
+
+// defaultLayout is the layout section of an empty config.
+func defaultLayout() config.LayoutConfig {
+	c, err := config.Load("")
+	if err != nil {
+		panic(err)
+	}
+	return c.Layout
+}
+
+// formatLayout turns the layout on, with what Load does for the options that cannot be preserve then.
+func formatLayout(c *config.Config) {
+	c.Layout.Mode = config.LayoutFormat
+	if c.TrailingWhitespace == config.TrailingWSPreserve {
+		c.TrailingWhitespace = config.TrailingWSStrip
+	}
+	if c.StatementBreak == config.StatementBreakPreserve {
+		c.StatementBreak = config.StatementBreakAlways
+	}
+	if c.InlineSpacing == config.InlineSpacingPreserve {
+		c.InlineSpacing = config.InlineSpacingNormalize
+	}
+	if c.ParenSpacing == config.ParenSpacingPreserve {
+		c.ParenSpacing = config.ParenSpacingRemove
+	}
+	if c.CommaSpacing == config.CommaSpacingPreserve {
+		c.CommaSpacing = config.CommaSpacingNormalize
+	}
+	if c.CastSpacing == config.CastSpacingPreserve {
+		c.CastSpacing = config.CastSpacingRemove
+	}
+	if c.Comments.AlignTrailing == config.CommentAlignPreserve {
+		c.Comments.AlignTrailing = config.CommentAlignNone
 	}
 }

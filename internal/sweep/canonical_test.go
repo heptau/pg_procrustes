@@ -12,9 +12,9 @@ import (
 	"github.com/heptau/pg_procrustes/internal/sweep"
 )
 
-// The canonical engine computes the layout from the SQL alone: the same statement typed with other
+// layout.mode: format computes the layout from the SQL alone: the same statement typed with other
 // line breaks and blanks comes out the same, and a single pass is enough.
-func TestCanonicalIgnoresInputLayout(t *testing.T) {
+func TestFormatIgnoresInputLayout(t *testing.T) {
 	var cfgs []*config.Config
 	for _, name := range []string{"ai", "modern", "postgresql"} {
 		c, err := config.Load("../../templates/" + name + ".yaml")

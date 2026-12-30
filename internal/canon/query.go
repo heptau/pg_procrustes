@@ -234,7 +234,7 @@ func pick[T ~string](own, parent, def T) T {
 	if own == "" {
 		own = parent
 	}
-	if own == "" || own == "preserve" {
+	if own == "" {
 		return def
 	}
 	return own
@@ -297,7 +297,7 @@ func (p *printer) contentRule(k kind) (config.BreakMode, config.AlignMode, confi
 	case kHaving:
 		r = c.HavingConds
 	case kJoin:
-		r = c.JoinOn
+		r = config.ContentRule{Break: c.JoinOn.Break, Align: c.JoinOn.Align}
 	case kMergeOn:
 		r = c.MergeOn
 	case kGroupBy:
@@ -543,7 +543,7 @@ func (p *printer) join(c clause, hang string) {
 		p.expr(c.kw, c.to)
 		return
 	}
-	mode, _, first := p.contentRule(kJoin)
+	mode, _, _ := p.contentRule(kJoin)
 	fits := p.fits(c.kw, c.to, 0)
 	conds := p.splitLogic(on+1, c.to)
 	pos := p.cfg.Content.JoinOnPosition
@@ -562,7 +562,6 @@ func (p *printer) join(c clause, hang string) {
 		p.nl(hang)
 	}
 	p.emit(on)
-	_ = first // (the first condition always follows ON)
 	if len(conds) > 1 && (mode == config.BreakAlways || mode == config.BreakAuto && !fits && !p.fits(on+1, c.to, 0)) {
 		p.conds(conds, hang)
 		return
@@ -576,13 +575,26 @@ func (p *printer) insert(c clause) {
 	for open < c.to && p.match[open] < 0 {
 		open++
 	}
-	mode, _, _ := p.contentRule(kInsert)
-	if open >= c.to || !(mode == config.BreakAlways || mode == config.BreakAuto && !p.fits(c.kw, c.to, 0)) {
+	mode, _, first := p.contentRule(kInsert)
+	if open >= c.to || p.isQuery(open+1) || !(mode == config.BreakAlways || mode == config.BreakAuto && !p.fits(c.kw, c.to, 0)) {
 		p.expr(c.kw, c.to)
 		return
 	}
 	p.run(c.kw, open)
-	p.parenList(open, p.match[open], p.base)
+	if first == config.FirstItemInline {
+		ind := p.base
+		p.emit(open)
+		if items := p.splitCommas(open+1, p.match[open]); len(items) > 1 {
+			p.list(items, ind+p.unit, false)
+			p.nlLead(ind, ind+p.unit)
+		} else {
+			p.expr(open+1, p.match[open])
+		}
+		p.emit(p.match[open])
+		p.base = ind
+	} else {
+		p.parenList(open, p.match[open], p.base)
+	}
 	p.expr(p.match[open]+1, c.to)
 }
 
@@ -615,7 +627,7 @@ func (p *printer) mergeWhen(c clause, ind string) {
 	fits := p.fits(c.kw, c.to, 0)
 	p.condition(c.kw, then, ind+p.unit, 5)
 	p.emit(then)
-	if mode == config.BreakAlways || (mode == config.BreakAuto || mode == config.BreakPreserve || mode == "") && !fits {
+	if mode == config.BreakAlways || (mode == config.BreakAuto || mode == "") && !fits {
 		p.nl(ind + p.unit)
 	}
 	p.expr(then+1, c.to)

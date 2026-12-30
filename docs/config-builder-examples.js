@@ -331,33 +331,27 @@ window.CB_EXAMPLES = {
  },
  "layout.case.break": {
   "": {
-   "t": "select case when status = 'active' then 1 when status = 'pending' then 2 else 0 end as s from t;\n\nselect case\n   when x = 1 then 'a'\n   else 'b'\nend from t;"
+   "t": "select case when status = 'active' then 1 when status = 'pending' then 2 else 0 end as s from t;\n\nselect case when x = 1 then 'a' else 'b' end from t;"
   },
   "always": {
-   "t": "select case\n  when status = 'active' then 1\n  when status = 'pending' then 2\n  else 0\nend as s from t;\n\nselect case\n  when x = 1 then 'a'\n  else 'b'\nend from t;"
+   "t": "select case\n  when status = 'active' then 1\n  when status = 'pending' then 2\n  else 0\nend as s\nfrom t;\n\nselect case\n  when x = 1 then 'a'\n  else 'b'\nend\nfrom t;"
   },
   "auto": {
    "t": "select case when status = 'active' then 1 when status = 'pending' then 2 else 0 end as s from t;\n\nselect case when x = 1 then 'a' else 'b' end from t;"
   },
   "never": {
    "t": "select case when status = 'active' then 1 when status = 'pending' then 2 else 0 end as s from t;\n\nselect case when x = 1 then 'a' else 'b' end from t;"
-  },
-  "preserve": {
-   "t": "select case when status = 'active' then 1 when status = 'pending' then 2 else 0 end as s from t;\n\nselect case\n   when x = 1 then 'a'\n   else 'b'\nend from t;"
   }
  },
  "layout.case.indent": {
   "": {
-   "t": "select case\n  when x = 1 then 'a'\n  else 'b'\nend from t;"
+   "t": "select case\n  when x = 1 then 'a'\n  else 'b'\nend\nfrom t;"
   },
   "indent": {
-   "t": "select case\n  when x = 1 then 'a'\n  else 'b'\nend from t;"
+   "t": "select case\n  when x = 1 then 'a'\n  else 'b'\nend\nfrom t;"
   },
   "none": {
-   "t": "select case\nwhen x = 1 then 'a'\nelse 'b'\nend from t;"
-  },
-  "preserve": {
-   "t": "select case\n  when x = 1 then 'a'\n  else 'b'\nend from t;"
+   "t": "select case\nwhen x = 1 then 'a'\nelse 'b'\nend\nfrom t;"
   }
  },
  "layout.clauses.align": {
@@ -376,7 +370,7 @@ window.CB_EXAMPLES = {
  },
  "layout.clauses.break": {
   "": {
-   "t": "select id, name from users where active = true order by name;"
+   "t": "select id, name\nfrom users\nwhere active = true\norder by name;"
   },
   "always": {
    "t": "select id, name\nfrom users\nwhere active = true\norder by name;"
@@ -385,9 +379,6 @@ window.CB_EXAMPLES = {
    "t": "select id, name\nfrom users\nwhere active = true\norder by name;"
   },
   "never": {
-   "t": "select id, name from users where active = true order by name;"
-  },
-  "preserve": {
    "t": "select id, name from users where active = true order by name;"
   }
  },
@@ -403,60 +394,48 @@ window.CB_EXAMPLES = {
   },
   "never": {
    "t": "select id, name from users\nwhere active = true;"
-  },
-  "preserve": {
-   "t": "select id, name from users\nwhere active = true;"
   }
  },
  "layout.clauses.group_by.break": {
   "": {
-   "t": "select dept, count(*)\nfrom employees\ngroup by dept;"
+   "t": "select\n  dept,\n  count(*)\nfrom employees\ngroup by dept;"
   },
   "always": {
-   "t": "select dept, count(*)\nfrom employees\ngroup by dept;"
+   "t": "select\n  dept,\n  count(*)\nfrom employees\ngroup by dept;"
   },
   "auto": {
-   "t": "select dept, count(*)\nfrom employees\ngroup by dept;"
+   "t": "select\n  dept,\n  count(*)\nfrom employees\ngroup by dept;"
   },
   "never": {
-   "t": "select dept, count(*)\nfrom employees group by dept;"
-  },
-  "preserve": {
-   "t": "select dept, count(*)\nfrom employees group by dept;"
+   "t": "select\n  dept,\n  count(*)\nfrom employees group by dept;"
   }
  },
  "layout.clauses.having.break": {
   "": {
-   "t": "select dept, count(*) as cnt\nfrom employees\ngroup by dept\nhaving count(*) \u003e 5;"
+   "t": "select\n  dept,\n  count(*) as cnt\nfrom employees\ngroup by dept\nhaving count(*) \u003e 5;"
   },
   "always": {
-   "t": "select dept, count(*) as cnt\nfrom employees\ngroup by dept\nhaving count(*) \u003e 5;"
+   "t": "select\n  dept,\n  count(*) as cnt\nfrom employees\ngroup by dept\nhaving count(*) \u003e 5;"
   },
   "auto": {
-   "t": "select dept, count(*) as cnt\nfrom employees\ngroup by dept\nhaving count(*) \u003e 5;"
+   "t": "select\n  dept,\n  count(*) as cnt\nfrom employees\ngroup by dept\nhaving count(*) \u003e 5;"
   },
   "never": {
-   "t": "select dept, count(*) as cnt\nfrom employees\ngroup by dept having count(*) \u003e 5;"
-  },
-  "preserve": {
-   "t": "select dept, count(*) as cnt\nfrom employees\ngroup by dept having count(*) \u003e 5;"
+   "t": "select\n  dept,\n  count(*) as cnt\nfrom employees\ngroup by dept having count(*) \u003e 5;"
   }
  },
  "layout.clauses.join.break": {
   "": {
-   "t": "select u.id, o.total\nfrom users as u\njoin orders as o on o.user_id = u.id\nleft join products as p on p.id = o.product_id;"
+   "t": "select u.id, o.total\nfrom users as u\njoin orders as o\n  on o.user_id = u.id\nleft join products as p\n  on p.id = o.product_id;"
   },
   "always": {
-   "t": "select u.id, o.total\nfrom users as u\njoin orders as o on o.user_id = u.id\nleft join products as p on p.id = o.product_id;"
+   "t": "select u.id, o.total\nfrom users as u\njoin orders as o\n  on o.user_id = u.id\nleft join products as p\n  on p.id = o.product_id;"
   },
   "auto": {
-   "t": "select u.id, o.total\nfrom users as u\njoin orders as o on o.user_id = u.id\nleft join products as p on p.id = o.product_id;"
+   "t": "select u.id, o.total\nfrom users as u\njoin orders as o\n  on o.user_id = u.id\nleft join products as p\n  on p.id = o.product_id;"
   },
   "never": {
-   "t": "select u.id, o.total\nfrom users as u join orders as o on o.user_id = u.id left join products as p on p.id = o.product_id;"
-  },
-  "preserve": {
-   "t": "select u.id, o.total\nfrom users as u join orders as o on o.user_id = u.id left join products as p on p.id = o.product_id;"
+   "t": "select u.id, o.total\nfrom users as u join orders as o\n  on o.user_id = u.id left join products as p\n  on p.id = o.product_id;"
   }
  },
  "layout.clauses.limit.break": {
@@ -471,26 +450,20 @@ window.CB_EXAMPLES = {
   },
   "never": {
    "t": "select id\nfrom users\norder by name limit 10;"
-  },
-  "preserve": {
-   "t": "select id\nfrom users\norder by name limit 10;"
   }
  },
  "layout.clauses.merge_on.break": {
   "": {
-   "t": "merge into t\nusing s\non t.id = s.id and t.ok\nwhen matched then delete;"
+   "t": "merge into t\nusing s\non\n  t.id = s.id\n  and t.ok\nwhen matched then\n  delete;"
   },
   "always": {
-   "t": "merge into t\nusing s\non t.id = s.id and t.ok\nwhen matched then delete;"
+   "t": "merge into t\nusing s\non\n  t.id = s.id\n  and t.ok\nwhen matched then\n  delete;"
   },
   "auto": {
-   "t": "merge into t\nusing s\non t.id = s.id and t.ok\nwhen matched then delete;"
+   "t": "merge into t\nusing s\non\n  t.id = s.id\n  and t.ok\nwhen matched then\n  delete;"
   },
   "never": {
-   "t": "merge into t\nusing s on t.id = s.id and t.ok\nwhen matched then delete;"
-  },
-  "preserve": {
-   "t": "merge into t\nusing s on t.id = s.id and t.ok\nwhen matched then delete;"
+   "t": "merge into t\nusing s on\n  t.id = s.id\n  and t.ok\nwhen matched then\n  delete;"
   }
  },
  "layout.clauses.offset.break": {
@@ -505,346 +478,281 @@ window.CB_EXAMPLES = {
   },
   "never": {
    "t": "select id\nfrom users\norder by name\nlimit 10 offset 20;"
-  },
-  "preserve": {
-   "t": "select id\nfrom users\norder by name\nlimit 10 offset 20;"
   }
  },
  "layout.clauses.on_conflict.break": {
   "": {
-   "t": "insert into products (id, name, price)\nvalues (1, 'Widget', 9.99)\non conflict (id) do update\nset price = excluded.price;"
+   "t": "insert into products (\n  id,\n  name,\n  price\n)\nvalues (\n  1,\n  'Widget',\n  9.99\n)\non conflict (id) do update\nset price = excluded.price;"
   },
   "always": {
-   "t": "insert into products (id, name, price)\nvalues (1, 'Widget', 9.99)\non conflict (id) do update\nset price = excluded.price;"
+   "t": "insert into products (\n  id,\n  name,\n  price\n)\nvalues (\n  1,\n  'Widget',\n  9.99\n)\non conflict (id) do update\nset price = excluded.price;"
   },
   "auto": {
-   "t": "insert into products (id, name, price)\nvalues (1, 'Widget', 9.99)\non conflict (id) do update\nset price = excluded.price;"
+   "t": "insert into products (\n  id,\n  name,\n  price\n)\nvalues (\n  1,\n  'Widget',\n  9.99\n)\non conflict (id) do update\nset price = excluded.price;"
   },
   "never": {
-   "t": "insert into products (id, name, price)\nvalues (1, 'Widget', 9.99) on conflict (id) do update\nset price = excluded.price;"
-  },
-  "preserve": {
-   "t": "insert into products (id, name, price)\nvalues (1, 'Widget', 9.99) on conflict (id) do update\nset price = excluded.price;"
+   "t": "insert into products (\n  id,\n  name,\n  price\n)\nvalues (\n  1,\n  'Widget',\n  9.99\n) on conflict (id) do update\nset price = excluded.price;"
   }
  },
  "layout.clauses.order_by.break": {
   "": {
-   "t": "select id, name\nfrom users\norder by name, created_at desc;"
+   "t": "select id, name\nfrom users\norder by\n  name,\n  created_at desc;"
   },
   "always": {
-   "t": "select id, name\nfrom users\norder by name, created_at desc;"
+   "t": "select id, name\nfrom users\norder by\n  name,\n  created_at desc;"
   },
   "auto": {
-   "t": "select id, name\nfrom users\norder by name, created_at desc;"
+   "t": "select id, name\nfrom users\norder by\n  name,\n  created_at desc;"
   },
   "never": {
-   "t": "select id, name\nfrom users order by name, created_at desc;"
-  },
-  "preserve": {
-   "t": "select id, name\nfrom users order by name, created_at desc;"
+   "t": "select id, name\nfrom users order by\n  name,\n  created_at desc;"
   }
  },
  "layout.clauses.returning.break": {
   "": {
-   "t": "insert into users (name)\nvalues ('Alice')\nreturning id, name, created_at;"
+   "t": "insert into users (\n  name\n)\nvalues ('Alice')\nreturning\n  id,\n  name,\n  created_at;"
   },
   "always": {
-   "t": "insert into users (name)\nvalues ('Alice')\nreturning id, name, created_at;"
+   "t": "insert into users (\n  name\n)\nvalues ('Alice')\nreturning\n  id,\n  name,\n  created_at;"
   },
   "auto": {
-   "t": "insert into users (name)\nvalues ('Alice')\nreturning id, name, created_at;"
+   "t": "insert into users (\n  name\n)\nvalues ('Alice')\nreturning\n  id,\n  name,\n  created_at;"
   },
   "never": {
-   "t": "insert into users (name)\nvalues ('Alice') returning id, name, created_at;"
-  },
-  "preserve": {
-   "t": "insert into users (name)\nvalues ('Alice') returning id, name, created_at;"
+   "t": "insert into users (\n  name\n)\nvalues ('Alice') returning\n  id,\n  name,\n  created_at;"
   }
  },
  "layout.clauses.set.break": {
   "": {
-   "t": "update users\nset name = 'Bob', email = 'bob@example.com'\nwhere id = 1;"
+   "t": "update users\nset\n  name = 'Bob',\n  email = 'bob@example.com'\nwhere id = 1;"
   },
   "always": {
-   "t": "update users\nset name = 'Bob', email = 'bob@example.com'\nwhere id = 1;"
+   "t": "update users\nset\n  name = 'Bob',\n  email = 'bob@example.com'\nwhere id = 1;"
   },
   "auto": {
-   "t": "update users\nset name = 'Bob', email = 'bob@example.com'\nwhere id = 1;"
+   "t": "update users\nset\n  name = 'Bob',\n  email = 'bob@example.com'\nwhere id = 1;"
   },
   "never": {
-   "t": "update users set name = 'Bob', email = 'bob@example.com'\nwhere id = 1;"
-  },
-  "preserve": {
-   "t": "update users set name = 'Bob', email = 'bob@example.com'\nwhere id = 1;"
+   "t": "update users set\n  name = 'Bob',\n  email = 'bob@example.com'\nwhere id = 1;"
   }
  },
  "layout.clauses.values.break": {
   "": {
-   "t": "insert into users (name, email)\nvalues ('Alice', 'alice@example.com')\nreturning id;"
+   "t": "insert into users (\n  name,\n  email\n)\nvalues (\n  'Alice',\n  'alice@example.com'\n)\nreturning id;"
   },
   "always": {
-   "t": "insert into users (name, email)\nvalues ('Alice', 'alice@example.com')\nreturning id;"
+   "t": "insert into users (\n  name,\n  email\n)\nvalues (\n  'Alice',\n  'alice@example.com'\n)\nreturning id;"
   },
   "auto": {
-   "t": "insert into users (name, email)\nvalues ('Alice', 'alice@example.com')\nreturning id;"
+   "t": "insert into users (\n  name,\n  email\n)\nvalues (\n  'Alice',\n  'alice@example.com'\n)\nreturning id;"
   },
   "never": {
-   "t": "insert into users (name, email) values ('Alice', 'alice@example.com')\nreturning id;"
-  },
-  "preserve": {
-   "t": "insert into users (name, email) values ('Alice', 'alice@example.com')\nreturning id;"
+   "t": "insert into users (\n  name,\n  email\n) values (\n  'Alice',\n  'alice@example.com'\n)\nreturning id;"
   }
  },
  "layout.clauses.when.break": {
   "": {
-   "t": "merge into t\nusing s\non t.id = s.id\nwhen matched then update set a = s.a\nwhen not matched then insert (id) values (s.id);"
+   "t": "merge into t\nusing s\non t.id = s.id\nwhen matched then\n  update set a = s.a\nwhen not matched then\n  insert (id) values (s.id);"
   },
   "always": {
-   "t": "merge into t\nusing s\non t.id = s.id\nwhen matched then update set a = s.a\nwhen not matched then insert (id) values (s.id);"
+   "t": "merge into t\nusing s\non t.id = s.id\nwhen matched then\n  update set a = s.a\nwhen not matched then\n  insert (id) values (s.id);"
   },
   "auto": {
-   "t": "merge into t\nusing s\non t.id = s.id\nwhen matched then update set a = s.a\nwhen not matched then insert (id) values (s.id);"
+   "t": "merge into t\nusing s\non t.id = s.id\nwhen matched then\n  update set a = s.a\nwhen not matched then\n  insert (id) values (s.id);"
   },
   "never": {
-   "t": "merge into t\nusing s\non t.id = s.id when matched then update set a = s.a when not matched then insert (id) values (s.id);"
-  },
-  "preserve": {
-   "t": "merge into t\nusing s\non t.id = s.id when matched then update set a = s.a when not matched then insert (id) values (s.id);"
+   "t": "merge into t\nusing s\non t.id = s.id when matched then\n  update set a = s.a when not matched then\n  insert (id) values (s.id);"
   }
  },
  "layout.clauses.where.break": {
   "": {
-   "t": "select id\nfrom users\nwhere active = true and role = 'admin';"
+   "t": "select id\nfrom users\nwhere\n  active = true\n  and role = 'admin';"
   },
   "always": {
-   "t": "select id\nfrom users\nwhere active = true and role = 'admin';"
+   "t": "select id\nfrom users\nwhere\n  active = true\n  and role = 'admin';"
   },
   "auto": {
-   "t": "select id\nfrom users\nwhere active = true and role = 'admin';"
+   "t": "select id\nfrom users\nwhere\n  active = true\n  and role = 'admin';"
   },
   "never": {
-   "t": "select id\nfrom users where active = true and role = 'admin';"
-  },
-  "preserve": {
-   "t": "select id\nfrom users where active = true and role = 'admin';"
+   "t": "select id\nfrom users where\n  active = true\n  and role = 'admin';"
   }
  },
  "layout.clauses.window.break": {
   "": {
-   "t": "select sum(x) over w, avg(x) over v\nfrom t\nwindow w as (partition by a order by b), v as (partition by c);"
+   "t": "select sum(x) over w, avg(x) over v\nfrom t\nwindow\n  w as (partition by a order by b),\n  v as (partition by c);"
   },
   "always": {
-   "t": "select sum(x) over w, avg(x) over v\nfrom t\nwindow w as (partition by a order by b), v as (partition by c);"
+   "t": "select sum(x) over w, avg(x) over v\nfrom t\nwindow\n  w as (partition by a order by b),\n  v as (partition by c);"
   },
   "auto": {
-   "t": "select sum(x) over w, avg(x) over v\nfrom t\nwindow w as (partition by a order by b), v as (partition by c);"
+   "t": "select sum(x) over w, avg(x) over v\nfrom t\nwindow\n  w as (partition by a order by b),\n  v as (partition by c);"
   },
   "never": {
-   "t": "select sum(x) over w, avg(x) over v\nfrom t window w as (partition by a order by b), v as (partition by c);"
-  },
-  "preserve": {
-   "t": "select sum(x) over w, avg(x) over v\nfrom t window w as (partition by a order by b), v as (partition by c);"
+   "t": "select sum(x) over w, avg(x) over v\nfrom t window\n  w as (partition by a order by b),\n  v as (partition by c);"
   }
  },
  "layout.content.align": {
   "": {
-   "t": "select\nid,\nname\nfrom\n  t;\n\nselect\n  id,\n  name\nfrom\n  u;"
+   "t": "select\n  id,\n  name from\n  t;\n\nselect\n  id,\n  name from\n  u;"
   },
   "indent": {
-   "t": "select\n  id,\n  name\nfrom\n  t;\n\nselect\n  id,\n  name\nfrom\n  u;"
-  },
-  "preserve": {
-   "t": "select\nid,\nname\nfrom\n  t;\n\nselect\n  id,\n  name\nfrom\n  u;"
+   "t": "select\n  id,\n  name from\n  t;\n\nselect\n  id,\n  name from\n  u;"
   },
   "same": {
-   "t": "select\nid,\nname\nfrom\nt;\n\nselect\nid,\nname\nfrom\nu;"
+   "t": "select\nid,\nname from\n  t;\n\nselect\nid,\nname from\n  u;"
   }
  },
  "layout.content.align_aliases": {
   "": {
-   "t": "select\n  id,\n  long_column_name   as x,\n  count(*)           as c\nfrom\n  t;\n\nselect\n  id,\n  long_column_name as x,\n  count(*) as c\nfrom\n  u;"
+   "t": "select\n  id,\n  long_column_name as x,\n  count(*) as c from\n  t;\n\nselect\n  id,\n  long_column_name as x,\n  count(*) as c from\n  u;"
   },
   "align": {
-   "t": "select\n  id,\n  long_column_name as x,\n  count(*)         as c\nfrom\n  t;\n\nselect\n  id,\n  long_column_name as x,\n  count(*)         as c\nfrom\n  u;"
+   "t": "select\n  id,\n  long_column_name as x,\n  count(*)         as c from\n  t;\n\nselect\n  id,\n  long_column_name as x,\n  count(*)         as c from\n  u;"
   },
   "none": {
-   "t": "select\n  id,\n  long_column_name as x,\n  count(*) as c\nfrom\n  t;\n\nselect\n  id,\n  long_column_name as x,\n  count(*) as c\nfrom\n  u;"
-  },
-  "preserve": {
-   "t": "select\n  id,\n  long_column_name   as x,\n  count(*)           as c\nfrom\n  t;\n\nselect\n  id,\n  long_column_name as x,\n  count(*) as c\nfrom\n  u;"
+   "t": "select\n  id,\n  long_column_name as x,\n  count(*) as c from\n  t;\n\nselect\n  id,\n  long_column_name as x,\n  count(*) as c from\n  u;"
   }
  },
  "layout.content.align_set": {
   "": {
-   "t": "update\n  t\nset\n  a         = 1,\n  long_name = 2;\n\nupdate\n  u\nset\n  a = 1,\n  long_name = 2;"
+   "t": "update t set\n  a = 1,\n  long_name = 2;\n\nupdate u set\n  a = 1,\n  long_name = 2;"
   },
   "align": {
-   "t": "update\n  t\nset\n  a         = 1,\n  long_name = 2;\n\nupdate\n  u\nset\n  a         = 1,\n  long_name = 2;"
+   "t": "update t set\n  a         = 1,\n  long_name = 2;\n\nupdate u set\n  a         = 1,\n  long_name = 2;"
   },
   "none": {
-   "t": "update\n  t\nset\n  a = 1,\n  long_name = 2;\n\nupdate\n  u\nset\n  a = 1,\n  long_name = 2;"
-  },
-  "preserve": {
-   "t": "update\n  t\nset\n  a         = 1,\n  long_name = 2;\n\nupdate\n  u\nset\n  a = 1,\n  long_name = 2;"
+   "t": "update t set\n  a = 1,\n  long_name = 2;\n\nupdate u set\n  a = 1,\n  long_name = 2;"
   }
  },
  "layout.content.break": {
   "": {
-   "t": "select id, name, email\nfrom users;\n\nselect id, name, email\nfrom users;"
+   "t": "select id, name, email from users;\n\nselect id, name, email from users;"
   },
   "always": {
-   "t": "select\n  id,\n  name,\n  email\nfrom\n  users;\n\nselect\n  id,\n  name,\n  email\nfrom\n  users;"
+   "t": "select\n  id,\n  name,\n  email from\n  users;\n\nselect\n  id,\n  name,\n  email from\n  users;"
   },
   "auto": {
-   "t": "select id, name, email\nfrom users;\n\nselect id, name, email\nfrom users;"
+   "t": "select id, name, email from users;\n\nselect id, name, email from users;"
   },
   "never": {
-   "t": "select id, name, email\nfrom users;\n\nselect id, name, email\nfrom users;"
-  },
-  "preserve": {
-   "t": "select id, name, email\nfrom users;\n\nselect id, name, email\nfrom users;"
+   "t": "select id, name, email from users;\n\nselect id, name, email from users;"
   }
  },
  "layout.content.comma_position": {
   "": {
-   "t": "select\n  a\n, b\n, c\nfrom\n  t;\n\nselect\n  x,\n  y,\n  z\nfrom\n  u;"
+   "t": "select\n  a,\n  b,\n  c from\n  t;\n\nselect\n  x,\n  y,\n  z from\n  u;"
   },
   "end": {
-   "t": "select\n  a,\n  b,\n  c\nfrom\n  t;\n\nselect\n  x,\n  y,\n  z\nfrom\n  u;"
-  },
-  "preserve": {
-   "t": "select\n  a\n, b\n, c\nfrom\n  t;\n\nselect\n  x,\n  y,\n  z\nfrom\n  u;"
+   "t": "select\n  a,\n  b,\n  c from\n  t;\n\nselect\n  x,\n  y,\n  z from\n  u;"
   },
   "start": {
-   "t": "select\n  a\n, b\n, c\nfrom\n  t;\n\nselect\n  x\n, y\n, z\nfrom\n  u;"
+   "t": "select\n  a\n, b\n, c from\n  t;\n\nselect\n  x\n, y\n, z from\n  u;"
   }
  },
  "layout.content.first_item": {
   "": {
-   "t": "select\n  id,\n  name,\n  email\nfrom\n  users\nwhere\n  active = true\n  and role = 'admin';"
+   "t": "select\n  id,\n  name,\n  email from\n  users where\n  active = true\n  and role = 'admin';"
   },
   "break": {
-   "t": "select\n  id,\n  name,\n  email\nfrom\n  users\nwhere\n  active = true\n  and role = 'admin';"
+   "t": "select\n  id,\n  name,\n  email from\n  users where\n  active = true\n  and role = 'admin';"
   },
   "inline": {
-   "t": "select id,\n  name,\n  email\nfrom users\nwhere active = true\n  and role = 'admin';"
+   "t": "select id,\n  name,\n  email from users where active = true\n  and role = 'admin';"
   }
  },
  "layout.content.group_list.break": {
   "": {
-   "t": "select 1\nfrom t\ngroup by department, year, quarter;\n\nselect 1\nfrom t\ngroup by department, year, quarter;"
+   "t": "select 1 from t group by department, year, quarter;\n\nselect 1 from t group by department, year, quarter;"
   },
   "always": {
-   "t": "select 1\nfrom t\ngroup by\n  department,\n  year,\n  quarter;\n\nselect 1\nfrom t\ngroup by\n  department,\n  year,\n  quarter;"
+   "t": "select 1 from t group by\n  department,\n  year,\n  quarter;\n\nselect 1 from t group by\n  department,\n  year,\n  quarter;"
   },
   "auto": {
-   "t": "select 1\nfrom t\ngroup by department, year, quarter;\n\nselect 1\nfrom t\ngroup by department, year, quarter;"
+   "t": "select 1 from t group by department, year, quarter;\n\nselect 1 from t group by department, year, quarter;"
   },
   "never": {
-   "t": "select 1\nfrom t\ngroup by department, year, quarter;\n\nselect 1\nfrom t\ngroup by department, year, quarter;"
-  },
-  "preserve": {
-   "t": "select 1\nfrom t\ngroup by department, year, quarter;\n\nselect 1\nfrom t\ngroup by department, year, quarter;"
+   "t": "select 1 from t group by department, year, quarter;\n\nselect 1 from t group by department, year, quarter;"
   }
  },
  "layout.content.group_list.first_item": {
   "": {
-   "t": "select 1\nfrom t\ngroup by\n  department,\n  year,\n  quarter;"
+   "t": "select 1 from t group by\n  department,\n  year,\n  quarter;"
   },
   "break": {
-   "t": "select 1\nfrom t\ngroup by\n  department,\n  year,\n  quarter;"
+   "t": "select 1 from t group by\n  department,\n  year,\n  quarter;"
   },
   "inline": {
-   "t": "select 1\nfrom t\ngroup by department,\n  year,\n  quarter;"
+   "t": "select 1 from t group by department,\n  year,\n  quarter;"
   }
  },
  "layout.content.having_conds.break": {
   "": {
-   "t": "select dept\nfrom t\ngroup by dept\nhaving count(*) \u003e 5 and avg(salary) \u003e 50000;\n\nselect dept\nfrom t\ngroup by dept\nhaving count(*) \u003e 5 and avg(salary) \u003e 50000;"
+   "t": "select dept from t group by dept having count(*) \u003e 5 and avg(salary) \u003e 50000;\n\nselect dept from t group by dept having count(*) \u003e 5 and avg(salary) \u003e 50000;"
   },
   "always": {
-   "t": "select dept\nfrom t\ngroup by dept\nhaving\n  count(*) \u003e 5\n  and avg(salary) \u003e 50000;\n\nselect dept\nfrom t\ngroup by dept\nhaving\n  count(*) \u003e 5\n  and avg(salary) \u003e 50000;"
+   "t": "select dept from t group by dept having\n  count(*) \u003e 5\n  and avg(salary) \u003e 50000;\n\nselect dept from t group by dept having\n  count(*) \u003e 5\n  and avg(salary) \u003e 50000;"
   },
   "auto": {
-   "t": "select dept\nfrom t\ngroup by dept\nhaving count(*) \u003e 5 and avg(salary) \u003e 50000;\n\nselect dept\nfrom t\ngroup by dept\nhaving count(*) \u003e 5 and avg(salary) \u003e 50000;"
+   "t": "select dept from t group by dept having count(*) \u003e 5 and avg(salary) \u003e 50000;\n\nselect dept from t group by dept having count(*) \u003e 5 and avg(salary) \u003e 50000;"
   },
   "never": {
-   "t": "select dept\nfrom t\ngroup by dept\nhaving count(*) \u003e 5 and avg(salary) \u003e 50000;\n\nselect dept\nfrom t\ngroup by dept\nhaving count(*) \u003e 5 and avg(salary) \u003e 50000;"
-  },
-  "preserve": {
-   "t": "select dept\nfrom t\ngroup by dept\nhaving count(*) \u003e 5 and avg(salary) \u003e 50000;\n\nselect dept\nfrom t\ngroup by dept\nhaving count(*) \u003e 5 and avg(salary) \u003e 50000;"
+   "t": "select dept from t group by dept having count(*) \u003e 5 and avg(salary) \u003e 50000;\n\nselect dept from t group by dept having count(*) \u003e 5 and avg(salary) \u003e 50000;"
   }
  },
  "layout.content.having_conds.first_item": {
   "": {
-   "t": "select dept\nfrom t\ngroup by dept\nhaving\n  count(*) \u003e 5\n  and avg(salary) \u003e 50000;"
+   "t": "select dept from t group by dept having\n  count(*) \u003e 5\n  and avg(salary) \u003e 50000;"
   },
   "break": {
-   "t": "select dept\nfrom t\ngroup by dept\nhaving\n  count(*) \u003e 5\n  and avg(salary) \u003e 50000;"
+   "t": "select dept from t group by dept having\n  count(*) \u003e 5\n  and avg(salary) \u003e 50000;"
   },
   "inline": {
-   "t": "select dept\nfrom t\ngroup by dept\nhaving count(*) \u003e 5\n  and avg(salary) \u003e 50000;"
+   "t": "select dept from t group by dept having count(*) \u003e 5\n  and avg(salary) \u003e 50000;"
   }
  },
  "layout.content.insert_columns.break": {
   "": {
-   "t": "insert into users (id, name, email)\nvalues (1, 'a', 'b');\n\ninsert into users ( id, name, email )\nvalues (1, 'a', 'b');"
+   "t": "insert into users (id, name, email) values (1, 'a', 'b');\n\ninsert into users (id, name, email) values (1, 'a', 'b');"
   },
   "always": {
-   "t": "insert into users (\n  id,\n  name,\n  email\n)\nvalues (1, 'a', 'b');\n\ninsert into users (\n  id,\n  name,\n  email\n)\nvalues (1, 'a', 'b');"
+   "t": "insert into users (\n  id,\n  name,\n  email\n) values (1, 'a', 'b');\n\ninsert into users (\n  id,\n  name,\n  email\n) values (1, 'a', 'b');"
   },
   "auto": {
-   "t": "insert into users (id, name, email)\nvalues (1, 'a', 'b');\n\ninsert into users ( id, name, email )\nvalues (1, 'a', 'b');"
+   "t": "insert into users (id, name, email) values (1, 'a', 'b');\n\ninsert into users (id, name, email) values (1, 'a', 'b');"
   },
   "never": {
-   "t": "insert into users (id, name, email)\nvalues (1, 'a', 'b');\n\ninsert into users ( id, name, email )\nvalues (1, 'a', 'b');"
-  },
-  "preserve": {
-   "t": "insert into users (id, name, email)\nvalues (1, 'a', 'b');\n\ninsert into users ( id, name, email )\nvalues (1, 'a', 'b');"
+   "t": "insert into users (id, name, email) values (1, 'a', 'b');\n\ninsert into users (id, name, email) values (1, 'a', 'b');"
   }
  },
  "layout.content.insert_columns.first_item": {
   "": {
-   "t": "insert into users (\n  id,\n  name,\n  email\n)\nvalues (1, 'a', 'b');"
+   "t": "insert into users (\n  id,\n  name,\n  email\n) values (1, 'a', 'b');"
   },
   "break": {
-   "t": "insert into users (\n  id,\n  name,\n  email\n)\nvalues (1, 'a', 'b');"
+   "t": "insert into users (\n  id,\n  name,\n  email\n) values (1, 'a', 'b');"
   },
   "inline": {
-   "t": "insert into users (id,\n  name,\n  email\n)\nvalues (1, 'a', 'b');"
+   "t": "insert into users (id,\n  name,\n  email\n) values (1, 'a', 'b');"
   }
  },
  "layout.content.join_on.break": {
   "": {
-   "t": "select 1\nfrom users u\njoin orders o on o.user_id = u.id and o.status = 'active';\n\nselect 1\nfrom users u\njoin orders o on o.user_id = u.id and o.status = 'active';"
+   "t": "select 1 from users u join orders o on o.user_id = u.id and o.status = 'active';\n\nselect 1 from users u join orders o on o.user_id = u.id and o.status = 'active';"
   },
   "always": {
-   "t": "select 1\nfrom users u\njoin orders o on o.user_id = u.id\n  and o.status = 'active';\n\nselect 1\nfrom users u\njoin orders o\n  on o.user_id = u.id\n  and o.status = 'active';"
+   "t": "select 1 from users u join orders o on o.user_id = u.id\n  and o.status = 'active';\n\nselect 1 from users u join orders o on o.user_id = u.id\n  and o.status = 'active';"
   },
   "auto": {
-   "t": "select 1\nfrom users u\njoin orders o on o.user_id = u.id and o.status = 'active';\n\nselect 1\nfrom users u\njoin orders o on o.user_id = u.id and o.status = 'active';"
+   "t": "select 1 from users u join orders o on o.user_id = u.id and o.status = 'active';\n\nselect 1 from users u join orders o on o.user_id = u.id and o.status = 'active';"
   },
   "never": {
-   "t": "select 1\nfrom users u\njoin orders o on o.user_id = u.id and o.status = 'active';\n\nselect 1\nfrom users u\njoin orders o on o.user_id = u.id and o.status = 'active';"
-  },
-  "preserve": {
-   "t": "select 1\nfrom users u\njoin orders o on o.user_id = u.id and o.status = 'active';\n\nselect 1\nfrom users u\njoin orders o on o.user_id = u.id and o.status = 'active';"
-  }
- },
- "layout.content.join_on.first_item": {
-  "": {
-   "t": "select 1\nfrom users u\njoin orders o on o.user_id = u.id\n  and o.status = 'active';"
-  },
-  "break": {
-   "t": "select 1\nfrom users u\njoin\n  orders o on o.user_id = u.id\n  and o.status = 'active';"
-  },
-  "inline": {
-   "t": "select 1\nfrom users u\njoin orders o on o.user_id = u.id\n  and o.status = 'active';"
+   "t": "select 1 from users u join orders o on o.user_id = u.id and o.status = 'active';\n\nselect 1 from users u join orders o on o.user_id = u.id and o.status = 'active';"
   }
  },
  "layout.content.join_on_position": {
   "": {
-   "t": "select\n  1\nfrom\n  a\njoin b\n  on b.id = a.id\n  and b.ok;\n\nselect\n  1\nfrom\n  a\njoin customers c on c.id = a.customer_id\n  and c.ok;"
+   "t": "select\n  1\nfrom\n  a\njoin b on b.id = a.id\n  and b.ok;\n\nselect\n  1\nfrom\n  a\njoin customers c\n  on c.id = a.customer_id\n  and c.ok;"
   },
   "auto": {
    "t": "select\n  1\nfrom\n  a\njoin b on b.id = a.id\n  and b.ok;\n\nselect\n  1\nfrom\n  a\njoin customers c\n  on c.id = a.customer_id\n  and c.ok;"
@@ -854,236 +762,206 @@ window.CB_EXAMPLES = {
   },
   "newline": {
    "t": "select\n  1\nfrom\n  a\njoin b\n  on b.id = a.id\n  and b.ok;\n\nselect\n  1\nfrom\n  a\njoin customers c\n  on c.id = a.customer_id\n  and c.ok;"
-  },
-  "preserve": {
-   "t": "select\n  1\nfrom\n  a\njoin b\n  on b.id = a.id\n  and b.ok;\n\nselect\n  1\nfrom\n  a\njoin customers c on c.id = a.customer_id\n  and c.ok;"
   }
  },
  "layout.content.logical_operator_position": {
   "": {
-   "t": "select\n  1\nfrom\n  t\nwhere\n  a = 1 and\n  b = 2 or\n  c = 3;\n\nselect\n  1\nfrom\n  t\nwhere\n  x = 1\n  and y = 2;"
+   "t": "select\n  1 from\n  t where\n  a = 1\n  and b = 2\n  or c = 3;\n\nselect\n  1 from\n  t where\n  x = 1\n  and y = 2;"
   },
   "end": {
-   "t": "select\n  1\nfrom\n  t\nwhere\n  a = 1 and\n  b = 2 or\n  c = 3;\n\nselect\n  1\nfrom\n  t\nwhere\n  x = 1 and\n  y = 2;"
-  },
-  "preserve": {
-   "t": "select\n  1\nfrom\n  t\nwhere\n  a = 1 and\n  b = 2 or\n  c = 3;\n\nselect\n  1\nfrom\n  t\nwhere\n  x = 1\n  and y = 2;"
+   "t": "select\n  1 from\n  t where\n  a = 1 and\n  b = 2 or\n  c = 3;\n\nselect\n  1 from\n  t where\n  x = 1 and\n  y = 2;"
   },
   "start": {
-   "t": "select\n  1\nfrom\n  t\nwhere\n  a = 1\n  and b = 2\n  or c = 3;\n\nselect\n  1\nfrom\n  t\nwhere\n  x = 1\n  and y = 2;"
+   "t": "select\n  1 from\n  t where\n  a = 1\n  and b = 2\n  or c = 3;\n\nselect\n  1 from\n  t where\n  x = 1\n  and y = 2;"
   }
  },
  "layout.content.merge_on.break": {
   "": {
-   "t": "merge into t\nusing s\non tgt.id = src.id and tgt.active\nwhen matched then delete;\n\nmerge into t\nusing s\non tgt.id = src.id and tgt.active\nwhen matched then delete;"
+   "t": "merge into t using s\non tgt.id = src.id and tgt.active when matched then delete;\n\nmerge into t using s\non tgt.id = src.id and tgt.active when matched then delete;"
   },
   "always": {
-   "t": "merge into t\nusing s\non\n  tgt.id = src.id\n  and tgt.active\nwhen matched then delete;\n\nmerge into t\nusing s\non\n  tgt.id = src.id\n  and tgt.active\nwhen matched then delete;"
+   "t": "merge into t using s\non\n  tgt.id = src.id\n  and tgt.active when matched then delete;\n\nmerge into t using s\non\n  tgt.id = src.id\n  and tgt.active when matched then delete;"
   },
   "auto": {
-   "t": "merge into t\nusing s\non tgt.id = src.id and tgt.active\nwhen matched then delete;\n\nmerge into t\nusing s\non tgt.id = src.id and tgt.active\nwhen matched then delete;"
+   "t": "merge into t using s\non tgt.id = src.id and tgt.active when matched then delete;\n\nmerge into t using s\non tgt.id = src.id and tgt.active when matched then delete;"
   },
   "never": {
-   "t": "merge into t\nusing s\non tgt.id = src.id and tgt.active\nwhen matched then delete;\n\nmerge into t\nusing s\non tgt.id = src.id and tgt.active\nwhen matched then delete;"
-  },
-  "preserve": {
-   "t": "merge into t\nusing s\non tgt.id = src.id and tgt.active\nwhen matched then delete;\n\nmerge into t\nusing s\non tgt.id = src.id and tgt.active\nwhen matched then delete;"
+   "t": "merge into t using s\non tgt.id = src.id and tgt.active when matched then delete;\n\nmerge into t using s\non tgt.id = src.id and tgt.active when matched then delete;"
   }
  },
  "layout.content.merge_on.first_item": {
   "": {
-   "t": "merge into t\nusing s\non\n  tgt.id = src.id\n  and tgt.active\nwhen matched then delete;"
+   "t": "merge into t using s\non\n  tgt.id = src.id\n  and tgt.active when matched then delete;"
   },
   "break": {
-   "t": "merge into t\nusing s\non\n  tgt.id = src.id\n  and tgt.active\nwhen matched then delete;"
+   "t": "merge into t using s\non\n  tgt.id = src.id\n  and tgt.active when matched then delete;"
   },
   "inline": {
-   "t": "merge into t\nusing s\non tgt.id = src.id\n  and tgt.active\nwhen matched then delete;"
+   "t": "merge into t using s\non tgt.id = src.id\n  and tgt.active when matched then delete;"
   }
  },
  "layout.content.order_list.break": {
   "": {
-   "t": "select 1\nfrom t\norder by name asc, created_at desc;\n\nselect 1\nfrom t\norder by name asc, created_at desc;"
+   "t": "select 1 from t order by name asc, created_at desc;\n\nselect 1 from t order by name asc, created_at desc;"
   },
   "always": {
-   "t": "select 1\nfrom t\norder by\n  name asc,\n  created_at desc;\n\nselect 1\nfrom t\norder by\n  name asc,\n  created_at desc;"
+   "t": "select 1 from t order by\n  name asc,\n  created_at desc;\n\nselect 1 from t order by\n  name asc,\n  created_at desc;"
   },
   "auto": {
-   "t": "select 1\nfrom t\norder by name asc, created_at desc;\n\nselect 1\nfrom t\norder by name asc, created_at desc;"
+   "t": "select 1 from t order by name asc, created_at desc;\n\nselect 1 from t order by name asc, created_at desc;"
   },
   "never": {
-   "t": "select 1\nfrom t\norder by name asc, created_at desc;\n\nselect 1\nfrom t\norder by name asc, created_at desc;"
-  },
-  "preserve": {
-   "t": "select 1\nfrom t\norder by name asc, created_at desc;\n\nselect 1\nfrom t\norder by name asc, created_at desc;"
+   "t": "select 1 from t order by name asc, created_at desc;\n\nselect 1 from t order by name asc, created_at desc;"
   }
  },
  "layout.content.order_list.first_item": {
   "": {
-   "t": "select 1\nfrom t\norder by\n  name asc,\n  created_at desc;"
+   "t": "select 1 from t order by\n  name asc,\n  created_at desc;"
   },
   "break": {
-   "t": "select 1\nfrom t\norder by\n  name asc,\n  created_at desc;"
+   "t": "select 1 from t order by\n  name asc,\n  created_at desc;"
   },
   "inline": {
-   "t": "select 1\nfrom t\norder by name asc,\n  created_at desc;"
+   "t": "select 1 from t order by name asc,\n  created_at desc;"
   }
  },
  "layout.content.returning_list.break": {
   "": {
-   "t": "insert into t (a)\nvalues (1)\nreturning id, name, created_at;\n\ninsert into t (a)\nvalues (1)\nreturning id, name, created_at;"
+   "t": "insert into t (a) values (1) returning id, name, created_at;\n\ninsert into t (a) values (1) returning id, name, created_at;"
   },
   "always": {
-   "t": "insert into t (a)\nvalues (1)\nreturning\n  id,\n  name,\n  created_at;\n\ninsert into t (a)\nvalues (1)\nreturning\n  id,\n  name,\n  created_at;"
+   "t": "insert into t (a) values (1) returning\n  id,\n  name,\n  created_at;\n\ninsert into t (a) values (1) returning\n  id,\n  name,\n  created_at;"
   },
   "auto": {
-   "t": "insert into t (a)\nvalues (1)\nreturning id, name, created_at;\n\ninsert into t (a)\nvalues (1)\nreturning id, name, created_at;"
+   "t": "insert into t (a) values (1) returning id, name, created_at;\n\ninsert into t (a) values (1) returning id, name, created_at;"
   },
   "never": {
-   "t": "insert into t (a)\nvalues (1)\nreturning id, name, created_at;\n\ninsert into t (a)\nvalues (1)\nreturning id, name, created_at;"
-  },
-  "preserve": {
-   "t": "insert into t (a)\nvalues (1)\nreturning id, name, created_at;\n\ninsert into t (a)\nvalues (1)\nreturning id, name, created_at;"
+   "t": "insert into t (a) values (1) returning id, name, created_at;\n\ninsert into t (a) values (1) returning id, name, created_at;"
   }
  },
  "layout.content.returning_list.first_item": {
   "": {
-   "t": "insert into t (a)\nvalues (1)\nreturning\n  id,\n  name,\n  created_at;"
+   "t": "insert into t (a) values (1) returning\n  id,\n  name,\n  created_at;"
   },
   "break": {
-   "t": "insert into t (a)\nvalues (1)\nreturning\n  id,\n  name,\n  created_at;"
+   "t": "insert into t (a) values (1) returning\n  id,\n  name,\n  created_at;"
   },
   "inline": {
-   "t": "insert into t (a)\nvalues (1)\nreturning id,\n  name,\n  created_at;"
+   "t": "insert into t (a) values (1) returning id,\n  name,\n  created_at;"
   }
  },
  "layout.content.select_list.break": {
   "": {
-   "t": "select id, name, email\nfrom users;\n\nselect id, name, email\nfrom users;"
+   "t": "select id, name, email from users;\n\nselect id, name, email from users;"
   },
   "always": {
-   "t": "select\n  id,\n  name,\n  email\nfrom users;\n\nselect\n  id,\n  name,\n  email\nfrom users;"
+   "t": "select\n  id,\n  name,\n  email from users;\n\nselect\n  id,\n  name,\n  email from users;"
   },
   "auto": {
-   "t": "select id, name, email\nfrom users;\n\nselect id, name, email\nfrom users;"
+   "t": "select id, name, email from users;\n\nselect id, name, email from users;"
   },
   "never": {
-   "t": "select id, name, email\nfrom users;\n\nselect id, name, email\nfrom users;"
-  },
-  "preserve": {
-   "t": "select id, name, email\nfrom users;\n\nselect id, name, email\nfrom users;"
+   "t": "select id, name, email from users;\n\nselect id, name, email from users;"
   }
  },
  "layout.content.select_list.first_item": {
   "": {
-   "t": "select\n  id,\n  name,\n  email\nfrom users;"
+   "t": "select\n  id,\n  name,\n  email from users;"
   },
   "break": {
-   "t": "select\n  id,\n  name,\n  email\nfrom users;"
+   "t": "select\n  id,\n  name,\n  email from users;"
   },
   "inline": {
-   "t": "select id,\n  name,\n  email\nfrom users;"
+   "t": "select id,\n  name,\n  email from users;"
   }
  },
  "layout.content.set_list.break": {
   "": {
-   "t": "update users\nset name = 'Bob', email = 'bob@example.com'\nwhere id = 1;\n\nupdate users\nset name = 'Bob', email = 'bob@example.com'\nwhere id = 1;"
+   "t": "update users set name = 'Bob', email = 'bob@example.com' where id = 1;\n\nupdate users set name = 'Bob', email = 'bob@example.com' where id = 1;"
   },
   "always": {
-   "t": "update users\nset\n  name = 'Bob',\n  email = 'bob@example.com'\nwhere id = 1;\n\nupdate users\nset\n  name = 'Bob',\n  email = 'bob@example.com'\nwhere id = 1;"
+   "t": "update users set\n  name = 'Bob',\n  email = 'bob@example.com' where id = 1;\n\nupdate users set\n  name = 'Bob',\n  email = 'bob@example.com' where id = 1;"
   },
   "auto": {
-   "t": "update users\nset name = 'Bob', email = 'bob@example.com'\nwhere id = 1;\n\nupdate users\nset name = 'Bob', email = 'bob@example.com'\nwhere id = 1;"
+   "t": "update users set name = 'Bob', email = 'bob@example.com' where id = 1;\n\nupdate users set name = 'Bob', email = 'bob@example.com' where id = 1;"
   },
   "never": {
-   "t": "update users\nset name = 'Bob', email = 'bob@example.com'\nwhere id = 1;\n\nupdate users\nset name = 'Bob', email = 'bob@example.com'\nwhere id = 1;"
-  },
-  "preserve": {
-   "t": "update users\nset name = 'Bob', email = 'bob@example.com'\nwhere id = 1;\n\nupdate users\nset name = 'Bob', email = 'bob@example.com'\nwhere id = 1;"
+   "t": "update users set name = 'Bob', email = 'bob@example.com' where id = 1;\n\nupdate users set name = 'Bob', email = 'bob@example.com' where id = 1;"
   }
  },
  "layout.content.set_list.first_item": {
   "": {
-   "t": "update users\nset\n  name = 'Bob',\n  email = 'bob@example.com'\nwhere id = 1;"
+   "t": "update users set\n  name = 'Bob',\n  email = 'bob@example.com' where id = 1;"
   },
   "break": {
-   "t": "update users\nset\n  name = 'Bob',\n  email = 'bob@example.com'\nwhere id = 1;"
+   "t": "update users set\n  name = 'Bob',\n  email = 'bob@example.com' where id = 1;"
   },
   "inline": {
-   "t": "update users\nset name = 'Bob',\n  email = 'bob@example.com'\nwhere id = 1;"
+   "t": "update users set name = 'Bob',\n  email = 'bob@example.com' where id = 1;"
   }
  },
  "layout.content.values_list.break": {
   "": {
-   "t": "insert into t (a, b)\nvalues (1, 'Alice'), (2, 'Bob');\n\ninsert into t (a, b)\nvalues (1, 'Alice'), (2, 'Bob');"
+   "t": "insert into t (a, b) values (1, 'Alice'), (2, 'Bob');\n\ninsert into t (a, b) values (1, 'Alice'), (2, 'Bob');"
   },
   "always": {
-   "t": "insert into t (a, b)\nvalues\n  (1, 'Alice'),\n  (2, 'Bob');\n\ninsert into t (a, b)\nvalues\n  (1, 'Alice'),\n  (2, 'Bob');"
+   "t": "insert into t (a, b) values\n  (1, 'Alice'),\n  (2, 'Bob');\n\ninsert into t (a, b) values\n  (1, 'Alice'),\n  (2, 'Bob');"
   },
   "auto": {
-   "t": "insert into t (a, b)\nvalues (1, 'Alice'), (2, 'Bob');\n\ninsert into t (a, b)\nvalues (1, 'Alice'), (2, 'Bob');"
+   "t": "insert into t (a, b) values (1, 'Alice'), (2, 'Bob');\n\ninsert into t (a, b) values (1, 'Alice'), (2, 'Bob');"
   },
   "never": {
-   "t": "insert into t (a, b)\nvalues (1, 'Alice'), (2, 'Bob');\n\ninsert into t (a, b)\nvalues (1, 'Alice'), (2, 'Bob');"
-  },
-  "preserve": {
-   "t": "insert into t (a, b)\nvalues (1, 'Alice'), (2, 'Bob');\n\ninsert into t (a, b)\nvalues (1, 'Alice'), (2, 'Bob');"
+   "t": "insert into t (a, b) values (1, 'Alice'), (2, 'Bob');\n\ninsert into t (a, b) values (1, 'Alice'), (2, 'Bob');"
   }
  },
  "layout.content.values_list.first_item": {
   "": {
-   "t": "insert into t (a, b)\nvalues\n  (1, 'Alice'),\n  (2, 'Bob');"
+   "t": "insert into t (a, b) values\n  (1, 'Alice'),\n  (2, 'Bob');"
   },
   "break": {
-   "t": "insert into t (a, b)\nvalues\n  (1, 'Alice'),\n  (2, 'Bob');"
+   "t": "insert into t (a, b) values\n  (1, 'Alice'),\n  (2, 'Bob');"
   },
   "inline": {
-   "t": "insert into t (a, b)\nvalues (1, 'Alice'),\n  (2, 'Bob');"
+   "t": "insert into t (a, b) values (1, 'Alice'),\n  (2, 'Bob');"
   }
  },
  "layout.content.when_actions.break": {
   "": {
-   "t": "merge into t\nusing s\non t.id = s.id\nwhen matched and s.amount \u003e 0 then update set balance = s.amount;\n\nmerge into t\nusing s\non t.id = s.id\nwhen matched then\n  delete;"
+   "t": "merge into t using s on t.id = s.id\nwhen matched and s.amount \u003e 0 then update set balance = s.amount;\n\nmerge into t using s on t.id = s.id\nwhen matched then delete;"
   },
   "always": {
-   "t": "merge into t\nusing s\non t.id = s.id\nwhen matched and s.amount \u003e 0 then\n  update set balance = s.amount;\n\nmerge into t\nusing s\non t.id = s.id\nwhen matched then\n  delete;"
+   "t": "merge into t using s on t.id = s.id\nwhen matched and s.amount \u003e 0 then\n  update set balance = s.amount;\n\nmerge into t using s on t.id = s.id\nwhen matched then\n  delete;"
   },
   "auto": {
-   "t": "merge into t\nusing s\non t.id = s.id\nwhen matched and s.amount \u003e 0 then update set balance = s.amount;\n\nmerge into t\nusing s\non t.id = s.id\nwhen matched then delete;"
+   "t": "merge into t using s on t.id = s.id\nwhen matched and s.amount \u003e 0 then update set balance = s.amount;\n\nmerge into t using s on t.id = s.id\nwhen matched then delete;"
   },
   "never": {
-   "t": "merge into t\nusing s\non t.id = s.id\nwhen matched and s.amount \u003e 0 then update set balance = s.amount;\n\nmerge into t\nusing s\non t.id = s.id\nwhen matched then delete;"
-  },
-  "preserve": {
-   "t": "merge into t\nusing s\non t.id = s.id\nwhen matched and s.amount \u003e 0 then update set balance = s.amount;\n\nmerge into t\nusing s\non t.id = s.id\nwhen matched then\n  delete;"
+   "t": "merge into t using s on t.id = s.id\nwhen matched and s.amount \u003e 0 then update set balance = s.amount;\n\nmerge into t using s on t.id = s.id\nwhen matched then delete;"
   }
  },
  "layout.content.where_conds.break": {
   "": {
-   "t": "select id\nfrom users\nwhere active = true and role = 'admin';\n\nselect id\nfrom users\nwhere active = true and role = 'admin';"
+   "t": "select id from users where active = true and role = 'admin';\n\nselect id from users where active = true and role = 'admin';"
   },
   "always": {
-   "t": "select id\nfrom users\nwhere\n  active = true\n  and role = 'admin';\n\nselect id\nfrom users\nwhere\n  active = true\n  and role = 'admin';"
+   "t": "select id from users where\n  active = true\n  and role = 'admin';\n\nselect id from users where\n  active = true\n  and role = 'admin';"
   },
   "auto": {
-   "t": "select id\nfrom users\nwhere active = true and role = 'admin';\n\nselect id\nfrom users\nwhere active = true and role = 'admin';"
+   "t": "select id from users where active = true and role = 'admin';\n\nselect id from users where active = true and role = 'admin';"
   },
   "never": {
-   "t": "select id\nfrom users\nwhere active = true and role = 'admin';\n\nselect id\nfrom users\nwhere active = true and role = 'admin';"
-  },
-  "preserve": {
-   "t": "select id\nfrom users\nwhere active = true and role = 'admin';\n\nselect id\nfrom users\nwhere active = true and role = 'admin';"
+   "t": "select id from users where active = true and role = 'admin';\n\nselect id from users where active = true and role = 'admin';"
   }
  },
  "layout.content.where_conds.first_item": {
   "": {
-   "t": "select id\nfrom users\nwhere\n  active = true\n  and role = 'admin';"
+   "t": "select id from users where\n  active = true\n  and role = 'admin';"
   },
   "break": {
-   "t": "select id\nfrom users\nwhere\n  active = true\n  and role = 'admin';"
+   "t": "select id from users where\n  active = true\n  and role = 'admin';"
   },
   "inline": {
-   "t": "select id\nfrom users\nwhere active = true\n  and role = 'admin';"
+   "t": "select id from users where active = true\n  and role = 'admin';"
   }
  },
  "layout.content.window_list.break": {
@@ -1098,53 +976,36 @@ window.CB_EXAMPLES = {
   },
   "never": {
    "t": "select sum(x) over w, avg(x) over v\nfrom t\nwindow w as (partition by a order by b), v as (partition by c);"
-  },
-  "preserve": {
-   "t": "select sum(x) over w, avg(x) over v\nfrom t\nwindow w as (partition by a order by b), v as (partition by c);"
   }
  },
  "layout.content.with_list.break": {
   "": {
-   "t": "with active as (select id from users), recent as (select user_id from orders)\nselect *\nfrom active;\n\nwith active as (select id from users), recent as (select user_id from orders)\nselect *\nfrom active;"
+   "t": "with active as (select id from users), recent as (select user_id from orders) select * from active;\n\nwith active as (select id from users), recent as (select user_id from orders) select * from active;"
   },
   "always": {
-   "t": "with\n  active as (select id from users),\n  recent as (select user_id from orders)\nselect *\nfrom active;\n\nwith\n  active as (select id from users),\n  recent as (select user_id from orders)\nselect *\nfrom active;"
+   "t": "with\n  active as (select id from users),\n  recent as (select user_id from orders) select * from active;\n\nwith\n  active as (select id from users),\n  recent as (select user_id from orders) select * from active;"
   },
   "auto": {
-   "t": "with active as (select id from users), recent as (select user_id from orders)\nselect *\nfrom active;\n\nwith active as (select id from users), recent as (select user_id from orders)\nselect *\nfrom active;"
+   "t": "with active as (select id from users), recent as (select user_id from orders) select * from active;\n\nwith active as (select id from users), recent as (select user_id from orders) select * from active;"
   },
   "never": {
-   "t": "with active as (select id from users), recent as (select user_id from orders)\nselect *\nfrom active;\n\nwith active as (select id from users), recent as (select user_id from orders)\nselect *\nfrom active;"
-  },
-  "preserve": {
-   "t": "with active as (select id from users), recent as (select user_id from orders)\nselect *\nfrom active;\n\nwith active as (select id from users), recent as (select user_id from orders)\nselect *\nfrom active;"
+   "t": "with active as (select id from users), recent as (select user_id from orders) select * from active;\n\nwith active as (select id from users), recent as (select user_id from orders) select * from active;"
   }
  },
  "layout.content.with_list.first_item": {
   "": {
-   "t": "with\n  active as (select id from users),\n  recent as (select user_id from orders)\nselect *\nfrom active;"
+   "t": "with\n  active as (select id from users),\n  recent as (select user_id from orders) select * from active;"
   },
   "break": {
-   "t": "with\n  active as (select id from users),\n  recent as (select user_id from orders)\nselect *\nfrom active;"
+   "t": "with\n  active as (select id from users),\n  recent as (select user_id from orders) select * from active;"
   },
   "inline": {
-   "t": "with active as (select id from users),\n  recent as (select user_id from orders)\nselect *\nfrom active;"
-  }
- },
- "layout.content.wrap_expressions": {
-  "": {
-   "t": "select\n  coalesce(first_name, last_name, 'unknown') as n,\n  id\nfrom\n  t;"
-  },
-  "preserve": {
-   "t": "select\n  coalesce(first_name, last_name, 'unknown') as n,\n  id\nfrom\n  t;"
-  },
-  "wrap": {
-   "t": "select\n  coalesce(\n    first_name,\n    last_name,\n    'unknown'\n  ) as n,\n  id\nfrom\n  t;"
+   "t": "with active as (select id from users),\nrecent as (select user_id from orders) select * from active;"
   }
  },
  "layout.ddl.alter_table.break": {
   "": {
-   "t": "alter table users add column notes text, drop column old_col;\nalter table users rename to accounts;\n\nalter table users\n   add column notes text,\n   drop column old_col;"
+   "t": "alter table users\n  add column notes text,\n  drop column old_col;\nalter table users rename to accounts;\n\nalter table users\n  add column notes text,\n  drop column old_col;"
   },
   "always": {
    "t": "alter table users\n  add column notes text,\n  drop column old_col;\nalter table users\n  rename to accounts;\n\nalter table users\n  add column notes text,\n  drop column old_col;"
@@ -1154,28 +1015,22 @@ window.CB_EXAMPLES = {
   },
   "never": {
    "t": "alter table users add column notes text, drop column old_col;\nalter table users rename to accounts;\n\nalter table users add column notes text, drop column old_col;"
-  },
-  "preserve": {
-   "t": "alter table users add column notes text, drop column old_col;\nalter table users rename to accounts;\n\nalter table users\n   add column notes text,\n   drop column old_col;"
   }
  },
  "layout.ddl.alter_table.constraints": {
   "": {
-   "t": "alter table orders add constraint fk_customer foreign key (customer_id) references customers (id) on delete cascade;\n\nalter table orders\n   add constraint fk_customer\n      foreign key (customer_id)\n      references customers (id)\n      on delete cascade;"
+   "t": "alter table orders add constraint k unique (id);\n\nalter table orders\n  add constraint fk_customer\n    foreign key (customer_id)\n    references customers (id)\n    on delete cascade;"
   },
   "always": {
-   "t": "alter table orders\n  add constraint fk_customer\n    foreign key (customer_id)\n    references customers (id)\n    on delete cascade;\n\nalter table orders\n  add constraint fk_customer\n    foreign key (customer_id)\n    references customers (id)\n    on delete cascade;"
+   "t": "alter table orders\n  add constraint k\n    unique (id);\n\nalter table orders\n  add constraint fk_customer\n    foreign key (customer_id)\n    references customers (id)\n    on delete cascade;"
   },
   "auto": {
-   "t": "alter table orders\n  add constraint fk_customer\n    foreign key (customer_id)\n    references customers (id)\n    on delete cascade;\n\nalter table orders\n  add constraint fk_customer\n    foreign key (customer_id)\n    references customers (id)\n    on delete cascade;"
-  },
-  "preserve": {
-   "t": "alter table orders add constraint fk_customer foreign key (customer_id) references customers (id) on delete cascade;\n\nalter table orders\n   add constraint fk_customer\n      foreign key (customer_id)\n      references customers (id)\n      on delete cascade;"
+   "t": "alter table orders add constraint k unique (id);\n\nalter table orders\n  add constraint fk_customer\n    foreign key (customer_id)\n    references customers (id)\n    on delete cascade;"
   }
  },
  "layout.ddl.create_domain.break": {
   "": {
-   "t": "create domain positive_int as integer not null constraint positive check (value \u003e 0) check (value \u003c 1000000);\n\ncreate domain positive_int as integer\n   not null\n   constraint positive check (value \u003e 0)\n   check (value \u003c 1000000);"
+   "t": "create domain positive_int as integer\n  not null\n  constraint positive check (value \u003e 0)\n  check (value \u003c 1000000);\n\ncreate domain positive_int as integer\n  not null\n  constraint positive check (value \u003e 0)\n  check (value \u003c 1000000);"
   },
   "always": {
    "t": "create domain positive_int as integer\n  not null\n  constraint positive check (value \u003e 0)\n  check (value \u003c 1000000);\n\ncreate domain positive_int as integer\n  not null\n  constraint positive check (value \u003e 0)\n  check (value \u003c 1000000);"
@@ -1184,15 +1039,12 @@ window.CB_EXAMPLES = {
    "t": "create domain positive_int as integer\n  not null\n  constraint positive check (value \u003e 0)\n  check (value \u003c 1000000);\n\ncreate domain positive_int as integer\n  not null\n  constraint positive check (value \u003e 0)\n  check (value \u003c 1000000);"
   },
   "never": {
-   "t": "create domain positive_int as integer not null constraint positive check (value \u003e 0) check (value \u003c 1000000);\n\ncreate domain positive_int as integer not null constraint positive check (value \u003e 0) check (value \u003c 1000000);"
-  },
-  "preserve": {
-   "t": "create domain positive_int as integer not null constraint positive check (value \u003e 0) check (value \u003c 1000000);\n\ncreate domain positive_int as integer\n   not null\n   constraint positive check (value \u003e 0)\n   check (value \u003c 1000000);"
+   "t": "create domain positive_int as integer not null constraint positive check (value \u003e 0) check (\n  value \u003c 1000000\n);\n\ncreate domain positive_int as integer not null constraint positive check (value \u003e 0) check (\n  value \u003c 1000000\n);"
   }
  },
  "layout.ddl.create_extension.break": {
   "": {
-   "t": "create extension if not exists pgcrypto with schema public version '1.3' cascade;\n\ncreate extension if not exists pgcrypto\n   with schema public\n   version '1.3'\n   cascade;"
+   "t": "create extension if not exists pgcrypto\n  with schema public\n  version '1.3'\n  cascade;\n\ncreate extension if not exists pgcrypto\n  with schema public\n  version '1.3'\n  cascade;"
   },
   "always": {
    "t": "create extension if not exists pgcrypto\n  with schema public\n  version '1.3'\n  cascade;\n\ncreate extension if not exists pgcrypto\n  with schema public\n  version '1.3'\n  cascade;"
@@ -1202,48 +1054,39 @@ window.CB_EXAMPLES = {
   },
   "never": {
    "t": "create extension if not exists pgcrypto with schema public version '1.3' cascade;\n\ncreate extension if not exists pgcrypto with schema public version '1.3' cascade;"
-  },
-  "preserve": {
-   "t": "create extension if not exists pgcrypto with schema public version '1.3' cascade;\n\ncreate extension if not exists pgcrypto\n   with schema public\n   version '1.3'\n   cascade;"
   }
  },
  "layout.ddl.create_function.options": {
   "": {
-   "t": "create function add_user(p_name text, p_age integer default 18) returns bigint language sql immutable as $$ select 1::bigint $$;\n\ncreate function add_user(p_name text, p_age integer default 18)\nreturns bigint\nlanguage sql\nimmutable as $$ select 1::bigint $$;"
+   "t": "create function add_user(p_name text, p_age integer default 18) returns bigint language sql immutable as $$ select 1::bigint $$;\n\ncreate function add_user(p_name text, p_age integer default 18) returns bigint language sql immutable as $$ select 1::bigint $$;"
   },
   "always": {
    "t": "create function add_user(p_name text, p_age integer default 18)\nreturns bigint\nlanguage sql\nimmutable\nas $$ select 1::bigint $$;\n\ncreate function add_user(p_name text, p_age integer default 18)\nreturns bigint\nlanguage sql\nimmutable\nas $$ select 1::bigint $$;"
   },
   "auto": {
-   "t": "create function add_user(p_name text, p_age integer default 18)returns bigint language sql immutable as $$ select 1::bigint $$;\n\ncreate function add_user(p_name text, p_age integer default 18)returns bigint\nlanguage sql\nimmutable as $$ select 1::bigint $$;"
+   "t": "create function add_user(p_name text, p_age integer default 18) returns bigint language sql immutable as $$ select 1::bigint $$;\n\ncreate function add_user(p_name text, p_age integer default 18) returns bigint language sql immutable as $$ select 1::bigint $$;"
   },
   "never": {
    "t": "create function add_user(p_name text, p_age integer default 18) returns bigint language sql immutable as $$ select 1::bigint $$;\n\ncreate function add_user(p_name text, p_age integer default 18) returns bigint language sql immutable as $$ select 1::bigint $$;"
-  },
-  "preserve": {
-   "t": "create function add_user(p_name text, p_age integer default 18) returns bigint language sql immutable as $$ select 1::bigint $$;\n\ncreate function add_user(p_name text, p_age integer default 18)\nreturns bigint\nlanguage sql\nimmutable as $$ select 1::bigint $$;"
   }
  },
  "layout.ddl.create_function.params": {
   "": {
-   "t": "create function add_user(p_name text, p_age integer default 18) returns bigint language sql immutable as $$ select 1::bigint $$;"
+   "t": "create function f(a integer, b text) returns text language sql as $$ select b $$;\n\ncreate function add_user(\n  p_name text,\n  p_age integer default 18\n) returns bigint language sql immutable as $$ select 1::bigint $$;"
   },
   "always": {
-   "t": "create function add_user(\n  p_name text,\n  p_age integer default 18\n)returns bigint language sql immutable as $$ select 1::bigint $$;"
+   "t": "create function f(\n  a integer,\n  b text\n) returns text language sql as $$ select b $$;\n\ncreate function add_user(\n  p_name text,\n  p_age integer default 18\n) returns bigint language sql immutable as $$ select 1::bigint $$;"
   },
   "auto": {
-   "t": "create function add_user(p_name text, p_age integer default 18)returns bigint language sql immutable as $$ select 1::bigint $$;"
+   "t": "create function f(a integer, b text) returns text language sql as $$ select b $$;\n\ncreate function add_user(\n  p_name text,\n  p_age integer default 18\n) returns bigint language sql immutable as $$ select 1::bigint $$;"
   },
   "never": {
-   "t": "create function add_user(p_name text, p_age integer default 18)returns bigint language sql immutable as $$ select 1::bigint $$;"
-  },
-  "preserve": {
-   "t": "create function add_user(p_name text, p_age integer default 18) returns bigint language sql immutable as $$ select 1::bigint $$;"
+   "t": "create function f(a integer, b text) returns text language sql as $$ select b $$;\n\ncreate function add_user(p_name text, p_age integer default 18)\nreturns bigint\nlanguage sql\nimmutable\nas $$ select 1::bigint $$;"
   }
  },
  "layout.ddl.create_index.break": {
   "": {
-   "t": "create unique index idx_users_email on public.users using btree (lower(email)) include (name) where deleted_at is null;\n\ncreate unique index idx_users_email\n   on public.users\n   using btree (lower(email))\n   include (name)\n   where deleted_at is null;"
+   "t": "create unique index idx_users_email\n  on public.users\n  using btree (lower(email))\n  include (name)\n  where deleted_at is null;\n\ncreate unique index idx_users_email\n  on public.users\n  using btree (lower(email))\n  include (name)\n  where deleted_at is null;"
   },
   "always": {
    "t": "create unique index idx_users_email\n  on public.users\n  using btree (lower(email))\n  include (name)\n  where deleted_at is null;\n\ncreate unique index idx_users_email\n  on public.users\n  using btree (lower(email))\n  include (name)\n  where deleted_at is null;"
@@ -1252,15 +1095,12 @@ window.CB_EXAMPLES = {
    "t": "create unique index idx_users_email\n  on public.users\n  using btree (lower(email))\n  include (name)\n  where deleted_at is null;\n\ncreate unique index idx_users_email\n  on public.users\n  using btree (lower(email))\n  include (name)\n  where deleted_at is null;"
   },
   "never": {
-   "t": "create unique index idx_users_email on public.users using btree (lower(email)) include (name) where deleted_at is null;\n\ncreate unique index idx_users_email on public.users using btree (lower(email)) include (name) where deleted_at is null;"
-  },
-  "preserve": {
-   "t": "create unique index idx_users_email on public.users using btree (lower(email)) include (name) where deleted_at is null;\n\ncreate unique index idx_users_email\n   on public.users\n   using btree (lower(email))\n   include (name)\n   where deleted_at is null;"
+   "t": "create unique index idx_users_email on public.users using btree (\n  lower(email)\n) include (name) where deleted_at is null;\n\ncreate unique index idx_users_email on public.users using btree (\n  lower(email)\n) include (name) where deleted_at is null;"
   }
  },
  "layout.ddl.create_partition.break": {
   "": {
-   "t": "create table orders_2026 partition of orders for values from ('2026-01-01') to ('2027-01-01') tablespace fast;\n\ncreate table orders_2026\n   partition of orders\n   for values from ('2026-01-01') to ('2027-01-01')\n   tablespace fast;"
+   "t": "create table orders_2026\n  partition of orders\n  for values from ('2026-01-01') to ('2027-01-01')\n  tablespace fast;\n\ncreate table orders_2026\n  partition of orders\n  for values from ('2026-01-01') to ('2027-01-01')\n  tablespace fast;"
   },
   "always": {
    "t": "create table orders_2026\n  partition of orders\n  for values from ('2026-01-01') to ('2027-01-01')\n  tablespace fast;\n\ncreate table orders_2026\n  partition of orders\n  for values from ('2026-01-01') to ('2027-01-01')\n  tablespace fast;"
@@ -1270,14 +1110,11 @@ window.CB_EXAMPLES = {
   },
   "never": {
    "t": "create table orders_2026 partition of orders for values from ('2026-01-01') to ('2027-01-01') tablespace fast;\n\ncreate table orders_2026 partition of orders for values from ('2026-01-01') to ('2027-01-01') tablespace fast;"
-  },
-  "preserve": {
-   "t": "create table orders_2026 partition of orders for values from ('2026-01-01') to ('2027-01-01') tablespace fast;\n\ncreate table orders_2026\n   partition of orders\n   for values from ('2026-01-01') to ('2027-01-01')\n   tablespace fast;"
   }
  },
  "layout.ddl.create_policy.break": {
   "": {
-   "t": "create policy own_rows on accounts for select to app_user using (owner = current_user) with check (owner = current_user);\n\ncreate policy own_rows\n   on accounts\n   for select\n   to app_user\n   using (owner = current_user)\n   with check (owner = current_user);"
+   "t": "create policy own_rows\n  on accounts\n  for select\n  to app_user\n  using (owner = current_user)\n  with check (owner = current_user);\n\ncreate policy own_rows\n  on accounts\n  for select\n  to app_user\n  using (owner = current_user)\n  with check (owner = current_user);"
   },
   "always": {
    "t": "create policy own_rows\n  on accounts\n  for select\n  to app_user\n  using (owner = current_user)\n  with check (owner = current_user);\n\ncreate policy own_rows\n  on accounts\n  for select\n  to app_user\n  using (owner = current_user)\n  with check (owner = current_user);"
@@ -1286,15 +1123,12 @@ window.CB_EXAMPLES = {
    "t": "create policy own_rows\n  on accounts\n  for select\n  to app_user\n  using (owner = current_user)\n  with check (owner = current_user);\n\ncreate policy own_rows\n  on accounts\n  for select\n  to app_user\n  using (owner = current_user)\n  with check (owner = current_user);"
   },
   "never": {
-   "t": "create policy own_rows on accounts for select to app_user using (owner = current_user) with check (owner = current_user);\n\ncreate policy own_rows on accounts for select to app_user using (owner = current_user) with check (owner = current_user);"
-  },
-  "preserve": {
-   "t": "create policy own_rows on accounts for select to app_user using (owner = current_user) with check (owner = current_user);\n\ncreate policy own_rows\n   on accounts\n   for select\n   to app_user\n   using (owner = current_user)\n   with check (owner = current_user);"
+   "t": "create policy own_rows on accounts for select to app_user using (\n  owner = current_user\n) with check (owner = current_user);\n\ncreate policy own_rows on accounts for select to app_user using (\n  owner = current_user\n) with check (owner = current_user);"
   }
  },
  "layout.ddl.create_sequence.break": {
   "": {
-   "t": "create sequence order_seq as bigint increment by 1 minvalue 1 no maxvalue start with 1000 cache 20 no cycle;\n\ncreate sequence order_seq\n   as bigint\n   increment by 1\n   minvalue 1\n   no maxvalue\n   start with 1000\n   cache 20\n   no cycle;"
+   "t": "create sequence order_seq\n  as bigint\n  increment by 1\n  minvalue 1\n  no maxvalue\n  start with 1000\n  cache 20\n  no cycle;\n\ncreate sequence order_seq\n  as bigint\n  increment by 1\n  minvalue 1\n  no maxvalue\n  start with 1000\n  cache 20\n  no cycle;"
   },
   "always": {
    "t": "create sequence order_seq\n  as bigint\n  increment by 1\n  minvalue 1\n  no maxvalue\n  start with 1000\n  cache 20\n  no cycle;\n\ncreate sequence order_seq\n  as bigint\n  increment by 1\n  minvalue 1\n  no maxvalue\n  start with 1000\n  cache 20\n  no cycle;"
@@ -1304,9 +1138,6 @@ window.CB_EXAMPLES = {
   },
   "never": {
    "t": "create sequence order_seq as bigint increment by 1 minvalue 1 no maxvalue start with 1000 cache 20 no cycle;\n\ncreate sequence order_seq as bigint increment by 1 minvalue 1 no maxvalue start with 1000 cache 20 no cycle;"
-  },
-  "preserve": {
-   "t": "create sequence order_seq as bigint increment by 1 minvalue 1 no maxvalue start with 1000 cache 20 no cycle;\n\ncreate sequence order_seq\n   as bigint\n   increment by 1\n   minvalue 1\n   no maxvalue\n   start with 1000\n   cache 20\n   no cycle;"
   }
  },
  "layout.ddl.create_table.align": {
@@ -1319,33 +1150,27 @@ window.CB_EXAMPLES = {
   "none": {
    "t": "create table users (\n  id bigint not null,\n  created_at timestamp with time zone not null,\n  name text\n);"
   },
-  "preserve": {
-   "t": "create table users (\n  id bigint not null,\n  created_at timestamp with time zone not null,\n  name text\n);"
-  },
   "types": {
    "t": "create table users (\n  id         bigint not null,\n  created_at timestamp with time zone not null,\n  name       text\n);"
   }
  },
  "layout.ddl.create_table.break": {
   "": {
-   "t": "create table users (id bigint not null, name text, constraint pk primary key (id));\n\ncreate table t (\n   a int,\n   b int\n);"
+   "t": "create table users (\n  id bigint not null,\n  name text,\n  constraint pk primary key (id)\n);\n\ncreate table t (a int, b int);"
   },
   "always": {
    "t": "create table users (\n  id bigint not null,\n  name text,\n  constraint pk primary key (id)\n);\n\ncreate table t (\n  a int,\n  b int\n);"
   },
   "auto": {
-   "t": "create table users (\n  id bigint not null,\n  name text,\n  constraint pk primary key (id)\n);\n\ncreate table t (\n   a int,\n   b int\n);"
+   "t": "create table users (\n  id bigint not null,\n  name text,\n  constraint pk primary key (id)\n);\n\ncreate table t (a int, b int);"
   },
   "never": {
    "t": "create table users (id bigint not null, name text, constraint pk primary key (id));\n\ncreate table t (a int, b int);"
-  },
-  "preserve": {
-   "t": "create table users (id bigint not null, name text, constraint pk primary key (id));\n\ncreate table t (\n   a int,\n   b int\n);"
   }
  },
  "layout.ddl.create_trigger.break": {
   "": {
-   "t": "create trigger trg_audit after insert or update on public.users for each row when (old.* is distinct from new.*) execute function audit();\n\ncreate trigger trg_audit\n   after insert or update\n   on public.users\n   for each row\n   when (old.* is distinct from new.*)\n   execute function audit();"
+   "t": "create trigger trg_audit\n  after insert or update\n  on public.users\n  for each row\n  when (old.* is distinct from new.*)\n  execute function audit();\n\ncreate trigger trg_audit\n  after insert or update\n  on public.users\n  for each row\n  when (old.* is distinct from new.*)\n  execute function audit();"
   },
   "always": {
    "t": "create trigger trg_audit\n  after insert or update\n  on public.users\n  for each row\n  when (old.* is distinct from new.*)\n  execute function audit();\n\ncreate trigger trg_audit\n  after insert or update\n  on public.users\n  for each row\n  when (old.* is distinct from new.*)\n  execute function audit();"
@@ -1354,49 +1179,40 @@ window.CB_EXAMPLES = {
    "t": "create trigger trg_audit\n  after insert or update\n  on public.users\n  for each row\n  when (old.* is distinct from new.*)\n  execute function audit();\n\ncreate trigger trg_audit\n  after insert or update\n  on public.users\n  for each row\n  when (old.* is distinct from new.*)\n  execute function audit();"
   },
   "never": {
-   "t": "create trigger trg_audit after insert or update on public.users for each row when (old.* is distinct from new.*) execute function audit();\n\ncreate trigger trg_audit after insert or update on public.users for each row when (old.* is distinct from new.*) execute function audit();"
-  },
-  "preserve": {
-   "t": "create trigger trg_audit after insert or update on public.users for each row when (old.* is distinct from new.*) execute function audit();\n\ncreate trigger trg_audit\n   after insert or update\n   on public.users\n   for each row\n   when (old.* is distinct from new.*)\n   execute function audit();"
+   "t": "create trigger trg_audit after insert or update on public.users for each row when (\n  old.* is distinct from new.*\n) execute function audit();\n\ncreate trigger trg_audit after insert or update on public.users for each row when (\n  old.* is distinct from new.*\n) execute function audit();"
   }
  },
  "layout.ddl.create_type.break": {
   "": {
-   "t": "create type order_status as enum ('new', 'paid', 'shipped', 'cancelled');\n\ncreate type order_status as enum (\n   'new',\n   'paid',\n   'shipped',\n   'cancelled'\n);"
+   "t": "create type mood as enum ('ok', 'bad');\n\ncreate type order_status as enum (\n  'new',\n  'paid',\n  'shipped',\n  'cancelled'\n);"
   },
   "always": {
-   "t": "create type order_status as enum (\n  'new',\n  'paid',\n  'shipped',\n  'cancelled'\n);\n\ncreate type order_status as enum (\n  'new',\n  'paid',\n  'shipped',\n  'cancelled'\n);"
+   "t": "create type mood as enum (\n  'ok',\n  'bad'\n);\n\ncreate type order_status as enum (\n  'new',\n  'paid',\n  'shipped',\n  'cancelled'\n);"
   },
   "auto": {
-   "t": "create type order_status as enum (\n  'new',\n  'paid',\n  'shipped',\n  'cancelled'\n);\n\ncreate type order_status as enum (\n  'new',\n  'paid',\n  'shipped',\n  'cancelled'\n);"
+   "t": "create type mood as enum ('ok', 'bad');\n\ncreate type order_status as enum (\n  'new',\n  'paid',\n  'shipped',\n  'cancelled'\n);"
   },
   "never": {
-   "t": "create type order_status as enum ('new', 'paid', 'shipped', 'cancelled');\n\ncreate type order_status as enum ('new', 'paid', 'shipped', 'cancelled');"
-  },
-  "preserve": {
-   "t": "create type order_status as enum ('new', 'paid', 'shipped', 'cancelled');\n\ncreate type order_status as enum (\n   'new',\n   'paid',\n   'shipped',\n   'cancelled'\n);"
+   "t": "create type mood as enum ('ok', 'bad');\n\ncreate type order_status as enum ('new', 'paid', 'shipped', 'cancelled');"
   }
  },
  "layout.ddl.create_view.columns": {
   "": {
-   "t": "create view v_users (id, name, email, created_at) as\nselect id, name, email, created_at\nfrom users;\n\ncreate view v_users (\n   id,\n   name,\n   email,\n   created_at\n) as\nselect id, name, email, created_at\nfrom users;"
+   "t": "create view v_a (id, name) as\nselect id, name from a;\n\ncreate view v_users (\n  id,\n  name,\n  email,\n  created_at\n) as\nselect id, name, email, created_at\nfrom users;"
   },
   "always": {
-   "t": "create view v_users (\n  id,\n  name,\n  email,\n  created_at\n) as\nselect id, name, email, created_at\nfrom users;\n\ncreate view v_users (\n  id,\n  name,\n  email,\n  created_at\n) as\nselect id, name, email, created_at\nfrom users;"
+   "t": "create view v_a (\n  id,\n  name\n) as select id, name from a;\n\ncreate view v_users (\n  id,\n  name,\n  email,\n  created_at\n) as\nselect id, name, email, created_at\nfrom users;"
   },
   "auto": {
-   "t": "create view v_users (\n  id,\n  name,\n  email,\n  created_at\n) as\nselect id, name, email, created_at\nfrom users;\n\ncreate view v_users (\n  id,\n  name,\n  email,\n  created_at\n) as\nselect id, name, email, created_at\nfrom users;"
+   "t": "create view v_a (id, name) as\nselect id, name from a;\n\ncreate view v_users (\n  id,\n  name,\n  email,\n  created_at\n) as\nselect id, name, email, created_at\nfrom users;"
   },
   "never": {
-   "t": "create view v_users (id, name, email, created_at) as\nselect id, name, email, created_at\nfrom users;\n\ncreate view v_users (id, name, email, created_at) as\nselect id, name, email, created_at\nfrom users;"
-  },
-  "preserve": {
-   "t": "create view v_users (id, name, email, created_at) as\nselect id, name, email, created_at\nfrom users;\n\ncreate view v_users (\n   id,\n   name,\n   email,\n   created_at\n) as\nselect id, name, email, created_at\nfrom users;"
+   "t": "create view v_a (id, name) as\nselect id, name from a;\n\ncreate view v_users (\n  id,\n  name,\n  email,\n  created_at\n) as\nselect id, name, email, created_at\nfrom users;"
   }
  },
  "layout.ddl.drop.break": {
   "": {
-   "t": "drop table if exists order_items, orders, customers cascade;\n\ndrop table if exists\n   order_items,\n   orders,\n   customers\ncascade;"
+   "t": "drop table if exists\n  order_items,\n  orders,\n  customers\ncascade;\n\ndrop table if exists\n  order_items,\n  orders,\n  customers\ncascade;"
   },
   "always": {
    "t": "drop table if exists\n  order_items,\n  orders,\n  customers\ncascade;\n\ndrop table if exists\n  order_items,\n  orders,\n  customers\ncascade;"
@@ -1406,14 +1222,11 @@ window.CB_EXAMPLES = {
   },
   "never": {
    "t": "drop table if exists order_items, orders, customers cascade;\n\ndrop table if exists order_items, orders, customers cascade;"
-  },
-  "preserve": {
-   "t": "drop table if exists order_items, orders, customers cascade;\n\ndrop table if exists\n   order_items,\n   orders,\n   customers\ncascade;"
   }
  },
  "layout.ddl.grant.break": {
   "": {
-   "t": "grant select, insert, update on table orders, items to app_user, reporting with grant option;\n\ngrant select, insert, update\n   on table orders, items\n   to app_user, reporting\n   with grant option;"
+   "t": "grant select, insert, update\n  on table orders, items\n  to app_user, reporting\n  with grant option;\n\ngrant select, insert, update\n  on table orders, items\n  to app_user, reporting\n  with grant option;"
   },
   "always": {
    "t": "grant select, insert, update\n  on table orders, items\n  to app_user, reporting\n  with grant option;\n\ngrant select, insert, update\n  on table orders, items\n  to app_user, reporting\n  with grant option;"
@@ -1423,205 +1236,139 @@ window.CB_EXAMPLES = {
   },
   "never": {
    "t": "grant select, insert, update on table orders, items to app_user, reporting with grant option;\n\ngrant select, insert, update on table orders, items to app_user, reporting with grant option;"
-  },
-  "preserve": {
-   "t": "grant select, insert, update on table orders, items to app_user, reporting with grant option;\n\ngrant select, insert, update\n   on table orders, items\n   to app_user, reporting\n   with grant option;"
   }
  },
  "layout.dollar_quote.plpgsql.begin_body.indent": {
   "": {
-   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n      v int := 0;\nbegin\n      if n \u003e 0 then\n      v := n;\n      end if;\n      for i in 1..n loop\n      v := v + i;\n      end loop;\n      return v;\nend\n$$;"
+   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n  v int := 0;\nbegin\n  if n \u003e 0 then\n    v := n;\n  end if;\n  for i in 1..n loop\n    v := v + i;\n  end loop;\n  return v;\nend\n$$;"
   },
   "indent": {
-   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n      v int := 0;\nbegin\n  if n \u003e 0 then\n  v := n;\n  end if;\n  for i in 1..n loop\n  v := v + i;\n  end loop;\n  return v;\nend\n$$;"
+   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n  v int := 0;\nbegin\n  if n \u003e 0 then\n    v := n;\n  end if;\n  for i in 1..n loop\n    v := v + i;\n  end loop;\n  return v;\nend\n$$;"
   },
   "none": {
-   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n      v int := 0;\nbegin\nif n \u003e 0 then\nv := n;\nend if;\nfor i in 1..n loop\nv := v + i;\nend loop;\nreturn v;\nend\n$$;"
-  },
-  "preserve": {
-   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n      v int := 0;\nbegin\n      if n \u003e 0 then\n      v := n;\n      end if;\n      for i in 1..n loop\n      v := v + i;\n      end loop;\n      return v;\nend\n$$;"
+   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n  v int := 0;\nbegin\nif n \u003e 0 then\n  v := n;\nend if;\nfor i in 1..n loop\n  v := v + i;\nend loop;\nreturn v;\nend\n$$;"
   }
  },
  "layout.dollar_quote.plpgsql.control_flow.case.searched.body_indent": {
   "": {
-   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case when n = 1 then\n  return 1;\n    else\n  return 0;\n  end case;\nend\n$$;"
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case\n    when n = 1 then\n      return 1;\n    else\n      return 0;\n  end case;\nend\n$$;"
   },
   "indent": {
-   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case when n = 1 then\n      return 1;\n    else\n      return 0;\n  end case;\nend\n$$;"
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case\n    when n = 1 then\n      return 1;\n    else\n      return 0;\n  end case;\nend\n$$;"
   },
   "none": {
-   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case when n = 1 then\n  return 1;\n    else\n  return 0;\n  end case;\nend\n$$;"
-  },
-  "preserve": {
-   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case when n = 1 then\n  return 1;\n    else\n  return 0;\n  end case;\nend\n$$;"
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case\n    when n = 1 then\n    return 1;\n    else\n    return 0;\n  end case;\nend\n$$;"
   }
  },
  "layout.dollar_quote.plpgsql.control_flow.case.searched.when_indent": {
   "": {
-   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case when n = 1 then\n  return 1;\n  else\n  return 0;\n  end case;\nend\n$$;"
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case\n    when n = 1 then\n      return 1;\n    else\n      return 0;\n  end case;\nend\n$$;"
   },
   "indent": {
-   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case when n = 1 then\n  return 1;\n    else\n  return 0;\n  end case;\nend\n$$;"
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case\n    when n = 1 then\n      return 1;\n    else\n      return 0;\n  end case;\nend\n$$;"
   },
   "none": {
-   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case when n = 1 then\n  return 1;\n  else\n  return 0;\n  end case;\nend\n$$;"
-  },
-  "preserve": {
-   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case when n = 1 then\n  return 1;\n  else\n  return 0;\n  end case;\nend\n$$;"
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case\n  when n = 1 then\n    return 1;\n  else\n    return 0;\n  end case;\nend\n$$;"
   }
  },
  "layout.dollar_quote.plpgsql.control_flow.case.simple.body_indent": {
   "": {
-   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case n when 1 then\n  return 1;\n    else\n  return 0;\n  end case;\nend\n$$;"
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case n\n    when 1 then\n      return 1;\n    else\n      return 0;\n  end case;\nend\n$$;"
   },
   "indent": {
-   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case n when 1 then\n      return 1;\n    else\n      return 0;\n  end case;\nend\n$$;"
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case n\n    when 1 then\n      return 1;\n    else\n      return 0;\n  end case;\nend\n$$;"
   },
   "none": {
-   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case n when 1 then\n  return 1;\n    else\n  return 0;\n  end case;\nend\n$$;"
-  },
-  "preserve": {
-   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case n when 1 then\n  return 1;\n    else\n  return 0;\n  end case;\nend\n$$;"
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case n\n    when 1 then\n    return 1;\n    else\n    return 0;\n  end case;\nend\n$$;"
   }
  },
  "layout.dollar_quote.plpgsql.control_flow.case.simple.when_indent": {
   "": {
-   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case n when 1 then\n  return 1;\n  else\n  return 0;\n  end case;\nend\n$$;"
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case n\n    when 1 then\n      return 1;\n    else\n      return 0;\n  end case;\nend\n$$;"
   },
   "indent": {
-   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case n when 1 then\n  return 1;\n    else\n  return 0;\n  end case;\nend\n$$;"
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case n\n    when 1 then\n      return 1;\n    else\n      return 0;\n  end case;\nend\n$$;"
   },
   "none": {
-   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case n when 1 then\n  return 1;\n  else\n  return 0;\n  end case;\nend\n$$;"
-  },
-  "preserve": {
-   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case n when 1 then\n  return 1;\n  else\n  return 0;\n  end case;\nend\n$$;"
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case n\n  when 1 then\n    return 1;\n  else\n    return 0;\n  end case;\nend\n$$;"
   }
  },
  "layout.dollar_quote.plpgsql.control_flow.if.body_indent": {
   "": {
-   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n      v int := 0;\nbegin\n  if n \u003e 0 then\n  v := n;\n  end if;\n  for i in 1..n loop\n  v := v + i;\n  end loop;\n  return v;\nend\n$$;"
+   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n  v int := 0;\nbegin\n  if n \u003e 0 then\n    v := n;\n  end if;\n  for i in 1..n loop\n    v := v + i;\n  end loop;\n  return v;\nend\n$$;"
   },
   "indent": {
-   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n      v int := 0;\nbegin\n  if n \u003e 0 then\n    v := n;\n  end if;\n  for i in 1..n loop\n  v := v + i;\n  end loop;\n  return v;\nend\n$$;"
+   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n  v int := 0;\nbegin\n  if n \u003e 0 then\n    v := n;\n  end if;\n  for i in 1..n loop\n    v := v + i;\n  end loop;\n  return v;\nend\n$$;"
   },
   "none": {
-   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n      v int := 0;\nbegin\n  if n \u003e 0 then\n  v := n;\n  end if;\n  for i in 1..n loop\n  v := v + i;\n  end loop;\n  return v;\nend\n$$;"
-  },
-  "preserve": {
-   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n      v int := 0;\nbegin\n  if n \u003e 0 then\n  v := n;\n  end if;\n  for i in 1..n loop\n  v := v + i;\n  end loop;\n  return v;\nend\n$$;"
+   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n  v int := 0;\nbegin\n  if n \u003e 0 then\n  v := n;\n  end if;\n  for i in 1..n loop\n    v := v + i;\n  end loop;\n  return v;\nend\n$$;"
   }
  },
  "layout.dollar_quote.plpgsql.control_flow.loop.body_indent": {
   "": {
-   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n      v int := 0;\nbegin\n  if n \u003e 0 then\n  v := n;\n  end if;\n  for i in 1..n loop\n  v := v + i;\n  end loop;\n  return v;\nend\n$$;"
+   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n  v int := 0;\nbegin\n  if n \u003e 0 then\n    v := n;\n  end if;\n  for i in 1..n loop\n    v := v + i;\n  end loop;\n  return v;\nend\n$$;"
   },
   "indent": {
-   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n      v int := 0;\nbegin\n  if n \u003e 0 then\n  v := n;\n  end if;\n  for i in 1..n loop\n    v := v + i;\n  end loop;\n  return v;\nend\n$$;"
+   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n  v int := 0;\nbegin\n  if n \u003e 0 then\n    v := n;\n  end if;\n  for i in 1..n loop\n    v := v + i;\n  end loop;\n  return v;\nend\n$$;"
   },
   "none": {
-   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n      v int := 0;\nbegin\n  if n \u003e 0 then\n  v := n;\n  end if;\n  for i in 1..n loop\n  v := v + i;\n  end loop;\n  return v;\nend\n$$;"
-  },
-  "preserve": {
-   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n      v int := 0;\nbegin\n  if n \u003e 0 then\n  v := n;\n  end if;\n  for i in 1..n loop\n  v := v + i;\n  end loop;\n  return v;\nend\n$$;"
+   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n  v int := 0;\nbegin\n  if n \u003e 0 then\n    v := n;\n  end if;\n  for i in 1..n loop\n  v := v + i;\n  end loop;\n  return v;\nend\n$$;"
   }
  },
  "layout.dollar_quote.plpgsql.declare.indent": {
   "": {
-   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n      v int := 0;\nbegin\n      if n \u003e 0 then\n      v := n;\n      end if;\n      for i in 1..n loop\n      v := v + i;\n      end loop;\n      return v;\nend\n$$;"
+   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n  v int := 0;\nbegin\n  if n \u003e 0 then\n    v := n;\n  end if;\n  for i in 1..n loop\n    v := v + i;\n  end loop;\n  return v;\nend\n$$;"
   },
   "indent": {
-   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n  v int := 0;\nbegin\n      if n \u003e 0 then\n      v := n;\n      end if;\n      for i in 1..n loop\n      v := v + i;\n      end loop;\n      return v;\nend\n$$;"
+   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n  v int := 0;\nbegin\n  if n \u003e 0 then\n    v := n;\n  end if;\n  for i in 1..n loop\n    v := v + i;\n  end loop;\n  return v;\nend\n$$;"
   },
   "none": {
-   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\nv int := 0;\nbegin\n      if n \u003e 0 then\n      v := n;\n      end if;\n      for i in 1..n loop\n      v := v + i;\n      end loop;\n      return v;\nend\n$$;"
-  },
-  "preserve": {
-   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n      v int := 0;\nbegin\n      if n \u003e 0 then\n      v := n;\n      end if;\n      for i in 1..n loop\n      v := v + i;\n      end loop;\n      return v;\nend\n$$;"
-  }
- },
- "layout.engine": {
-  "": {
-   "t": "select a,\n b from\n   t where a = 1\n  and b = 2;"
-  },
-  "canonical": {
-   "t": "select a, b from t where a = 1 and b = 2;"
-  },
-  "classic": {
-   "t": "select a,\n b from\n   t where a = 1\n  and b = 2;"
-  }
- },
- "layout.indent.normalize": {
-  "": {
-   "t": "select\n  id,\n  name\nfrom users\nwhere\n  active = true;"
-  },
-  "change": {
-   "t": "select\n\tid,\n\tname\nfrom users\nwhere\n\tactive = true;"
-  },
-  "preserve": {
-   "t": "select\n  id,\n  name\nfrom users\nwhere\n  active = true;"
-  }
- },
- "layout.indent.remainder": {
-  "": {
-   "t": "   select 1;\n     select 2;\n        select 3;"
-  },
-  "add": {
-   "t": "   select 1;\n     select 2;\n        select 3;"
-  },
-  "keep": {
-   "t": "   select 1;\n     select 2;\n        select 3;"
-  },
-  "remove": {
-   "t": "   select 1;\n     select 2;\n        select 3;"
-  },
-  "round": {
-   "t": "   select 1;\n     select 2;\n        select 3;"
+   "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\nv int := 0;\nbegin\n  if n \u003e 0 then\n    v := n;\n  end if;\n  for i in 1..n loop\n    v := v + i;\n  end loop;\n  return v;\nend\n$$;"
   }
  },
  "layout.indent.size": {
   "": {
-   "t": "select\n  id,\n  name\nfrom\n  users\nwhere\n  active = true;"
+   "t": "select\n  id,\n  name from\n  users where\n  active = true;"
   },
   "1": {
-   "t": "select\n id,\n name\nfrom\n users\nwhere\n active = true;"
+   "t": "select\n id,\n name from\n users where\n active = true;"
   },
   "2": {
-   "t": "select\n  id,\n  name\nfrom\n  users\nwhere\n  active = true;"
+   "t": "select\n  id,\n  name from\n  users where\n  active = true;"
   },
   "3": {
-   "t": "select\n   id,\n   name\nfrom\n   users\nwhere\n   active = true;"
+   "t": "select\n   id,\n   name from\n   users where\n   active = true;"
   },
   "4": {
-   "t": "select\n    id,\n    name\nfrom\n    users\nwhere\n    active = true;"
+   "t": "select\n    id,\n    name from\n    users where\n    active = true;"
   },
   "6": {
-   "t": "select\n      id,\n      name\nfrom\n      users\nwhere\n      active = true;"
+   "t": "select\n      id,\n      name from\n      users where\n      active = true;"
   },
   "8": {
-   "t": "select\n        id,\n        name\nfrom\n        users\nwhere\n        active = true;"
+   "t": "select\n        id,\n        name from\n        users where\n        active = true;"
   }
  },
  "layout.indent.type": {
   "": {
-   "t": "select\n  id,\n  name\nfrom\n  users\nwhere\n  active = true;"
+   "t": "select\n  id,\n  name from\n  users where\n  active = true;"
   },
   "spaces": {
-   "t": "select\n  id,\n  name\nfrom\n  users\nwhere\n  active = true;"
+   "t": "select\n  id,\n  name from\n  users where\n  active = true;"
   },
   "tab": {
-   "t": "select\n\tid,\n\tname\nfrom\n\tusers\nwhere\n\tactive = true;"
+   "t": "select\n\tid,\n\tname from\n\tusers where\n\tactive = true;"
   }
  },
  "layout.line_length": {
   "": {
-   "t": "select customer_id, order_date, total_amount, shipping_address, billing_address\nfrom orders;"
+   "t": "select customer_id, order_date, total_amount, shipping_address, billing_address from orders;"
   },
   "128": {
-   "t": "select customer_id, order_date, total_amount, shipping_address, billing_address\nfrom orders;"
+   "t": "select customer_id, order_date, total_amount, shipping_address, billing_address from orders;"
   },
   "200": {
-   "t": "select customer_id, order_date, total_amount, shipping_address, billing_address\nfrom orders;"
+   "t": "select customer_id, order_date, total_amount, shipping_address, billing_address from orders;"
   },
   "40": {
    "t": "select\n  customer_id,\n  order_date,\n  total_amount,\n  shipping_address,\n  billing_address\nfrom orders;"
@@ -1633,6 +1380,17 @@ window.CB_EXAMPLES = {
    "t": "select customer_id, order_date, total_amount, shipping_address, billing_address\nfrom orders;"
   }
  },
+ "layout.mode": {
+  "": {
+   "t": "select a,\n b from\n   t where a = 1\n  and b = 2;"
+  },
+  "format": {
+   "t": "select a, b from t where a = 1 and b = 2;"
+  },
+  "preserve": {
+   "t": "select a,\n b from\n   t where a = 1\n  and b = 2;"
+  }
+ },
  "layout.paren_indent.open": {
   "": {
    "t": "select *\nfrom (\n  select id\n  from users\n  where active\n) s\nwhere id in (\n  select user_id\n  from orders\n);"
@@ -1640,16 +1398,13 @@ window.CB_EXAMPLES = {
   "own_line": {
    "t": "select *\nfrom\n(\n  select id\n  from users\n  where active\n) s\nwhere id in\n(\n  select user_id\n  from orders\n);"
   },
-  "preserve": {
-   "t": "select *\nfrom (\n  select id\n  from users\n  where active\n) s\nwhere id in (\n  select user_id\n  from orders\n);"
-  },
   "same_line": {
    "t": "select *\nfrom (\n  select id\n  from users\n  where active\n) s\nwhere id in (\n  select user_id\n  from orders\n);"
   }
  },
  "layout.subquery.break": {
   "": {
-   "t": "select *\nfrom (select id, name from users where active) s\nwhere id in (select id from orders);\n\nselect *\nfrom ( select 1 ) t;"
+   "t": "select *\nfrom (\n  select id, name\n  from users\n  where active\n) s\nwhere id in (select id from orders);\n\nselect *\nfrom (select 1) t;"
   },
   "always": {
    "t": "select *\nfrom (\n  select id, name\n  from users\n  where active\n) s\nwhere id in (\n  select id\n  from orders\n);\n\nselect *\nfrom (\n  select 1\n) t;"
@@ -1659,29 +1414,23 @@ window.CB_EXAMPLES = {
   },
   "never": {
    "t": "select *\nfrom (select id, name from users where active) s\nwhere id in (select id from orders);\n\nselect *\nfrom (select 1) t;"
-  },
-  "preserve": {
-   "t": "select *\nfrom (select id, name from users where active) s\nwhere id in (select id from orders);\n\nselect *\nfrom ( select 1 ) t;"
   }
  },
  "layout.union.blank_line": {
   "": {
-   "t": "select id from a union all select id from b;"
+   "t": "select id\nfrom a\nunion all\nselect id\nfrom b;"
   },
   "after": {
-   "t": "select id from a\nunion all\n\nselect id from b;"
+   "t": "select id\nfrom a\nunion all\n\nselect id\nfrom b;"
   },
   "before": {
-   "t": "select id from a\n\nunion all select id from b;"
+   "t": "select id\nfrom a\n\nunion all\nselect id\nfrom b;"
   },
   "both": {
-   "t": "select id from a\n\nunion all\n\nselect id from b;"
+   "t": "select id\nfrom a\n\nunion all\n\nselect id\nfrom b;"
   },
   "none": {
-   "t": "select id from a\nunion all select id from b;"
-  },
-  "preserve": {
-   "t": "select id from a union all select id from b;"
+   "t": "select id\nfrom a\nunion all\nselect id\nfrom b;"
   }
  },
  "literals.case": {

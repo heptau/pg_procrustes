@@ -1,7 +1,5 @@
-CREATE OR REPLACE VIEW v (
-   a,
-   b
-) WITH (security_barrier) AS SELECT a, b FROM t WHERE x = 1 WITH LOCAL CHECK OPTION;
+CREATE OR REPLACE VIEW v (a, b) WITH (security_barrier) AS
+SELECT a, b FROM t WHERE x = 1 WITH LOCAL CHECK OPTION;
 CREATE TRIGGER trg
    BEFORE INSERT OR UPDATE
    ON public.t
@@ -44,5 +42,6 @@ CREATE SEQUENCE IF NOT EXISTS s
    NO CYCLE
    OWNED BY t.id;
 ALTER SEQUENCE s RESTART WITH 1 CYCLE;
-CREATE POLICY q ON t -- the comment keeps this statement as written
-  USING (TRUE);
+CREATE POLICY q
+   ON t -- the comment keeps this statement as written
+   USING (TRUE);

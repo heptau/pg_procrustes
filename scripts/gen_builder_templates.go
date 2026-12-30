@@ -113,12 +113,9 @@ func main() {
 		buf.WriteString("\n")
 	}
 	buf.WriteString("};\n")
-	b, err := json.MarshalIndent(map[string]any{
-		"defaults": config.CanonicalDefaults(), // instead of preserve, which these options do not take there
-		"only":     config.CanonicalOnly(),     // values the classic engine does not have
-	}, "", "  ")
+	b, err := json.MarshalIndent(config.FormatDefaults(), "", "  ")
 	failIf(err)
-	fmt.Fprintf(&buf, "// What layout.engine: canonical changes (config/engine.go).\nwindow.CB_CANONICAL = %s;\n", b)
+	fmt.Fprintf(&buf, "// Options that do not take preserve with layout.mode: format, and their defaults there (config/layoutmode.go).\nwindow.CB_FORMAT_DEFAULTS = %s;\n", b)
 
 	const out = "docs/config-builder-templates.js"
 	if *check {

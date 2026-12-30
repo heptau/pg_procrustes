@@ -1,4 +1,5 @@
 layout:
+  mode: format
   ddl:
     create_view: {columns: always}
     create_trigger: {break: always}

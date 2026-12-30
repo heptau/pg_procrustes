@@ -57,5 +57,6 @@ CREATE SEQUENCE IF NOT EXISTS s
 ALTER SEQUENCE s
    RESTART WITH 1
    CYCLE;
-CREATE POLICY q ON t -- the comment keeps this statement as written
-  USING (TRUE);
+CREATE POLICY q
+   ON t -- the comment keeps this statement as written
+   USING (TRUE);

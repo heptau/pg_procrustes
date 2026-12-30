@@ -5,7 +5,7 @@
 // value for EVERY option, as written or with its white space scrambled. The sample depends only on
 // -seed, so two versions of the formatter can be compared on the same cases.
 //
-//	go run scripts/error_rate.go [-n 20000] [-seed 1] [-engine canonical] [-dep] [-show 3] [-save dir] <dir>...
+//	go run scripts/error_rate.go [-n 20000] [-seed 1] [-mode preserve] [-dep] [-show 3] [-save dir] <dir>...
 package main
 
 import (
@@ -34,7 +34,7 @@ type result struct {
 // decided turns every "preserve" of an assignment into another value of the option.
 func decided(a sweep.Assignment, sp *sweep.Space, r *rand.Rand) {
 	for _, k := range sp.Keys {
-		for a[k] == "preserve" || a[k] == "" || a[k] == "keep" {
+		for a[k] == "preserve" || a[k] == "" {
 			vals := sp.Values[k]
 			a[k] = vals[r.Intn(len(vals))]
 			if len(vals) == 1 {
@@ -82,7 +82,7 @@ func main() {
 	seed := flag.Int64("seed", 1, "seed of the sample")
 	show := flag.Int("show", 0, "failures to print per group (shrunk)")
 	dep := flag.Bool("dep", false, "also check that the white space of the input does not change the result; no option is preserve")
-	engine := flag.String("engine", "", "layout.engine for every config (classic | canonical)")
+	mode := flag.String("mode", "", "layout.mode for every config (default: format)")
 	save := flag.String("save", "", "directory for the shrunk failures that are shown")
 	flag.Parse()
 
@@ -131,8 +131,8 @@ func main() {
 			panic(err)
 		}
 		c.OutputCheck = config.OutputCheckFail
-		if *engine != "" {
-			c.Layout.Engine = config.LayoutEngine(*engine)
+		if *mode != "" {
+			c.Layout.Mode = config.LayoutMode(*mode)
 		}
 		cfgs = append(cfgs, named{"template", t, nil, c})
 	}
@@ -145,8 +145,8 @@ func main() {
 		if *dep {
 			decided(a, space, r)
 		}
-		if *engine != "" {
-			a["layout.engine"] = *engine
+		if *mode != "" {
+			a["layout.mode"] = *mode
 		}
 		c, err := a.Config()
 		if err != nil {

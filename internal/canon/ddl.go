@@ -351,6 +351,11 @@ var tableConstraintWords = map[string]bool{"constraint": true, "primary": true, 
 // definitions writes CREATE TABLE name (…) / CREATE TYPE name AS (…): a definition per line.
 func (p *printer) definitions(from, open, to int, ind string, mode config.BreakMode, align config.ColumnAlignMode) {
 	end := p.match[open]
+	if mode == config.BreakNever {
+		p.run(from, end+1)
+		p.expr(end+1, to)
+		return
+	}
 	if end == open+1 || !should(mode, p.fits(from, to, 1)) {
 		p.expr(from, to)
 		return
@@ -583,6 +588,8 @@ func (p *printer) function(from, open, to int, ind string) bool {
 	if end > open+1 && should(cf.Params, fits) {
 		p.run(from, open)
 		p.parenList(open, end, ind)
+	} else if cf.Params == config.BreakNever {
+		p.run(from, end+1)
 	} else {
 		p.expr(from, end+1)
 	}

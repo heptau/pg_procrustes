@@ -7,53 +7,50 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- `layout.engine: canonical`: a new layout engine that ignores the line breaks and indents of the input and computes the layout from the SQL and the options alone, so the same statement always comes out the same. `classic` (the previous engine) stays the default without a template; options have defaults of their own there (`auto`, `indent`, …) and `preserve` is an error where the engine could not keep anything. New values for it: `join_on_position: auto` (`ON` on its own line when the `JOIN` is too long), `paren_indent.open: same_line`, `newline_after_open` / `newline_before_close: auto`, `control_flow.if` / `loop.blank_line_before: remove_inside`. Blank lines right inside a PL/pgSQL block are removed by default, and long `json_build_object` / `jsonb_build_object` calls get one key and value per line
+- `layout.mode`: `preserve` (default) keeps the line breaks and indents as written and applies only the other rules; `format` computes the whole layout from the SQL and the options alone, so a statement comes out the same however it was typed. With `format` options have defaults of their own (`auto`, `indent`, …; `--print-config` shows them)
+- New values: `join_on_position: auto` (`ON` on its own line when the `JOIN` is too long), `paren_indent.open: same_line`, `newline_after_open` / `newline_before_close: auto`, `control_flow.if` / `loop.blank_line_before: remove_inside`. Long `json_build_object` / `jsonb_build_object` calls get one key and value per line
 - `scripts/error_rate.go` measures how often formatting fails on random statements and random option combinations
 - psql variables (`:name`, `:'name'`, `:"name"`): a script that uses them is formatted and they are kept as written; before, it was a syntax error. Tests in `formatter/psqlvars_test.go`
 - CI runs the tests on Linux, macOS and Windows, and a headless test of the Neovim plugin (`tests/nvim_test.lua`); CLI tests run `main()` with its flags and exit status (`cmd/pg_procrustes/cli_test.go`); `.gitattributes` keeps LF line ends on checkout
 
 ### Changed
 
-- **The templates `ai`, `modern` and `postgresql` use `layout.engine: canonical`**: files formatted with them will be reformatted once. Set `layout.engine: classic` below `template:` to keep the previous layout (with `modern` also `content.join_on_position: inline`)
+- **Breaking: a config with `layout` options needs `layout.mode: format`**; without a mode it is refused with an error that says so. The layout is computed by a new engine, the old one is gone: files are reformatted once, also with the templates `ai`, `modern` and `postgresql`. A config without a `layout` section works as before
+- **Breaking: single `layout` options have no `preserve` any more**, so formatting only a part of the layout (only `CASE`, only PL/pgSQL blocks, only the indentation) is not possible; leave an option out for its default. `trailing_whitespace`, `statement_break`, `inline_spacing`, `paren_spacing`, `comma_spacing`, `cast_spacing` and `comments.align_trailing` refuse `preserve` with `mode: format`
+- Blank lines right inside a PL/pgSQL block are removed by default
 - A formatting pass whose result would change again on the next run is repeated until it settles, so the output is always stable (not with `output_check: off` or `syntax_errors: ignore`)
 - `output_check: skip`: a statement whose layout would change its meaning now still gets the token rules (casing, spacing); it stays as written only when those fail as well
 - VS Code extension: `vscode-languageclient` 12.0.0, TypeScript 7.1; GitHub Actions `checkout`, `setup-node`, `upload-artifact`, `download-artifact` and `golangci-lint-action` updated
 - `scripts/corpus_check.go -fp` uses the output check, so spellings that options rewrite on purpose are no longer reported as `ast-changed`
 
+### Removed
+
+- `layout.indent.normalize`, `layout.indent.remainder` (the indentation is always written anew), `layout.content.wrap_expressions` (what is longer than `line_length` is always broken), `layout.clauses.exception` and `layout.content.join_on.first_item` (no effect), `declare_when_empty: add`. A config that uses them is refused with an explanation
+
 ### Fixed
 
+- Layout bugs that came from editing the line breaks of the input are gone with the old engine: output that changed on the second run, wrong indentation in nested PL/pgSQL blocks and below comments, code taken for a clause (a table called `set`), quadratic time on long PL/pgSQL bodies
 - A string constant could be cased like the name in front of it (`OPTIONS ("user" 'Bob')`), and `aliases.as: remove` dropped the mandatory `AS` of `INSERT INTO t /* c */ AS i`: both refused by the output check
 - PL/pgSQL: a query with its `INTO` at the end was not understood, so options such as `aliases.as` did not apply to it
 - Config Builder: the indentation of PL/pgSQL `CASE` statements (`control_flow.case.*.when_indent` / `body_indent`, used by the `ai` template) can be set
 - `ALTER TEXT SEARCH CONFIGURATION … MAPPING [IF EXISTS] FOR int` became `integer` and was refused by the output check; `TEXT` in it was cased as a data type
-- `order_asc: remove` behind a `--` comment pulled the following code into the comment (refused by the output check); `not_in: not_equals_all` wrote `<>` also with `inequality_op: c`; `join_form: long` with a comment inside `FULL JOIN`
-- PL/pgSQL bodies with `begin_body.indent` set to `indent` or `none`: statements whose continuation lines stood left of their first line, and comments at the end of a block, needed several runs to settle
-- `control_flow.case`: `body_indent` was ignored for a body on its own line while `body_break` was `preserve`; the `ai` template now indents `CASE` statements like `IF` and `LOOP`
-- A parenthesis inside a `/* */` comment over several lines was taken for code, which made the layout unstable
-- `begin_body.indent: indent` (as in the `ai` template) now indents the declarations and statements of nested `BEGIN … END` blocks by their depth; before, they kept the indentation of the input
-- A table called `set` (`update a set x = 1 from set, b`) was laid out as a `SET` clause and refused by the output check
-- Not idempotent: `CAST(CAST(x AS a) AS b)` with `cast_style: operator`; a `(` alone on its line below a function name
-- PL/pgSQL `control_flow` indentation (as in the `ai` template) did not count nested `BEGIN … END` blocks: correctly indented `IF` / `LOOP` / `CASE` inside one was moved out a level, and `EXCEPTION WHEN` in a block inside a `CASE` branch was indented as a branch
-- A comment in front of an `IF`, `CASE` or `BEGIN` hid it from `control_flow`: such a `CASE` was not formatted at all
-- `statement_break: always` did not apply inside `BEGIN ATOMIC`; a comment on its own line before a leading comma in a subquery moved on the second run
+- `order_asc: remove` behind a `--` comment pulled the following code into the comment (refused by the output check); `not_in: not_equals_all` wrote `<>` also with `inequality_op: c`; `join_form: long` with a comment inside `FULL JOIN` or behind the `JOIN` option of `CREATE OPERATOR`
+- Not idempotent: `CAST(CAST(x AS a) AS b)` with `cast_style: operator`
+- `statement_break: always` did not apply inside `BEGIN ATOMIC`
 - `-- pg_procrustes: off/on` inside a statement: the layout could move a comma across the region and write invalid SQL, or a valid script was refused as a syntax error; such a statement is now left as written
 - `COPY … FROM stdin` was not recognised with `delimiter ';'`, a `;` in a column name or comment, more code on its line or as `\copy`, and its data was rewritten as SQL or refused; large dumps also took quadratic time
 - psql scripts: `aliases.as: add` put `AS` in front of a variable (`from t :limit`), which breaks the script for psql; `:{?name}` and a variable after `@ ^ & # % ?` were syntax errors
-- PL/pgSQL: a body starting with a `<<label>>` was not treated as PL/pgSQL; labels were cased like keywords; rebuilding a block dropped what stood between `END` and `;` (a label, a comment); a section whose code follows `declare` / `begin` on the same line was not idempotent with `blank_line_before`
-- `BEGIN ATOMIC`: the first statement of the body was laid out as part of `CREATE FUNCTION` (`VALUES` at column 0)
+- PL/pgSQL: a body starting with a `<<label>>` was not treated as PL/pgSQL; labels were cased like keywords
 - `national character varying` became `national varchar`, `U&"…"` identifiers were case-folded, `CAST` in `CREATE STATISTICS` and the name in `xmlpi` were rewritten: all refused by the output check
 - A config now refuses a value outside the allowed ones for every option (41 options accepted anything), and a second YAML document, which was silently ignored; an empty section (all its options commented out) no longer wipes what the `template:` set
 - CLI: arguments that match no `.sql` file are an error instead of reading stdin (a false pass of `--check` in CI); linked directories and linked `.sql` files are searched; `--out-dir` inside the input directory is not read back; a file named like a flag works after `--`; `-w` no longer replaces a read-only file; `--backup=` with an empty value and `--diff` with `--out-dir` are errors
 - LSP: edits are placed correctly in a document with lone `\r` line breaks; a panic while computing diagnostics no longer stops the server
 - Neovim: formatting an already formatted buffer no longer marks it modified
 - VS Code: restarting while the server is still starting no longer leaves two servers running; `pgProcrustes.configPath` is no longer offered per folder, where it was ignored
-- A long PL/pgSQL body took quadratic time with `case.*.body_break` set (as in the shipped templates): 4000 `IF` statements took 8 s, now 0.4 s
-- `cast_spacing: remove` with a line break beside `::` and a layout came out as `0 ::a` on the first run and `0::a` on the second
 - `COPY … FROM stdin` after another statement on its line was not recognised, so its data was a syntax error; in a function body, where no data follows, it swallowed the rest of the script
 - The templates (`cast_style`, `aliases.as`, `data_types.form`, `quoted_identifiers`) changed the meaning of some statements, which the output check refused: `CAST(x AS t)` in `FROM` or as an index column, names after `AS` in `XMLNAMESPACES`, `XMLATTRIBUTES`, `XMLELEMENT` and `JSON_TABLE` / `PASSING` (`AS int` became `AS integer`, `AS` was removed), `r."foreach"` in PL/pgSQL
 - The output check itself refused correct results for `JSON_TABLE` and `CREATE SUBSCRIPTION` (positions named `*_location` were compared)
 - `semicolons: add` put a `;` behind a psql meta-command at the end of a file (`\d+ t;`)
-- Not idempotent: statements sharing a line before a psql meta-command were indented once more on the second run; some comment lines and continuation lines of a list item behind a comment moved on the second run; a line of blanks inside a `/* */` comment above a column definition lost them only on the second run
 - An alias longer than the 63 bytes PostgreSQL keeps was not recognised, so `aliases.as: add` put `AS` in only on the second run
 
 ## [0.7.1] — 2026-12-22

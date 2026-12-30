@@ -12,11 +12,12 @@ WHEN NOT MATCHED BY SOURCE THEN DO NOTHING;
 
 CREATE OR REPLACE FUNCTION sync() RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
-MERGE INTO t
-USING
-   u
-ON
-   t.id = u.id
-WHEN MATCHED THEN UPDATE SET a = u.a
-WHEN NOT MATCHED THEN INSERT (id, a) VALUES (u.id, u.a);
-END $$;
+   MERGE INTO t
+   USING
+      u
+   ON
+      t.id = u.id
+   WHEN MATCHED THEN UPDATE SET a = u.a
+   WHEN NOT MATCHED THEN INSERT (id, a) VALUES (u.id, u.a);
+END
+$$;

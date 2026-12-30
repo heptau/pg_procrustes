@@ -68,7 +68,6 @@ var matrixVariants = []matrixVariant{
 	{"paren_open_own_line_ddl", func(c *config.Config) {
 		c.Layout.DDL.CreateTable.Break = config.BreakAlways
 		c.Layout.DDL.CreateIndex.Break = config.BreakAlways
-		c.Layout.Content.WrapExpressions = config.WrapWrap
 		c.Layout.LineLength = 60
 		c.Layout.ParenIndent.Open = config.ParenOpenOwnLine
 	}},
@@ -227,14 +226,12 @@ var matrixVariants = []matrixVariant{
 		c.Layout.LineLength = 40
 		c.Layout.Clauses.Break = config.BreakAlways
 		c.Layout.Content.Break = config.BreakAuto
-		c.Layout.Content.WrapExpressions = config.WrapWrap
 	}},
 	{"wrap_always_tabs_comma_start", func(c *config.Config) {
 		c.Layout.LineLength = 30
 		c.Layout.Clauses.Break = config.BreakAlways
 		c.Layout.Content.Break = config.BreakAlways
 		c.Layout.Content.CommaPosition = config.CommaStart
-		c.Layout.Content.WrapExpressions = config.WrapWrap
 		c.Layout.Indent.Type = config.IndentTypeTab
 	}},
 	{"ddl_never", func(c *config.Config) {
@@ -377,7 +374,6 @@ var matrixVariants = []matrixVariant{
 	{"plpgsql_end_semicolon_declare", func(c *config.Config) {
 		pl := &c.Layout.DollarQuote.PLpgSQL
 		pl.EndSemicolon = config.EndSemicolonAdd
-		pl.DeclareEmpty = config.WhenEmptyAdd
 	}},
 	{"dollar_boundary", func(c *config.Config) {
 		dq := &c.Layout.DollarQuote
@@ -409,7 +405,6 @@ var matrixVariants = []matrixVariant{
 	}},
 	{"indent_normalize_tabs", func(c *config.Config) {
 		c.Layout.Indent.Type = config.IndentTypeTab
-		c.Layout.Indent.Normalize = config.IndentNormalizeChange
 		c.Layout.Clauses.Break = config.BreakAlways
 	}},
 	{"whitespace_and_blank_lines", func(c *config.Config) {

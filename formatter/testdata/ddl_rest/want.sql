@@ -58,9 +58,14 @@ WHERE
    t.b < 3
 RETURNING
    a;
-INSERT INTO t (a)
+INSERT INTO t (
+   a
+)
 VALUES
    (1)
 ON CONFLICT DO NOTHING;
-ALTER TABLE t ADD CONSTRAINT k1 FOREIGN KEY (a) REFERENCES u (a) -- a comment keeps this as written
-  ON DELETE CASCADE;
+ALTER TABLE t
+   ADD CONSTRAINT k1
+      FOREIGN KEY (a)
+      REFERENCES u (a) -- a comment keeps this as written
+      ON DELETE CASCADE;

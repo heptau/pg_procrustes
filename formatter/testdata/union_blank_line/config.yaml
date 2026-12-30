@@ -1,3 +1,6 @@
 layout:
+  mode: format
+  clauses:
+    break: always
   union:
     blank_line: both

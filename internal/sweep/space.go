@@ -32,6 +32,7 @@ var (
 var skipped = map[string]bool{
 	"data_types.form": true, "syntax_errors": true, "line_endings": true, "schema_qualification": true,
 	"output_check": true,
+	"layout.mode":  true, // (Nested: format as soon as a layout option is set)
 }
 
 // LoadSpace reads the option space from the reference config.
@@ -111,12 +112,22 @@ type Assignment map[string]any
 
 // Nested turns the assignment into a config document. Besides the options it fixes the two
 // settings the sweep needs: the types keep their form (it would change the parse tree) and a
-// statement with a syntax error is copied as it is. A value the layout engine does not have is left out.
+// statement with a syntax error is copied as it is. The layout
+// is formatted when an option of it is set; a value that does not go with that is left out.
 func (a Assignment) Nested() map[string]any {
 	d := map[string]any{"data_types": map[string]any{"form": "preserve"}, "syntax_errors": "skip", "output_check": "fail"}
-	engine := config.LayoutEngine(fmt.Sprint(a["layout.engine"]))
+	mode := config.LayoutPreserve
+	for k := range a {
+		if strings.HasPrefix(k, "layout.") && k != "layout.mode" {
+			mode = config.LayoutFormat
+		}
+	}
+	if m, ok := a["layout.mode"]; ok {
+		mode = config.LayoutMode(fmt.Sprint(m))
+	}
+	d["layout"] = map[string]any{"mode": string(mode)}
 	for k, v := range a {
-		if config.CheckEngineValue(engine, k, fmt.Sprint(v)) != nil {
+		if config.CheckValue(mode, k, fmt.Sprint(v)) != nil {
 			continue
 		}
 		parts := strings.Split(k, ".")
@@ -157,16 +168,27 @@ func (a Assignment) Config() (*config.Config, error) {
 	return config.Load(f.Name())
 }
 
-// OneFactor returns one assignment per option value (all other options at their defaults).
+// TokenRules returns the options outside the layout: a config made of them keeps the layout as written.
+func (s *Space) TokenRules() *Space {
+	out := &Space{Values: s.Values}
+	for _, k := range s.Keys {
+		if !strings.HasPrefix(k, "layout.") {
+			out.Keys = append(out.Keys, k)
+		}
+	}
+	return out
+}
+
+// OneFactor returns one assignment per option value (all other options at their defaults), those
+// outside the layout with and without a formatted layout.
 func (s *Space) OneFactor() []Assignment {
 	var out []Assignment
 	for _, k := range s.Keys {
 		for _, v := range s.Values[k] {
-			a := Assignment{k: v}
-			if config.CheckEngineValue(config.EngineClassic, k, fmt.Sprint(v)) != nil {
-				a["layout.engine"] = string(config.EngineCanonical)
+			out = append(out, Assignment{k: v})
+			if !strings.HasPrefix(k, "layout.") {
+				out = append(out, Assignment{k: v, "layout.mode": string(config.LayoutFormat)})
 			}
-			out = append(out, a)
 		}
 	}
 	return out

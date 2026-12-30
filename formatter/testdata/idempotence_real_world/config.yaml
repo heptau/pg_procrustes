@@ -2,6 +2,7 @@ quoted_identifiers: remove_safe
 aliases:
   as: add
 layout:
+  mode: format
   clauses:
     break: always
   content:

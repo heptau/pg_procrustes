@@ -1,4 +1,9 @@
 layout:
+  mode: format
+  clauses:
+    break: always
+  subquery:
+    break: always
   paren_indent:
     mode: indent
     close_first_on_line: after

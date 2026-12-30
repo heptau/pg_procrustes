@@ -40,7 +40,12 @@ RETURNING id;
 -- 6. WITH multiple CTEs
 WITH
    active_users AS (SELECT id, name FROM users WHERE active = TRUE),
-   recent_orders AS (SELECT user_id, count(*) AS cnt FROM orders WHERE created_at > now() - interval '30 days' GROUP BY user_id),
+   recent_orders AS (
+      SELECT user_id, count(*) AS cnt
+      FROM orders
+      WHERE created_at > now() - interval '30 days'
+      GROUP BY user_id
+   ),
    top_buyers AS (SELECT u.name, ro.cnt FROM active_users AS u JOIN recent_orders AS ro ON ro.user_id = u.id WHERE ro.cnt > 5)
 SELECT *
 FROM top_buyers

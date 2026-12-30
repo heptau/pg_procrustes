@@ -13,5 +13,7 @@ WHERE s.total > 100;
 -- 2. IN with subquery
 DELETE FROM sessions
 WHERE user_id IN (
-   SELECT id FROM users WHERE is_banned = TRUE
+   SELECT id
+   FROM users
+   WHERE is_banned = TRUE
    );

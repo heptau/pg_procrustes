@@ -6,7 +6,10 @@ CREATE TABLE IF NOT EXISTS public.accounts (
    balance    numeric(18, 4)           NOT NULL DEFAULT 0, -- money
    created_at timestamp with time zone NOT NULL DEFAULT now(),
    CONSTRAINT accounts_pkey PRIMARY KEY (id),
-   CONSTRAINT accounts_tenant_fk FOREIGN KEY (tenant_id) REFERENCES public.tenants (id) ON DELETE CASCADE
+   CONSTRAINT accounts_tenant_fk
+      FOREIGN KEY (tenant_id)
+      REFERENCES public.tenants (id)
+      ON DELETE CASCADE
 ) WITH (fillfactor = 70);
 
 ALTER TABLE public.accounts

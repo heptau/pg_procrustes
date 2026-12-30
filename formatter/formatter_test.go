@@ -1317,7 +1317,8 @@ func TestSubqueryAutoBreakWithCompactCommasIsStable(t *testing.T) {
 		config.OperatorSpacingPreserve, config.BlankLinesPreserve,
 		config.ParenSpacingPreserve, config.QuotedIdentPreserve)
 	cfg.CommaSpacing = config.CommaSpacingCompact
-	cfg.Layout = config.DefaultLayout()
+	cfg.Layout = defaultLayout()
+	formatLayout(cfg)
 	cfg.Layout.LineLength = 100
 	cfg.Layout.Subquery.Break = config.BreakAuto
 	in := "select * from t1 left join\n    (select coalesce(t2.q1 + x, 0) from int8_tbl t2,\n       lateral (select t3.q1 x from int8_tbl t3,\n                  lateral (select t2.q1, t3.q1 offset 0) s))\n  on true;\n"
@@ -1342,7 +1343,8 @@ func TestAlignTrailingCommentsWithTabsIsStable(t *testing.T) {
 		config.ParenSpacingPreserve, config.QuotedIdentPreserve)
 	cfg.Comments.AlignTrailing = config.CommentAlignAlign
 	cfg.InlineSpacing = config.InlineSpacingNormalize
-	cfg.Layout = config.DefaultLayout()
+	cfg.Layout = defaultLayout()
+	formatLayout(cfg)
 	cfg.Layout.Indent.Type = config.IndentTypeTab
 	cfg.Layout.Clauses.Break = config.BreakAlways
 	cfg.Layout.Content.Break = config.BreakAlways

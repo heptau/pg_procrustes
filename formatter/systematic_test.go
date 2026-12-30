@@ -1,6 +1,7 @@
 package formatter_test
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -29,7 +30,7 @@ func TestIfConditionLinesMoveWithTheKeyword(t *testing.T) {
 		c.Layout.Subquery.Break = config.BreakAlways
 	})
 	got := formatTwice(t, c, "create function f() returns int language plpgsql as $fn$\nbegin\n\tif exists (select 1 from t where a = b) then\n\t\treturn 1;\n\tend if;\nend;\n$fn$;\n")
-	if !strings.Contains(got, "   IF EXISTS (\n      SELECT 1 FROM t WHERE a = b\n   ) THEN\n") {
+	if !strings.Contains(got, "   IF EXISTS (\n      SELECT 1 FROM t WHERE a = b\n   )\n   THEN\n") {
 		t.Errorf("condition lines did not follow the IF:\n%s", got)
 	}
 }
@@ -51,7 +52,6 @@ func TestTrailingCommentsOfLinesThatChangeTheirIndentType(t *testing.T) {
 		c := wsCfg(t, func(c *config.Config) {
 			c.Comments.AlignTrailing = config.CommentAlignAlign
 			c.Layout.Indent.Type = typ
-			c.Layout.Indent.Normalize = config.IndentNormalizeChange
 			c.Layout.DollarQuote.PLpgSQL.BeginBody.Indent = config.BodyIndentIndent
 		})
 		formatTwice(t, c, in)
@@ -73,7 +73,6 @@ func TestStringConstantLinesAreDataInIndentedBodyStatements(t *testing.T) {
 func TestIndentNormalizeLeavesDollarQuotedTextAlone(t *testing.T) {
 	c := wsCfg(t, func(c *config.Config) {
 		c.Layout.Indent.Type = config.IndentTypeTab
-		c.Layout.Indent.Normalize = config.IndentNormalizeChange
 	})
 	in := "do $$\nbegin\ncomment on table t is 'a\n   b\n      c';\nend\n$$;\ncomment on table t is $x$u\n   v\n$x$;\n"
 	got := formatTwice(t, c, in)
@@ -82,12 +81,11 @@ func TestIndentNormalizeLeavesDollarQuotedTextAlone(t *testing.T) {
 	}
 }
 
-// indent.normalize: change with spaces turns the tabs at the start of the lines of a PL/pgSQL
+// indent.type: spaces turns the tabs at the start of the lines of a PL/pgSQL
 // body into blanks as well, the first one included (it used to be left as it was).
 func TestIndentNormalizeChangesTabsInFunctionBody(t *testing.T) {
 	c := wsCfg(t, func(c *config.Config) {
 		c.Layout.Indent.Size = 2
-		c.Layout.Indent.Normalize = config.IndentNormalizeChange
 	})
 	in := "create function f() returns void language plpgsql as $$\ndeclare\n\tx int;\nbegin\n\tselect 1\n\tfrom t\n\twhere\n\t\ta = 1;\n\tif x then\n\t\tperform 1;\n\tend if;\nend $$;\n"
 	got := formatTwice(t, c, in)
@@ -121,16 +119,6 @@ func TestDeclareAndBeginOnTheLineOfTheirKeyword(t *testing.T) {
 	got := formatTwice(t, c, "do $$ declare a int[];\nbegin a := array[1,2]; raise notice 'x'; end$$;\n")
 	if strings.Contains(strings.ToLower(got), "declarea") || strings.Contains(strings.ToLower(got), "begina") {
 		t.Errorf("keyword glued to its text:\n%s", got)
-	}
-}
-
-func TestIfBlankLineBeforeLeavesOneLineIfAlone(t *testing.T) {
-	for _, act := range []config.BlankLineAction{config.BlankLineRemove, config.BlankLineAdd} {
-		c := wsCfg(t, func(c *config.Config) { c.Layout.DollarQuote.PLpgSQL.ControlFlow.If.BlankLineBefore = act })
-		got := formatTwice(t, c, "do $$\nbegin\n  for i in 1 .. 3 loop\n    if i > 1 then x := 1; end if;\n    y := 2;\n  end loop;\nend $$;\n")
-		if !strings.Contains(got, "IF i > 1 THEN x := 1; END IF;") {
-			t.Errorf("%s: one-line IF broken up:\n%s", act, got)
-		}
 	}
 }
 
@@ -191,14 +179,6 @@ func TestQuotedNameAfterAsInXmlFunctionKeepsItsQuotes(t *testing.T) {
 func TestSQLBodyIndentNoneWithMixedTabsAndBlanks(t *testing.T) {
 	c := wsCfg(t, func(c *config.Config) { c.Layout.DollarQuote.SQL.BodyIndent = config.BodyIndentNone })
 	formatTwice(t, c, "CREATE FUNCTION f() RETURNS int LANGUAGE sql\n    AS $_$\n        SELECT 1\n\t, 2\n$_$;\n")
-}
-
-func TestBeginKeepsItsIndentWhenDeclareIsRemoved(t *testing.T) {
-	c := wsCfg(t, func(c *config.Config) { c.Layout.DollarQuote.PLpgSQL.DeclareEmpty = config.WhenEmptyRemove })
-	got := formatTwice(t, c, "CREATE FUNCTION f() RETURNS trigger LANGUAGE plpgsql\n AS $function$\n DECLARE\n BEGIN\n   RETURN NEW;\n END;\n $function$;\n")
-	if !strings.Contains(got, "\n BEGIN\n") {
-		t.Errorf("BEGIN lost its indent:\n%s", got)
-	}
 }
 
 func TestInequalityAndCompactOperatorSpacingBeforeMinus(t *testing.T) {
@@ -325,8 +305,6 @@ func TestIfBlankLineAfterRemoveTakesLinesOfBlanks(t *testing.T) {
 	c := plainCfg(t, func(c *config.Config) {
 		c.Layout.DollarQuote.PLpgSQL.ControlFlow.If.BlankLineAfter = config.BlankLineRemove
 		c.Layout.Indent.Type = config.IndentTypeTab
-		c.Layout.Indent.Normalize = config.IndentNormalizeChange
-		c.Layout.Indent.Remainder = config.IndentRemainderRemove
 		c.Layout.Indent.Size = 3
 	})
 	got := formatTwice(t, c, "CREATE FUNCTION f(a int) RETURNS int LANGUAGE plpgsql AS $$\nBEGIN\n  IF a IS NULL THEN\n  \n    RETURN NULL;\n  \n  END IF;\n  RETURN 1;\nEND;\n$$;\n")
@@ -398,7 +376,11 @@ func plainCfg(t *testing.T, mutate func(*config.Config)) *config.Config {
 	if err != nil {
 		t.Fatal(err)
 	}
+	before := c.Layout
 	mutate(c)
+	if !reflect.DeepEqual(before, c.Layout) {
+		formatLayout(c)
+	}
 	if err := config.Validate(c); err != nil {
 		t.Fatal(err)
 	}
@@ -514,9 +496,9 @@ func TestRiverCteAfterCommentParenIndentCloseAfter(t *testing.T) {
 	formatTwice(t, c, "WITH\n    a AS\n    (\n        SELECT 1 AS x\n    ),\n    -- find tickets\n    b AS\n    (\n        SELECT id_ticket\n        FROM tickets\n        WHERE id_ticket = 1\n        GROUP BY id_ticket\n    ),\n    -- more\n    c AS\n    (\n        SELECT 2 FROM b\n    )\n    SELECT a.x\n    FROM a\n    JOIN b ON TRUE;\n")
 }
 
-// The query of FOR r IN select … LOOP and RETURN QUERY select … starts on the line of its
-// statement: its other clauses hang one level under that line, not at the level of FOR / RETURN.
-func TestQueryAfterForInHangsUnderItsLine(t *testing.T) {
+// The query of FOR r IN select … LOOP and RETURN QUERY select … stands one level
+// under its statement when it does not fit behind it, however it was typed.
+func TestQueryOfForAndReturnQueryIsIndented(t *testing.T) {
 	c := wsCfg(t, func(c *config.Config) {
 		c.Layout.Indent.Size = 2
 		c.Layout.Clauses.Break = config.BreakAlways
@@ -524,8 +506,8 @@ func TestQueryAfterForInHangsUnderItsLine(t *testing.T) {
 	in := "create function f() returns setof t language plpgsql as $$\nbegin\n  for r in select a from t where x = 1\n  loop\n    perform 1;\n  end loop;\n  return query select a from t where x = 1;\n  for r in\n    select a from t\n  loop\n    perform 1;\n  end loop;\nend\n$$;\n"
 	got := formatTwice(t, c, in)
 	for _, want := range []string{
-		"  for r in select a\n    from t\n    where x = 1\n  loop\n",
-		"  return query select a\n    from t\n    where x = 1;\n",
+		"  for r in\n    select a\n    from t\n    where x = 1\n  loop\n",
+		"  return query\n    select a\n    from t\n    where x = 1;\n",
 		"  for r in\n    select a\n    from t\n  loop\n",
 	} {
 		if !strings.Contains(strings.ToLower(got), want) {
@@ -545,13 +527,12 @@ func TestLoopAtEndOfHeaderLineKeepsItsIndent(t *testing.T) {
 	formatTwice(t, c, in)
 }
 
-// indent.normalize: change with indent.type: tab rewrites a mixed indent ("\t  \t" → "\t\t  "); the
+// indent.type: tab rewrites a mixed indent ("\t  \t" → "\t\t  "); the
 // statement's indent must still be found in it on the next run (the row of VALUES moved one tab further).
 func TestMixedIndentInBodyStableWithTabNormalize(t *testing.T) {
 	c := wsCfg(t, func(c *config.Config) {
 		c.Layout.Indent.Type = config.IndentTypeTab
 		c.Layout.Indent.Size = 4
-		c.Layout.Indent.Normalize = config.IndentNormalizeChange
 		c.Layout.Clauses.Break = config.BreakAuto
 		c.Layout.Content.Break = config.BreakAuto
 	})
@@ -570,14 +551,14 @@ func TestLoopHeaderLineMovesWithIfBody(t *testing.T) {
 	formatTwice(t, c, in)
 }
 
-// indent.normalize: change on a body whose lines mix blanks and tabs (`   \tif` / `\t\t\t\t'a'`): the indents
+// A body whose lines mix blanks and tabs (`   \tif` / `\t\t\t\t'a'`): the indents
 // are rewritten before the body is laid out, so the next run sees what this one saw.
 func TestMixedBlanksAndTabsInBodyStable(t *testing.T) {
 	c, err := config.Load("/nonexistent/.pg_procrustes.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.Layout.Indent.Normalize = config.IndentNormalizeChange
+	formatLayout(c)
 	c.Layout.ParenIndent.Mode = config.ParenIndentNone
 	c.Layout.DollarQuote.PLpgSQL.BeginBody.Indent = config.BodyIndentIndent
 	in := "create function f() returns trigger as $$\nbegin\n\tif tg_op = 'INSERT' then\n   \tif not exists (select from t where a = new.a) then\n      \tperform f(\n\t\t\t\t'a' || new.a || ' b');\n   \tend if;\n    \tif new.a <> old.a then\n    \tend if;\n\tend if;\nend;$$;\n"
@@ -589,7 +570,6 @@ func TestMixedBlanksAndTabsInBodyStable(t *testing.T) {
 func TestRiverWithTabIndentStable(t *testing.T) {
 	c := wsCfg(t, func(c *config.Config) {
 		c.Layout.Indent.Type = config.IndentTypeTab
-		c.Layout.Indent.Normalize = config.IndentNormalizeChange
 		c.Layout.Clauses.Break = config.BreakAuto
 		c.Layout.Clauses.Align = config.AlignRight
 		c.Layout.Content.Break = config.BreakAuto
@@ -619,8 +599,6 @@ func TestAlterTableContinuationUnderTabIndent(t *testing.T) {
 	c := wsCfg(t, func(c *config.Config) {
 		c.Layout.Indent.Type = config.IndentTypeTab
 		c.Layout.Indent.Size = 4
-		c.Layout.Indent.Normalize = config.IndentNormalizeChange
-		c.Layout.Indent.Remainder = config.IndentRemainderRemove
 		c.Layout.DDL.AlterTable.Break = config.BreakAlways
 	})
 	in := "alter table fkest add constraint fk\n  foreign key (x, x10b, x100) references fkest (x, x10, x100);\n"
@@ -632,7 +610,6 @@ func TestAlterTableContinuationUnderTabIndent(t *testing.T) {
 func TestRiverWithTabIndentForQueryStable(t *testing.T) {
 	c := wsCfg(t, func(c *config.Config) {
 		c.Layout.Indent.Type = config.IndentTypeTab
-		c.Layout.Indent.Normalize = config.IndentNormalizeChange
 		c.Layout.Clauses.Break = config.BreakAuto
 		c.Layout.Clauses.Align = config.AlignRight
 		c.Layout.Content.Break = config.BreakAuto
@@ -641,35 +618,33 @@ func TestRiverWithTabIndentForQueryStable(t *testing.T) {
 	formatTwice(t, c, in)
 }
 
-// wrap_expressions: wrap with indent.type: tab and normalize: change, a clause at "\t " (`\t WHERE`): the
+// Long arguments with indent.type: tab, a clause at "\t " (`\t WHERE`): the
 // content's indent is found again in its lines, written tabs first (the wrapped arguments moved on every run).
 func TestWrapUnderTabAndBlankIndentStable(t *testing.T) {
 	c, err := config.Load("/nonexistent/.pg_procrustes.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
+	formatLayout(c)
 	c.Layout.Indent.Type = config.IndentTypeTab
-	c.Layout.Indent.Normalize = config.IndentNormalizeChange
 	c.Layout.Clauses.Break = config.BreakAuto
 	c.Layout.Content.Break = config.BreakAuto
-	c.Layout.Content.WrapExpressions = config.WrapWrap
 	in := "CREATE RULE zapisy_noinsert AS\n    ON INSERT TO accounting.records\n   WHERE ((NULLIF((new.accounting_amount)::numeric, (0)::numeric) IS NULL) AND (NULLIF((new.amount)::numeric, (0)::numeric) IS NULL) AND (NULLIF((new.quantity)::numeric, (0)::numeric) IS NULL)) DO INSTEAD NOTHING;\n"
 	formatTwice(t, c, in)
 }
 
-// The river with wrap_expressions and indent.type: tab: the layout's indent unit is the blanks the river
+// The river with long arguments and indent.type: tab: the layout's indent unit is the blanks the river
 // writes, not a tab (the wrapped arguments moved on every run).
 func TestRiverWrapWithTabIndentStable(t *testing.T) {
 	c, err := config.Load("/nonexistent/.pg_procrustes.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
+	formatLayout(c)
 	c.Layout.Indent.Type = config.IndentTypeTab
-	c.Layout.Indent.Normalize = config.IndentNormalizeChange
 	c.Layout.Clauses.Break = config.BreakAuto
 	c.Layout.Clauses.Align = config.AlignRight
 	c.Layout.Content.Break = config.BreakAuto
-	c.Layout.Content.WrapExpressions = config.WrapWrap
 	in := "CREATE RULE zapisy_noinsert AS\n    ON INSERT TO accounting.records\n   WHERE ((NULLIF((new.accounting_amount)::numeric, (0)::numeric) IS NULL) AND (NULLIF((new.amount)::numeric, (0)::numeric) IS NULL) AND (NULLIF((new.quantity)::numeric, (0)::numeric) IS NULL)) DO INSTEAD NOTHING;\n"
 	formatTwice(t, c, in)
 }
@@ -681,9 +656,9 @@ func TestValuesRowUnderTabIndentStable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	formatLayout(c)
 	c.Layout.Indent.Type = config.IndentTypeTab
 	c.Layout.Indent.Size = 4
-	c.Layout.Indent.Normalize = config.IndentNormalizeChange
 	c.Layout.Clauses.Break = config.BreakAuto
 	c.Layout.Clauses.Align = config.AlignIndent
 	c.Layout.Content.Break = config.BreakAuto

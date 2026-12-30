@@ -439,12 +439,13 @@ func (p bodyPrinter) header(br branch, ind string) {
 		return
 	}
 	key := br.head - 1
-	if p.fits(br.from, br.head, 0) {
+	q := p.loopQuery(br)
+	if p.fits(br.from, br.head, 0) && !(q > 0 && p.breaksClauses()) {
 		p.run(br.from, br.head)
 		return
 	}
 	p.emit(br.from)
-	if q := p.loopQuery(br); q > 0 {
+	if q > 0 {
 		p.expr(br.from+1, q)
 		p.nl(ind + p.unit)
 		p.query(q, key, ind+p.unit)

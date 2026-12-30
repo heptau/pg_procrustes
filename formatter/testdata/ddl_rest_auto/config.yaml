@@ -1,4 +1,5 @@
 layout:
+  mode: format
   line_length: 50
   ddl:
     alter_table: {constraints: auto}

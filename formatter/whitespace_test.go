@@ -2,6 +2,7 @@ package formatter_test
 
 import (
 	pg_query "github.com/pganalyze/pg_query_go/v6"
+	"reflect"
 
 	"errors"
 	"strings"
@@ -17,7 +18,11 @@ func wsCfg(t *testing.T, mutate func(*config.Config)) *config.Config {
 	if err != nil {
 		t.Fatal(err)
 	}
+	before := c.Layout
 	mutate(c)
+	if !reflect.DeepEqual(before, c.Layout) {
+		formatLayout(c)
+	}
 	if err := config.Validate(c); err != nil {
 		t.Fatal(err)
 	}
@@ -201,6 +206,7 @@ func TestCompactCommasSurviveLayoutRejoin(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.CommaSpacing = config.CommaSpacingCompact
+	formatLayout(c)
 	c.Layout.Clauses.Break = config.BreakAlways
 	for _, in := range []string{
 		"select id,\n name from users;",
@@ -227,6 +233,7 @@ func TestTrailingNewlineAddNotAppliedToBodyStatements(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.TrailingNewline = config.TrailingNewlineAdd
+	formatLayout(c)
 	c.Layout.Clauses.Break = config.BreakAlways
 	in := "create function f() returns void as $$\nbegin\n  update t set a = 1 where id = 2;\nend\n$$ language plpgsql;\n"
 	got, err := formatter.Format(in, c)
@@ -247,6 +254,7 @@ func TestSubqueryAlwaysInsideFunctionBody(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	formatLayout(c)
 	c.Layout.Clauses.Break = config.BreakAlways
 	c.Layout.Subquery.Break = config.BreakAlways
 	in := "create function f() returns void as $$\nbegin\n  delete from w where k in (select k from z);\nend\n$$ language plpgsql;\n"
@@ -269,10 +277,11 @@ func TestSubqueryAlwaysInPLpgSQLConditions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	formatLayout(c)
 	c.Layout.Subquery.Break = config.BreakAlways
 	c.Layout.Clauses.Break = config.BreakAlways
 	in := "create function f() returns void as $$\nbegin\n  drop table if exists tmp;\n  if exists (select 1 from v) then\n    null;\n  elsif not exists (select 1 from w) then\n    null;\n  end if;\n  while exists (select 1 from q) loop\n    null;\n  end loop;\nend\n$$ language plpgsql;\n"
-	want := "create function f() returns void as $$\nbegin\n  drop table if exists tmp;\n  if exists (\n    select 1\n    from v\n  ) then\n    null;\n  elsif not exists (\n    select 1\n    from w\n  ) then\n    null;\n  end if;\n  while exists (\n    select 1\n    from q\n  ) loop\n    null;\n  end loop;\nend\n$$ language plpgsql;\n"
+	want := "create function f() returns void as $$\nbegin\n  drop table if exists tmp;\n  if exists (\n    select 1\n    from v\n  )\n  then\n    null;\n  elsif not exists (\n    select 1\n    from w\n  )\n  then\n    null;\n  end if;\n  while exists (\n    select 1\n    from q\n  )\n  loop\n    null;\n  end loop;\nend\n$$ language plpgsql;\n"
 	got, err := formatter.Format(in, c)
 	if err != nil {
 		t.Fatal(err)
@@ -290,6 +299,7 @@ func TestSubqueryPreserveLeavesPLpgSQLConditions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	formatLayout(c)
 	c.Layout.Clauses.Break = config.BreakAlways
 	in := "create function f() returns void as $$\nbegin\n  if exists (select 1 from v) then\n    null;\n  end if;\nend\n$$ language plpgsql;\n"
 	got, err := formatter.Format(in, c)
@@ -301,15 +311,13 @@ func TestSubqueryPreserveLeavesPLpgSQLConditions(t *testing.T) {
 	}
 }
 
-// A PL/pgSQL body written on one line stays on one line (nothing to lay out), and the
+// With layout.mode: preserve a PL/pgSQL body written on one line stays on one line, and the
 // blank line between statements is not added inside a body (it would also precede END).
 func TestOneLinePLpgSQLBodyStaysCompact(t *testing.T) {
 	c, err := config.Load("/nonexistent/.pg_procrustes.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.Layout.Clauses.Break = config.BreakAlways
-	c.Layout.Content.Break = config.BreakAlways
 	c.StatementBreak = config.StatementBreakAlways
 	in := "do $$ begin perform 1; end $$;\n"
 	got, err := formatter.Format(in, c)
@@ -345,6 +353,7 @@ func TestCallParenRemoveAcrossLineBreak(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.CallParenSpacing = config.ParenSpacingRemove
+	formatLayout(c)
 	c.Layout.Clauses.Break = config.BreakAlways
 	got, err := formatter.Format("select coalesce\n(a, b)\nfrom t;", c)
 	if err != nil {
@@ -365,6 +374,7 @@ func TestCompactOperatorsSurviveLayoutRejoin(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.OperatorSpacing = config.OperatorSpacingCompact
+	formatLayout(c)
 	c.Layout.Clauses.Break = config.BreakAlways
 	c.Layout.Content.Break = config.BreakAuto
 	in := "update t\nset (a, b)\n=\n(new.a, new.b)\nwhere id = 1;"
@@ -439,6 +449,7 @@ func TestCaseWithLineCommentIsNotRebuilt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	formatLayout(c)
 	c.Layout.Clauses.Break = config.BreakAlways
 	c.Layout.Case.Break = config.BreakAlways
 	c.Layout.Subquery.Break = config.BreakAlways
@@ -651,7 +662,7 @@ func TestDDLInBodyIsLaidOut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(got, "\n   colname text,\n") {
+	if !strings.Contains(got, "\n      colname text,\n") {
 		t.Errorf("table not broken up:\n%s", got)
 	}
 	if again, _ := formatter.Format(got, c); again != got {

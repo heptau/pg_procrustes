@@ -7,12 +7,12 @@ import (
 )
 
 // Layout breaks the statements of text into lines and indents them. text is the output of Flatten and
-// the token rules. midLine says that it continues a line of a script (it follows a semicolon).
-func Layout(text string, cfg *config.LayoutConfig, midLine bool) string {
-	return script(text, cfg, midLine, "")
+// the token rules; finish is applied to the finished text and to the one of every function body. midLine says that it continues a line of a script (it follows a semicolon).
+func Layout(text string, cfg *config.LayoutConfig, midLine bool, finish func(string) string) string {
+	return finish(script(text, cfg, midLine, "", finish))
 }
 
-func script(text string, cfg *config.LayoutConfig, midLine bool, ind string) string {
+func script(text string, cfg *config.LayoutConfig, midLine bool, ind string, finish func(string) string) string {
 	toks, err := scan(text, midLine, cfg)
 	if err != nil {
 		return text
@@ -20,7 +20,7 @@ func script(text string, cfg *config.LayoutConfig, midLine bool, ind string) str
 	settle(toks, cfg)
 	for i := range toks {
 		if delim, body, lang, ok := codeBody(toks, i); ok {
-			toks[i].text = delim + layoutBody(body, lang, cfg) + delim
+			toks[i].text = delim + finish(layoutBody(body, lang, cfg, finish)) + delim
 		}
 	}
 	p := newPrinter(toks, cfg)
@@ -89,7 +89,7 @@ func (p *printer) statementEnd(from, last int) int {
 }
 
 // layoutBody lays out the text between the $$ of a function body.
-func layoutBody(body, lang string, cfg *config.LayoutConfig) string {
+func layoutBody(body, lang string, cfg *config.LayoutConfig, finish func(string) string) string {
 	dq := &cfg.DollarQuote
 	size := newPrinter([]tok{{}}, cfg).unit
 	var out string
@@ -109,7 +109,7 @@ func layoutBody(body, lang string, cfg *config.LayoutConfig) string {
 		if dq.SQL.BodyIndent == config.BodyIndentNone {
 			ind = ""
 		}
-		out = strings.Trim(script(strings.Trim(body, " \t\n"), cfg, false, ind), "\n")
+		out = strings.Trim(script(strings.Trim(body, " \t\n"), cfg, false, ind, finish), "\n")
 		if out == "" {
 			return body
 		}

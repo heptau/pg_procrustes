@@ -2,11 +2,11 @@ aliases:
   as: add
 semicolons: add
 layout:
+  mode: format
   line_length: 100
   indent:
     type: tab
     size: 3
-    normalize: change
   clauses:
     break: auto
     align: same
@@ -14,7 +14,7 @@ layout:
     break: auto
     align: indent
   case:
-    break: preserve
+    break: auto
     indent: indent
   paren_indent:
     mode: indent

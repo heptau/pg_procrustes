@@ -254,6 +254,8 @@
       transition: background 0.12s;
     }
     .form-row:hover { background: var(--surface2); }
+    .form-row.off { opacity: .5; }
+    .group-off { font-size: 12px; color: var(--muted); padding: 0 10px 8px; }
     .form-row.focused { background: rgba(91,141,238,.08); outline: 1px solid rgba(91,141,238,.3); }
 
     .form-row label {
@@ -873,7 +875,8 @@ const UI_EN = {
   cb_sample_out: 'Result with this setting',
   cb_sample_same: 'No change with this setting.',
   cb_sample_num: 'Example computed for {0}',
-  cb_sample_note: 'Shown with every other option at “preserve”; the real result also depends on your other settings.',
+  cb_sample_note: 'Shown with every other option left out; the real result also depends on your other settings.',
+  cb_layout_off: 'Set layout.mode to format to use these options; with preserve the layout stays as written.',
   cb_example: 'Example',
   cb_default_is: 'Default',
   cb_col_before: 'Original',
@@ -909,24 +912,24 @@ let currentOpt = null;
 
 function initState() { for (const o of ALL_OPTS) state[o.key] = ''; }
 
-// ── layout engine: canonical has defaults of its own and takes no "preserve" for most layout options ──
-const CANON = window.CB_CANONICAL || { defaults: {}, only: {} };
-function isCanonical() { return state['layout.engine'] === 'canonical'; }
-// default of an option with the given engine ('' when it follows another option)
-function defaultOf(o, canonical) { return String((canonical && CANON.defaults[o.key]) || o.def || ''); }
-function hasValue(o, v, canonical) {
-  if (!canonical) return CANON.only[o.key] !== v;
-  return v !== 'preserve' || !(o.key in CANON.defaults || (o.inherit && o.key.startsWith('layout.')));
+// ── layout.mode ─────────────────────────────────────────────────────────────
+// With format some options outside the layout have another default and do not take "preserve"; with
+// preserve (the default) the other layout options have no effect: they are disabled and not written.
+const FORMAT_DEFAULTS = window.CB_FORMAT_DEFAULTS || {};
+function isFormat() { return state['layout.mode'] === 'format'; }
+// default of an option in the given mode ('' when it follows another option)
+function defaultOf(o, format) { return String((format && FORMAT_DEFAULTS[o.key]) || o.def || ''); }
+function hasValue(o, v, format) { return !(format && v === 'preserve' && o.key in FORMAT_DEFAULTS); }
+function isActive(key, format) { return format || !key.startsWith('layout.') || key === 'layout.mode'; }
+// a value to keep from a file: one that is not the default in both modes (switching must not lose it)
+function isSetting(o, v, format) {
+  return hasValue(o, v, format) && (v !== defaultOf(o, false) || v !== defaultOf(o, true));
 }
-// a value to keep from a file: one that is not the default with both engines (switching must not lose it)
-function isSetting(o, v, canonical) {
-  return hasValue(o, v, canonical) && (v !== defaultOf(o, false) || v !== defaultOf(o, true));
-}
-let renderedCanonical = null;   // engine the form was rendered for
-function syncEngine() {
-  const c = isCanonical();
-  for (const o of ALL_OPTS) if (!hasValue(o, state[o.key], c)) state[o.key] = '';
-  if (c !== renderedCanonical) renderForm();
+let renderedFormat = null;   // mode the form was rendered for
+function syncMode() {
+  const f = isFormat();
+  for (const o of ALL_OPTS) if (!hasValue(o, state[o.key], f)) state[o.key] = '';
+  if (f !== renderedFormat) renderForm();
 }
 
 function anySet() { return Object.values(state).some(v => v !== ''); }
@@ -942,10 +945,10 @@ let useTemplateRef = true;   // write "template: name" + differences instead of 
 function presetSettings(id) {
   const out = {};
   const settings = (PRESETS[id] || {}).settings || {};
-  const canonical = settings['layout.engine'] === 'canonical';
+  const format = settings['layout.mode'] === 'format';
   for (const [k, v] of Object.entries(settings)) {
     const o = OPT_BY_KEY[k];
-    if (o && isSetting(o, String(v), canonical)) out[k] = String(v);
+    if (o && isSetting(o, String(v), format)) out[k] = String(v);
   }
   return out;
 }
@@ -956,7 +959,7 @@ function templateEffective(id, key) {
   if (key in t) return String(t[key]);
   const o = OPT_BY_KEY[key];
   if (!o) return '';
-  const def = defaultOf(o, t['layout.engine'] === 'canonical');
+  const def = defaultOf(o, t['layout.mode'] === 'format');
   if (def) return def;
   return o.inherit ? templateEffective(id, o.inherit) : '';
 }
@@ -1034,7 +1037,7 @@ function effective(key) {
   if (state[key] !== '') return state[key];
   const o = OPT_BY_KEY[key];
   if (!o) return '';
-  const def = defaultOf(o, isCanonical());
+  const def = defaultOf(o, isFormat());
   if (def) return def;
   return o.inherit ? effective(o.inherit) : '';
 }
@@ -1110,11 +1113,11 @@ function loadFromText(text) {
     Object.assign(acc, flat);
     let loaded = 0;
     const next = {};
-    const canonical = acc['layout.engine'] === 'canonical';
+    const format = acc['layout.mode'] === 'format';
     for (const [k, v] of Object.entries(acc)) {
       if (!(k in state)) continue;
       loaded++;
-      if (isSetting(OPT_BY_KEY[k], String(v), canonical)) next[k] = String(v);
+      if (isSetting(OPT_BY_KEY[k], String(v), format)) next[k] = String(v);
     }
     if (loaded > 0 || names.length) {
       for (const k in state) state[k] = '';
@@ -1198,6 +1201,7 @@ function overridesOfTemplate(id) {
   const keys = new Set(ALL_OPTS.filter(o => state[o.key] !== '').map(o => o.key));
   for (const k of Object.keys((PRESETS[id] || {}).settings || {})) if (OPT_BY_KEY[k]) keys.add(k);
   for (const k of keys) {
+    if (!isActive(k, isFormat())) continue;
     const u = effective(k);
     if (u === '' || u === templateEffective(id, k)) continue;
     setNested(nested, k.split('.'), u);
@@ -1214,7 +1218,7 @@ function generateYAML() {
   }
   const nested = {};
   for (const [key, val] of Object.entries(state)) {
-    if (val === '' || val === null || val === undefined) continue;
+    if (val === '' || val === null || val === undefined || !isActive(key, isFormat())) continue;
     setNested(nested, key.split('.'), val);
   }
   if (Object.keys(nested).length === 0) return null;
@@ -1262,7 +1266,7 @@ function renderYAML() {
 
 function defaultOptionText(o) {
   if (o.inherit) return `${effective(o.inherit) || '—'} — ${ui('cb_inherits_from', o.inherit)} (${ui('cb_default')})`;
-  const def = defaultOf(o, isCanonical());
+  const def = defaultOf(o, isFormat());
   if (def) return `${def} (${ui('cb_default')})`;
   return `(${ui('cb_default')})`;
 }
@@ -1278,7 +1282,7 @@ function groupTitleHTML(g) {
 }
 
 function renderForm() {
-  renderedCanonical = isCanonical();
+  renderedFormat = isFormat();
   const panel = document.getElementById('form-panel');
   const scroll = panel.scrollTop;
   panel.innerHTML = '';
@@ -1292,6 +1296,12 @@ function renderForm() {
     title.className = 'form-group-title';
     title.innerHTML = groupTitleHTML(g);
     div.appendChild(title);
+    if (!renderedFormat && g.opts.some(o => !isActive(o.key, false))) {
+      const off = document.createElement('div');
+      off.className = 'group-off';
+      off.textContent = ui('cb_layout_off');
+      div.appendChild(off);
+    }
 
     for (const o of g.opts) {
       const row = document.createElement('div');
@@ -1319,7 +1329,7 @@ function renderForm() {
         d0.dataset.default = '1';
         ctrl.appendChild(d0);
         for (const v of o.values) {
-          if (!hasValue(o, v[0], renderedCanonical)) continue;
+          if (!hasValue(o, v[0], renderedFormat)) continue;
           const opt = document.createElement('option');
           opt.value = v[0];
           opt.textContent = valueText(v);
@@ -1343,6 +1353,9 @@ function renderForm() {
           onStateChange(o);
         });
       }
+
+      ctrl.disabled = !isActive(o.key, renderedFormat);
+      row.classList.toggle('off', ctrl.disabled);
 
       const focusDetail = () => {
         document.querySelectorAll('.form-row.focused').forEach(r => r.classList.remove('focused'));
@@ -1379,7 +1392,7 @@ function refreshDefaultLabels() {
 }
 
 function onStateChange(o) {
-  syncEngine();
+  syncMode();
   refreshPresetSelect();
   refreshDefaultLabels();
   renderYAML();
@@ -1395,7 +1408,7 @@ function updateAllInputs() {
 }
 
 function refreshAll() {
-  syncEngine();
+  syncMode();
   refreshPresetSelect();
   updateAllInputs();
   refreshDefaultLabels();
@@ -1566,7 +1579,7 @@ function showDetail(o) {
   const box = document.getElementById('detail-box');
   let html = `<h3>${escHtml(optLabel(o))}</h3><div class="detail-key">${escHtml(o.key)}</div>`;
   html += `<p>${escHtml(optDesc(o))}</p>`;
-  const def = defaultOf(o, isCanonical());
+  const def = defaultOf(o, isFormat());
   const defShown = def || (o.inherit ? ui('cb_inherits_from', o.inherit) : '');
   if (defShown) html += `<p class="def-line">${ui('cb_default_is')}: <code>${escHtml(defShown)}</code></p>`;
 
@@ -1574,7 +1587,7 @@ function showDetail(o) {
   html = '';
   const ex = EXAMPLES[o.key];
   if (o.sample && ex) {
-    let sel = state[o.key] || (o.type === 'number' ? '' : defaultOf(o, isCanonical()));
+    let sel = state[o.key] || (o.type === 'number' ? '' : defaultOf(o, isFormat()));
     let note = '';
     if (o.type === 'number') {
       const want = sel || o.def;
@@ -1966,7 +1979,8 @@ document.addEventListener('keydown', (e) => {
     cb_sample_out: `Výsledek s tímto nastavením`,
     cb_sample_same: `S tímto nastavením beze změny.`,
     cb_sample_num: `Příklad pro hodnotu {0}`,
-    cb_sample_note: `Zobrazeno s ostatními volbami na „preserve“; skutečný výsledek závisí i na ostatním nastavení.`,
+    cb_sample_note: `Zobrazeno bez nastavení ostatních voleb; skutečný výsledek závisí i na ostatním nastavení.`,
+    cb_layout_off: `Volby se uplatní, až když je layout.mode nastaveno na format; s preserve zůstává rozložení, jak je.`,
     cb_example: `Příklad`,
     cb_default_is: `Výchozí hodnota`,
     cb_col_before: `Původní`,
@@ -2033,7 +2047,8 @@ document.addEventListener('keydown', (e) => {
     cb_sample_out: `Resultado con este ajuste`,
     cb_sample_same: `Sin cambios con este ajuste.`,
     cb_sample_num: `Ejemplo calculado para {0}`,
-    cb_sample_note: `Mostrado con el resto de opciones en «preserve»; el resultado real depende también de tus otros ajustes.`,
+    cb_sample_note: `Mostrado sin ajustar el resto de opciones; el resultado real depende también de tus otros ajustes.`,
+    cb_layout_off: `Estas opciones requieren layout.mode: format; con preserve la disposición queda como está.`,
     cb_example: `Ejemplo`,
     cb_default_is: `Valor predeterminado`,
     cb_col_before: `Original`,
@@ -2099,7 +2114,8 @@ document.addEventListener('keydown', (e) => {
     cb_sample_out: `Ergebnis mit dieser Einstellung`,
     cb_sample_same: `Keine Änderung mit dieser Einstellung.`,
     cb_sample_num: `Beispiel berechnet für {0}`,
-    cb_sample_note: `Angezeigt mit allen anderen Optionen auf „preserve“; das tatsächliche Ergebnis hängt auch von Ihren übrigen Einstellungen ab.`,
+    cb_sample_note: `Angezeigt, ohne dass andere Optionen gesetzt sind; das tatsächliche Ergebnis hängt auch von Ihren übrigen Einstellungen ab.`,
+    cb_layout_off: `Diese Optionen wirken nur mit layout.mode: format; mit preserve bleibt das Layout wie geschrieben.`,
     cb_example: `Beispiel`,
     cb_default_is: `Standardwert`,
     cb_col_before: `Original`,
@@ -2165,7 +2181,8 @@ document.addEventListener('keydown', (e) => {
     cb_sample_out: `Résultat avec ce réglage`,
     cb_sample_same: `Aucun changement avec ce réglage.`,
     cb_sample_num: `Exemple calculé pour {0}`,
-    cb_sample_note: `Affiché avec toutes les autres options sur « preserve » ; le résultat réel dépend aussi de vos autres réglages.`,
+    cb_sample_note: `Affiché sans régler les autres options ; le résultat réel dépend aussi de vos autres réglages.`,
+    cb_layout_off: `Ces options ne s’appliquent qu’avec layout.mode: format ; avec preserve la mise en page reste telle quelle.`,
     cb_example: `Exemple`,
     cb_default_is: `Valeur par défaut`,
     cb_col_before: `Original`,
@@ -2231,7 +2248,8 @@ document.addEventListener('keydown', (e) => {
     cb_sample_out: `Resultado com esta configuração`,
     cb_sample_same: `Sem alterações com esta configuração.`,
     cb_sample_num: `Exemplo calculado para {0}`,
-    cb_sample_note: `Exibido com todas as outras opções em “preserve”; o resultado real também depende das suas outras configurações.`,
+    cb_sample_note: `Exibido sem definir as outras opções; o resultado real também depende das suas outras configurações.`,
+    cb_layout_off: `Estas opções só valem com layout.mode: format; com preserve o layout fica como está.`,
     cb_example: `Exemplo`,
     cb_default_is: `Valor padrão`,
     cb_col_before: `Original`,
@@ -2297,7 +2315,8 @@ document.addEventListener('keydown', (e) => {
     cb_sample_out: `Risultato con questa impostazione`,
     cb_sample_same: `Nessuna modifica con questa impostazione.`,
     cb_sample_num: `Esempio calcolato per {0}`,
-    cb_sample_note: `Mostrato con tutte le altre opzioni su «preserve»; il risultato reale dipende anche dalle altre impostazioni.`,
+    cb_sample_note: `Mostrato senza impostare le altre opzioni; il risultato reale dipende anche dalle altre impostazioni.`,
+    cb_layout_off: `Queste opzioni valgono solo con layout.mode: format; con preserve il layout resta com’è.`,
     cb_example: `Esempio`,
     cb_default_is: `Valore predefinito`,
     cb_col_before: `Originale`,

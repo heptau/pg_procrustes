@@ -8,10 +8,21 @@ import (
 )
 
 // formatScript formats a script, or one statement of it, that is known to parse. midLine says that it
-// continues a line of the script. With layout.engine: canonical the three steps follow one another and
+// continues a line of the script. With layout.mode: format the three steps follow one another and
 // none depends on the line breaks of the input: flatten, token rules, layout.
 func formatScript(sql string, cfg *config.Config, parsed *pg_query.ParseResult, midLine bool) (string, error) {
-	if cfg.Layout.Engine != config.EngineCanonical {
+	out, err := formatScriptOnce(sql, cfg, parsed, midLine)
+	if unstableForTest != nil && err == nil {
+		out = unstableForTest(out)
+	}
+	return out, err
+}
+
+// unstableForTest, set by tests only, changes the result of every pass, to have one that does not settle.
+var unstableForTest func(out string) string
+
+func formatScriptOnce(sql string, cfg *config.Config, parsed *pg_query.ParseResult, midLine bool) (string, error) {
+	if cfg.Layout.Mode != config.LayoutFormat {
 		return formatParsed(sql, cfg, parsed)
 	}
 	if trimSQLSpace(sql) == "" {
@@ -25,17 +36,19 @@ func formatScript(sql string, cfg *config.Config, parsed *pg_query.ParseResult, 
 		}
 	}
 	tokens := *cfg
-	tokens.Layout = config.LayoutConfig{Indent: cfg.Layout.Indent}
-	tokens.Layout.Indent.Normalize = config.IndentNormalizePreserve
+	tokens.Layout = config.LayoutConfig{Mode: config.LayoutPreserve, Indent: cfg.Layout.Indent}
 	tokens.StatementBreak = config.StatementBreakPreserve // (the layout does it)
 	tokens.Comments.AlignTrailing = config.CommentAlignPreserve
 	out, err := formatParsed(flat, &tokens, parsed)
 	if err != nil {
 		return "", err
 	}
-	out = canon.Layout(out, layoutConfig(cfg), midLine)
-	if cfg.Comments.AlignTrailing == config.CommentAlignAlign {
-		out = alignTrailingComments(out, tabIndentAfterLayout(cfg), blankIndentTabWidth(cfg))
-	}
-	return out, nil
+	lc := cfg.Layout
+	lc.ParenSpacing, lc.CommaSpacing = cfg.ParenSpacing, cfg.CommaSpacing
+	return canon.Layout(out, &lc, midLine, func(text string) string {
+		if cfg.Comments.AlignTrailing == config.CommentAlignAlign {
+			return alignTrailingComments(text, tabIndent(cfg))
+		}
+		return text
+	}), nil
 }

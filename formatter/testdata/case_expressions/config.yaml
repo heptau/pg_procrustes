@@ -1,4 +1,5 @@
 layout:
+  mode: format
   case:
     break: always
     indent: indent

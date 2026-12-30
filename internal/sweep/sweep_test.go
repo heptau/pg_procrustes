@@ -125,7 +125,8 @@ func run(t *testing.T, stmts []string, cfgs []namedCfg) {
 }
 
 func TestSweepPairwise(t *testing.T) {
-	cfgs := build(t, loadSpace(t).Pairwise(1), "p")
+	space := loadSpace(t)
+	cfgs := append(build(t, space.Pairwise(1), "p"), build(t, space.TokenRules().Pairwise(1), "t")...)
 	run(t, corpus(t), cfgs)
 }
 

@@ -520,7 +520,7 @@ func formatChunk(sql string, ch chunk, cfg *config.Config) (string, error) {
 }
 
 func formatChunkText(sql string, ch chunk, cfg *config.Config) string {
-	if cfg.Layout.Engine == config.EngineCanonical {
+	if cfg.Layout.Mode == config.LayoutFormat {
 		out, err := formatScript(ch.text, cfg, ch.parsed, ch.start > 0 && sql[ch.start-1] != '\n')
 		if err != nil {
 			return ch.text

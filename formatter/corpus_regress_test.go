@@ -39,6 +39,7 @@ func TestLeadingCommaValuesWithCommentLine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	formatLayout(cfg)
 	cfg.Layout.Clauses.Break = config.BreakAlways
 	cfg.Layout.Content.Break = config.BreakAlways
 	cfg.Layout.Content.CommaPosition = config.CommaStart
@@ -84,6 +85,7 @@ func TestCreateTableCommentLineBetweenColumnsIsStable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	formatLayout(cfg)
 	cfg.Layout.DDL.CreateTable = config.CreateTableCfg{Break: config.BreakAlways, Align: config.ColumnAlignNone}
 	cfg.Layout.Content.CommaPosition = config.CommaStart
 	src := "create table node (\n  nid serial,\n  created int not null default '0',\n  -- snip\n  other int\n);\n"
@@ -108,6 +110,7 @@ func TestCommentedOutLastRowDoesNotLeaveDanglingComma(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		formatLayout(cfg)
 		cfg.Layout.Clauses.Break = config.BreakAlways
 		cfg.Layout.Content.Break = config.BreakAlways
 		cfg.Layout.Content.CommaPosition = pos
@@ -132,6 +135,7 @@ func TestMultilineStringConstantsAreNeverChanged(t *testing.T) {
 	src := "select 'a\nb  c' as x, 2 from t where y = 'p\n\n\n\n  q' and z in ('m\n    n', 'o');\n\n\n\n\nselect e'l1\n\tl2  \n' as w;\n"
 	styles := map[string]func(c *config.Config){
 		"layout always + leading commas": func(c *config.Config) {
+			formatLayout(c)
 			c.Layout.Clauses.Break = config.BreakAlways
 			c.Layout.Content.Break = config.BreakAlways
 			c.Layout.Content.CommaPosition = config.CommaStart
@@ -140,7 +144,6 @@ func TestMultilineStringConstantsAreNeverChanged(t *testing.T) {
 			c.Layout.Clauses.Break = config.BreakAlways
 			c.Layout.Content.Break = config.BreakAlways
 			c.Layout.Indent.Type = config.IndentTypeTab
-			c.Layout.Indent.Normalize = config.IndentNormalizeChange
 		},
 		"blank lines max_1": func(c *config.Config) { c.BlankLines = config.BlankLinesMax1 },
 	}

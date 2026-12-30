@@ -9,23 +9,17 @@ pg_procrustes/
 │   ├── config.go           # All config structs, defaults, validation
 │   └── template.go         # `template:` resolution (names, files, chains, merging)
 ├── formatter/
-│   ├── formatter.go        # Token loop (casing, operators, spacing)
+│   ├── formatter.go        # Token loop (casing, operators, spacing), dollar-quoted bodies
 │   ├── syntax.go           # Format() entry point, syntax_errors policy, statement chunking
+│   ├── canonical.go        # layout.mode: flatten → token rules → layout
 │   ├── verify.go           # output_check: parse tree of the result vs. the input
-│   ├── keywords.go         # Keyword/identifier casing
-│   ├── operators.go        # Operator normalization
-│   ├── plpgsql.go          # Dollar-quote detection, PL/pgSQL reformatter
 │   ├── rangefmt.go         # FormatRange (--lines, LSP range formatting)
 │   ├── verbatim.go         # -- pg_procrustes: off / on regions
 │   ├── testdata/           # Golden cases (input.sql, config.yaml, want.sql)
 │   └── *_test.go
 ├── internal/
-│   ├── canon/              # layout.engine: canonical — flatten, printer, clauses, DDL, PL/pgSQL
-│   ├── layout/             # layout.engine: classic
-│   │   ├── layout.go       # Apply() — clause breaking, content breaking, CASE
-│   │   ├── subquery.go     # layout.subquery.break
-│   │   ├── ddl.go, ddl_more.go  # layout.ddl.*
-│   │   └── *_test.go
+│   ├── canon/              # The layout (layout.mode: format) — flatten, printer, clauses, DDL, PL/pgSQL
+│   ├── sweep/              # Every option value and pair on a small corpus
 │   └── lsp/
 │       └── server.go       # pg_procrustes --lsp (LSP over stdio)
 ├── editors/
@@ -62,7 +56,7 @@ The two layers are **independent**: formatter produces clean token-level text; l
 go build ./...
 go test ./... -count=1
 go test ./formatter/... -run TestPLpgSQL -v   # specific subset
-go test ./internal/layout/... -run TestSQLCase -v
+make sweep                                   # all options on a small corpus, seconds
 make lint            # golangci-lint, pinned version (same as CI)
 make install-hooks   # pre-push hook: gofmt, lint and tests before every push
 ```
@@ -85,19 +79,19 @@ Both have their own version (`package.json`, `extension.toml` + `Cargo.toml`) in
 ## Adding a new config option
 
 1. **Add the struct field** in `config/config.go`. Use a new named type (`type MyMode string`) with `const` values if the option is an enum.
-2. **Set the default** in `defaultLayout()` or `defaultFormatter()` (usually `preserve`).
+2. **Set the default** in `defaultLayout()` or `defaultFormatter()` (usually `preserve`; for a layout option the value that suits `mode: format`).
 3. **Validate** in `validate()` — a `switch` checking all legal values.
 4. **Implement** in the relevant layer:
    - Formatter options: edit the appropriate file under `formatter/`.
-   - Layout options: edit `internal/layout/layout.go`.
-5. **Add tests** covering at least: preserve (no-op), each non-trivial value, and idempotence (applying the same config twice produces the same result).
+   - Layout options: edit `internal/canon/` (they have no `preserve`; see `config/layoutmode.go`).
+5. **Add tests** covering at least: preserve (no-op) if the option has it, each non-trivial value, and idempotence (applying the same config twice produces the same result).
 6. **Document** in `.pg_procrustes.yaml` with inline comments and in `README.md` under the relevant section.
 
 ## Formatter layer internals
 
 `formatter.Format()` tokenizes SQL using `pg_query.Scan()` and rewrites tokens in a single left-to-right pass. Each token is classified (reserved keyword, identifier, literal, operator, …) and rewritten per config.
 
-Dollar-quoted blocks (`$$…$$`, `$func$…$func$`) are detected by `formatDollarQuoted()`. If the content is PL/pgSQL, `reformatPLpgSQL()` applies recursive formatting plus control-flow restructuring.
+Dollar-quoted blocks (`$$…$$`, `$func$…$func$`) are detected by `formatDollarQuoted()`. The token rules apply inside them as well; the blocks of PL/pgSQL are laid out by `internal/canon/plpgsql.go`.
 
 ### PL/pgSQL control flow
 

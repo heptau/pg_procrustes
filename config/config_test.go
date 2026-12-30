@@ -111,7 +111,7 @@ func TestLoadRejectsUnknownOptions(t *testing.T) {
 	for name, text := range map[string]string{
 		"empty.yaml":   "",
 		"comment.yaml": "# nothing\n",
-		"ok.yaml":      "template: base.yaml\nlayout:\n  line_length: 80\n",
+		"ok.yaml":      "template: base.yaml\nlayout:\n  mode: format\n  line_length: 80\n",
 	} {
 		if _, err := Load(write(name, text)); err != nil {
 			t.Errorf("%s: %v", name, err)

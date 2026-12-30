@@ -18,6 +18,7 @@ func verbatimCfg(t *testing.T) *config.Config {
 		t.Fatal(err)
 	}
 	c.ReservedKeywords.Case = config.CaseLower
+	formatLayout(c)
 	c.Layout.Clauses.Break = config.BreakAlways
 	return c
 }
@@ -265,6 +266,7 @@ func TestCopyFromStdinAfterStatementOnTheSameLine(t *testing.T) {
 // statement that only parses with the hidden lines is no syntax error.
 func TestDirectiveInsideStatement(t *testing.T) {
 	c := verbatimCfg(t)
+	formatLayout(c)
 	c.Layout.Content.Break = config.BreakAlways
 	c.Layout.Content.CommaPosition = config.CommaStart
 	c.Layout.DDL.CreateTable.Break = config.BreakAlways

@@ -110,9 +110,6 @@ func main() {
 	run := func(sql string, kv map[string]string) result {
 		path := filepath.Join(dir, ".pg_procrustes.yaml")
 		y := yamlFor(kv)
-		if os.Getenv("CBDEBUG") != "" && kv["layout.clauses.break"] == "always" {
-			fmt.Fprintln(os.Stderr, y)
-		}
 		check(os.WriteFile(path, []byte(y), 0o644))
 		cfg, err := config.Load(path)
 		if err != nil {
@@ -143,10 +140,13 @@ func main() {
 			base[k] = v
 		}
 		delete(base, o.Key)
-		// content breaks only act inside clauses that start on their own line
-		if strings.HasPrefix(o.Key, "layout.content.") || strings.HasPrefix(o.Key, "layout.ddl.") ||
-			o.Key == "layout.line_length" || o.Key == "layout.indent.size" || o.Key == "layout.indent.type" || o.Key == "layout.clauses.align" {
-			base["layout.clauses.break"] = "always"
+		if strings.HasPrefix(o.Key, "layout.") {
+			for k := range base {
+				if strings.HasPrefix(k, "layout.") {
+					delete(base, k)
+				}
+			}
+			base["layout.mode"] = string(config.LayoutFormat)
 		}
 		for k, v := range o.Sample.With {
 			base[k] = v
@@ -154,16 +154,12 @@ func main() {
 		res := map[string]result{}
 		for _, v := range vals {
 			kv := map[string]string{}
-			engine := config.LayoutEngine(base["layout.engine"])
-			if config.CheckEngineValue(engine, o.Key, v) != nil {
-				engine = config.EngineCanonical // (a value only this engine has)
-				kv["layout.engine"] = string(engine)
-			}
-			if o.Key == "layout.engine" {
-				engine = config.LayoutEngine(v)
+			mode := config.LayoutMode(base["layout.mode"])
+			if o.Key == "layout.mode" {
+				mode = config.LayoutMode(v)
 			}
 			for k, x := range base {
-				if config.CheckEngineValue(engine, k, x) == nil {
+				if config.CheckValue(mode, k, x) == nil {
 					kv[k] = x
 				}
 			}
@@ -174,7 +170,13 @@ func main() {
 		if o.Def != "" && o.Type != "number" {
 			res[""] = res[o.Def]
 		} else {
-			res[""] = run(o.Sample.In, base)
+			kv := map[string]string{}
+			for k, x := range base {
+				if config.CheckValue(config.LayoutMode(base["layout.mode"]), k, x) == nil {
+					kv[k] = x
+				}
+			}
+			res[""] = run(o.Sample.In, kv)
 		}
 		examples[o.Key] = res
 

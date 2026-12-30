@@ -19,7 +19,7 @@ func treeArithCfg(t *testing.T, mode config.ArithmeticSpacingMode) *config.Confi
 	cfg.ReservedKeywords.Case, cfg.Keywords.Case, cfg.DataTypes.Case = config.CasePreserve, config.CasePreserve, config.CasePreserve
 	cfg.DataTypes.Form = config.TypeFormPreserve
 	cfg.Aliases.As = config.AliasAsPreserve
-	cfg.Layout = config.DefaultLayout()
+	cfg.Layout = defaultLayout()
 	cfg.ArithmeticSpacing = mode
 	return cfg
 }

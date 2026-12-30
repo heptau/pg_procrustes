@@ -34,7 +34,7 @@ func templatesDir(t *testing.T) string {
 
 func TestTemplateByNameThenOwnSettingsWin(t *testing.T) {
 	tpl := templatesDir(t)
-	write(t, tpl, "base.yaml", "keywords:\n  case: lower\nlayout:\n  indent:\n    size: 4\n    type: tab\n")
+	write(t, tpl, "base.yaml", "keywords:\n  case: lower\nlayout:\n  mode: format\n  indent:\n    size: 4\n    type: tab\n")
 	cfgPath := write(t, t.TempDir(), ".pg_procrustes.yaml", "template: base\nlayout:\n  indent:\n    size: 6\n")
 	c, err := Load(cfgPath)
 	if err != nil {
@@ -135,7 +135,7 @@ func TestListTemplatesEarlierDirectoryWins(t *testing.T) {
 
 func TestEffectiveConfigRoundTrips(t *testing.T) {
 	tpl := templatesDir(t)
-	write(t, tpl, "base.yaml", "keywords:\n  case: lower\nlayout:\n  content:\n    break: always\n    comma_position: start\n")
+	write(t, tpl, "base.yaml", "keywords:\n  case: lower\nlayout:\n  mode: format\n  content:\n    break: always\n    comma_position: start\n")
 	c, err := Load(write(t, t.TempDir(), "c.yaml", "template: base\nstatement_break: always\n"))
 	if err != nil {
 		t.Fatal(err)

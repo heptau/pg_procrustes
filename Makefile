@@ -61,7 +61,7 @@ sweep-failures: ## Only the shrunk failures saved by earlier sweeps (internal/sw
 CORPUS_PKG := github.com/heptau/pg_procrustes
 corpus-select: ## Pick the statements of DIRS ("label=dir ...") that reach all the code → internal/sweep/testdata/corpus
 	@test -n "$(DIRS)" || { echo 'usage: make corpus-select DIRS="label=dir label=dir"'; exit 2; }
-	go build -cover -covermode=atomic -coverpkg=$(CORPUS_PKG)/formatter,$(CORPUS_PKG)/internal/layout,$(CORPUS_PKG)/config,command-line-arguments -o $(OUTDIR)/corpus_select scripts/corpus_select.go
+	go build -cover -covermode=atomic -coverpkg=$(CORPUS_PKG)/formatter,$(CORPUS_PKG)/internal/canon,$(CORPUS_PKG)/config,command-line-arguments -o $(OUTDIR)/corpus_select scripts/corpus_select.go
 	GOCOVERDIR=$$(mktemp -d) $(OUTDIR)/corpus_select $(DIRS)
 
 bench: ## Run benchmarks

@@ -4,34 +4,18 @@
 -- Plain SQL with subqueries (multiple levels).
 SELECT *
 FROM (
-	SELECT id, name
-	FROM (
-		SELECT uid AS id, full_name AS name
-		FROM users
-		WHERE active = TRUE
-	) AS inner_q
-	WHERE name LIKE 'A%'
+	SELECT id, name FROM (SELECT uid AS id, full_name AS name FROM users WHERE active = TRUE) AS inner_q WHERE name LIKE 'A%'
 ) AS outer_q;
 
 -- PL/pgSQL function body with multi-line SQL statements inside.
-CREATE OR REPLACE FUNCTION normalize_test()
-RETURNS void
-LANGUAGE plpgsql
-AS $$
+CREATE OR REPLACE FUNCTION normalize_test() RETURNS void LANGUAGE plpgsql AS $$
 DECLARE
 	v integer;
 	w text;
 BEGIN
-	SELECT id,
-		name
-	FROM users
-	WHERE active = TRUE
-		AND role = 'admin';
+	SELECT id, name FROM users WHERE active = TRUE AND role = 'admin';
 
-	UPDATE accounts
-	SET balance = balance - 100,
-		updated_at = now()
-	WHERE id = 42;
+	UPDATE accounts SET balance = balance - 100, updated_at = now() WHERE id = 42;
 
 	IF v > 0 THEN
 		RAISE NOTICE 'positive';

@@ -45,7 +45,7 @@ func plCfg() *config.Config {
 
 // plLayout is the default layout with the 3-space indent these tests were written for.
 func plLayout() config.LayoutConfig {
-	l := config.DefaultLayout()
+	l := defaultLayout()
 	l.Indent.Size = 3
 	return l
 }
@@ -67,6 +67,7 @@ func TestPLpgSQLIfPreserve(t *testing.T) {
 // TestPLpgSQLIfBodyIndentIndent normalizes body to exactly one additional indent level.
 func TestPLpgSQLIfBodyIndentIndent(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.If.BodyIndent = config.BodyIndentIndent
 	c.Layout.Indent.Size = 3
 	// body has no indent → should gain one indent level (3 spaces, matching IF depth+1 = depth 2)
@@ -76,19 +77,20 @@ func TestPLpgSQLIfBodyIndentIndent(t *testing.T) {
 	assertFormat(t, got, want, err)
 }
 
-// TestPLpgSQLIfBodyIndentNone is a no-op in the control-flow normalizer (only BodyIndentIndent normalizes).
+// TestPLpgSQLIfBodyIndentNone puts the body at the level of IF.
 func TestPLpgSQLIfBodyIndentNone(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.If.BodyIndent = config.BodyIndentNone
 	src := wrap("BEGIN\n   IF x THEN\n      y := 1;\n   END IF;\nEND")
 	got, err := formatter.Format(src, c)
-	// BodyIndentNone is a no-op in normalizeBodyLines — body preserved as-is.
-	assertFormat(t, got, src, err)
+	assertFormat(t, got, wrap("BEGIN\n   IF x THEN\n   y := 1;\n   END IF;\nEND"), err)
 }
 
 // TestPLpgSQLIfElsif verifies ELSIF/ELSE branches get the same body indent applied.
 func TestPLpgSQLIfElsif(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.If.BodyIndent = config.BodyIndentIndent
 	c.Layout.Indent.Size = 3
 	src := wrap("BEGIN\n   IF x = 1 THEN\nstmt1;\n   ELSIF x = 2 THEN\nstmt2;\n   ELSE\nstmt3;\n   END IF;\nEND")
@@ -100,17 +102,19 @@ func TestPLpgSQLIfElsif(t *testing.T) {
 // TestPLpgSQLIfBlankLineBefore adds a blank line before IF and before END IF keywords.
 func TestPLpgSQLIfBlankLineBefore(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.If.BlankLineBefore = config.BlankLineAdd
 	src := wrap("BEGIN\n   IF x THEN\n      y := 1;\n   END IF;\nEND")
 	got, err := formatter.Format(src, c)
-	// BlankLineBefore applies to each keyword in the block: IF and END IF.
-	want := wrap("BEGIN\n\n   IF x THEN\n      y := 1;\n\n   END IF;\nEND")
+	// END IF has one, IF is the first thing in its block (begin_body.blank_line_before).
+	want := wrap("BEGIN\n   IF x THEN\n      y := 1;\n\n   END IF;\nEND")
 	assertFormat(t, got, want, err)
 }
 
 // TestPLpgSQLIfBlankLineAfter adds a blank line directly after the THEN keyword (before body).
 func TestPLpgSQLIfBlankLineAfter(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.If.BlankLineAfter = config.BlankLineAdd
 	src := wrap("BEGIN\n   IF x THEN\n      y := 1;\n   END IF;\nEND")
 	got, err := formatter.Format(src, c)
@@ -122,6 +126,7 @@ func TestPLpgSQLIfBlankLineAfter(t *testing.T) {
 // TestPLpgSQLIfIdempotent verifies two consecutive passes produce identical output.
 func TestPLpgSQLIfIdempotent(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.If.BodyIndent = config.BodyIndentIndent
 	c.Layout.Indent.Size = 3
 	src := wrap("BEGIN\n   IF x THEN\n      y := 1;\n   END IF;\nEND")
@@ -151,6 +156,7 @@ func TestPLpgSQLLoopPreserve(t *testing.T) {
 // TestPLpgSQLLoopBodyIndentIndent normalizes loop body to its target depth.
 func TestPLpgSQLLoopBodyIndentIndent(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Loop.BodyIndent = config.BodyIndentIndent
 	c.Layout.Indent.Size = 3
 	src := wrap("BEGIN\n   LOOP\nx := x + 1;\n   END LOOP;\nEND")
@@ -159,18 +165,20 @@ func TestPLpgSQLLoopBodyIndentIndent(t *testing.T) {
 	assertFormat(t, got, want, err)
 }
 
-// TestPLpgSQLLoopBodyIndentNone is a no-op in the control-flow normalizer.
+// TestPLpgSQLLoopBodyIndentNone puts the body at the level of LOOP.
 func TestPLpgSQLLoopBodyIndentNone(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Loop.BodyIndent = config.BodyIndentNone
 	src := wrap("BEGIN\n   LOOP\n      x := x + 1;\n   END LOOP;\nEND")
 	got, err := formatter.Format(src, c)
-	assertFormat(t, got, src, err)
+	assertFormat(t, got, wrap("BEGIN\n   LOOP\n   x := x + 1;\n   END LOOP;\nEND"), err)
 }
 
 // TestPLpgSQLLoopBlankLines adds blank lines after LOOP keyword and before END LOOP.
 func TestPLpgSQLLoopBlankLines(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Loop.BlankLineBefore = config.BlankLineAdd
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Loop.BlankLineAfter = config.BlankLineAdd
 	src := wrap("BEGIN\n   LOOP\n      x := x + 1;\n   END LOOP;\nEND")
@@ -183,6 +191,7 @@ func TestPLpgSQLLoopBlankLines(t *testing.T) {
 // TestPLpgSQLLoopIdempotent verifies loop formatting is idempotent.
 func TestPLpgSQLLoopIdempotent(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Loop.BodyIndent = config.BodyIndentIndent
 	c.Layout.Indent.Size = 3
 	src := wrap("BEGIN\n   LOOP\n      x := x + 1;\n   END LOOP;\nEND")
@@ -213,6 +222,8 @@ func TestPLpgSQLCaseSimplePreserve(t *testing.T) {
 // WHEN is normalized to depth 1 (same level as CASE) when WhenIndent=preserve.
 func TestPLpgSQLCaseSimpleThenBreakNever(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
+	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.WhenIndent = config.BodyIndentNone
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.ThenBreak = config.BreakNever
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.BodyBreak = config.BreakNever
 	// Input: THEN on its own line.
@@ -227,6 +238,8 @@ func TestPLpgSQLCaseSimpleThenBreakNever(t *testing.T) {
 // With ThenIndent=preserve (default), THEN is at the same depth as WHEN.
 func TestPLpgSQLCaseSimpleThenBreakAlways(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
+	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.WhenIndent = config.BodyIndentNone
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.ThenBreak = config.BreakAlways
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.BodyBreak = config.BreakNever
 	c.Layout.Indent.Size = 3
@@ -240,6 +253,8 @@ func TestPLpgSQLCaseSimpleThenBreakAlways(t *testing.T) {
 // TestPLpgSQLCaseSimpleThenBreakAlwaysIndent forces THEN one level deeper than WHEN.
 func TestPLpgSQLCaseSimpleThenBreakAlwaysIndent(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
+	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.WhenIndent = config.BodyIndentNone
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.ThenBreak = config.BreakAlways
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.ThenIndent = config.BodyIndentIndent
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.BodyBreak = config.BreakNever
@@ -255,6 +270,8 @@ func TestPLpgSQLCaseSimpleThenBreakAlwaysIndent(t *testing.T) {
 // With BodyIndent=preserve the body starts at column 0 after the forced break.
 func TestPLpgSQLCaseSimpleBodyBreakAlways(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
+	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.WhenIndent = config.BodyIndentNone
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.ThenBreak = config.BreakNever
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.BodyBreak = config.BreakAlways
 	src := wrap("BEGIN\n   CASE x\n      WHEN 1 THEN y := 'a';\n   END CASE;\nEND")
@@ -268,6 +285,8 @@ func TestPLpgSQLCaseSimpleBodyBreakAlways(t *testing.T) {
 // so the body is placed on a new line AND normalised to the correct depth.
 func TestPLpgSQLCaseSimpleBodyBreakAlwaysWithIndent(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
+	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.WhenIndent = config.BodyIndentNone
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.ThenBreak = config.BreakNever
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.BodyBreak = config.BreakAlways
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.BodyIndent = config.BodyIndentIndent
@@ -282,6 +301,7 @@ func TestPLpgSQLCaseSimpleBodyBreakAlwaysWithIndent(t *testing.T) {
 // TestPLpgSQLCaseSimpleWhenIndentIndent sets WHEN one level deeper than CASE.
 func TestPLpgSQLCaseSimpleWhenIndentIndent(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.WhenIndent = config.BodyIndentIndent
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.ThenBreak = config.BreakNever
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.BodyBreak = config.BreakNever
@@ -296,17 +316,21 @@ func TestPLpgSQLCaseSimpleWhenIndentIndent(t *testing.T) {
 // TestPLpgSQLCaseSimpleMultiStmtBody verifies multi-statement body after BodyBreak=always.
 func TestPLpgSQLCaseSimpleMultiStmtBody(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
+	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.WhenIndent = config.BodyIndentNone
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.ThenBreak = config.BreakNever
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.BodyBreak = config.BreakAlways
 	src := wrap("BEGIN\n   CASE x\n      WHEN 1 THEN y := 'a'; z := 'b';\n   END CASE;\nEND")
 	got, err := formatter.Format(src, c)
-	want := wrap("BEGIN\n   CASE x\n   WHEN 1 THEN\n      y := 'a'; z := 'b';\n   END CASE;\nEND")
+	want := wrap("BEGIN\n   CASE x\n   WHEN 1 THEN\n      y := 'a';\n      z := 'b';\n   END CASE;\nEND")
 	assertFormat(t, got, want, err)
 }
 
 // TestPLpgSQLCaseSimpleElse verifies ELSE is treated like WHEN (same depth).
 func TestPLpgSQLCaseSimpleElse(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
+	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.WhenIndent = config.BodyIndentNone
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.ThenBreak = config.BreakNever
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.BodyBreak = config.BreakNever
 	src := wrap("BEGIN\n   CASE x\n      WHEN 1 THEN y := 'a';\n      ELSE y := 'default';\n   END CASE;\nEND")
@@ -319,6 +343,8 @@ func TestPLpgSQLCaseSimpleElse(t *testing.T) {
 // TestPLpgSQLCaseSimpleIdempotentThenBreakNever verifies idempotence for ThenBreak=never.
 func TestPLpgSQLCaseSimpleIdempotentThenBreakNever(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
+	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.WhenIndent = config.BodyIndentNone
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.ThenBreak = config.BreakNever
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.BodyBreak = config.BreakNever
 	src := wrap("BEGIN\n   CASE x\n      WHEN 1 THEN y := 'a';\n      WHEN 2 THEN y := 'b';\n   END CASE;\nEND")
@@ -338,6 +364,8 @@ func TestPLpgSQLCaseSimpleIdempotentThenBreakNever(t *testing.T) {
 // TestPLpgSQLCaseSimpleIdempotentThenBreakAlways verifies idempotence for ThenBreak=always.
 func TestPLpgSQLCaseSimpleIdempotentThenBreakAlways(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
+	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.WhenIndent = config.BodyIndentNone
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.ThenBreak = config.BreakAlways
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.BodyBreak = config.BreakAlways
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.BodyIndent = config.BodyIndentIndent
@@ -359,6 +387,8 @@ func TestPLpgSQLCaseSimpleIdempotentThenBreakAlways(t *testing.T) {
 // TestPLpgSQLCaseSimpleAutoShortFits verifies auto mode keeps short branches on one line.
 func TestPLpgSQLCaseSimpleAutoShortFits(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
+	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.WhenIndent = config.BodyIndentNone
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.ThenBreak = config.BreakAuto
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.BodyBreak = config.BreakAuto
 	c.Layout.LineLength = 120
@@ -387,6 +417,8 @@ func TestPLpgSQLCaseSearchedPreserve(t *testing.T) {
 // TestPLpgSQLCaseSearchedThenBreakNever collapses WHEN/THEN to a single line.
 func TestPLpgSQLCaseSearchedThenBreakNever(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
+	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Searched.WhenIndent = config.BodyIndentNone
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Searched.ThenBreak = config.BreakNever
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Searched.BodyBreak = config.BreakNever
 	src := wrap("BEGIN\n   CASE\n      WHEN x = 1\n      THEN\n         y := 'a';\n   END CASE;\nEND")
@@ -398,6 +430,8 @@ func TestPLpgSQLCaseSearchedThenBreakNever(t *testing.T) {
 // TestPLpgSQLCaseSearchedThenBreakAlways forces THEN to its own line at same depth as WHEN.
 func TestPLpgSQLCaseSearchedThenBreakAlways(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
+	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Searched.WhenIndent = config.BodyIndentNone
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Searched.ThenBreak = config.BreakAlways
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Searched.BodyBreak = config.BreakNever
 	c.Layout.Indent.Size = 3
@@ -411,6 +445,8 @@ func TestPLpgSQLCaseSearchedThenBreakAlways(t *testing.T) {
 // TestPLpgSQLCaseSearchedThenBreakAlwaysIndent forces THEN one level deeper than WHEN.
 func TestPLpgSQLCaseSearchedThenBreakAlwaysIndent(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
+	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Searched.WhenIndent = config.BodyIndentNone
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Searched.ThenBreak = config.BreakAlways
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Searched.ThenIndent = config.BodyIndentIndent
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Searched.BodyBreak = config.BreakNever
@@ -424,6 +460,8 @@ func TestPLpgSQLCaseSearchedThenBreakAlwaysIndent(t *testing.T) {
 // TestPLpgSQLCaseSearchedBodyBreakAlways forces body onto its own line after THEN.
 func TestPLpgSQLCaseSearchedBodyBreakAlways(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
+	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Searched.WhenIndent = config.BodyIndentNone
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Searched.ThenBreak = config.BreakNever
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Searched.BodyBreak = config.BreakAlways
 	src := wrap("BEGIN\n   CASE\n      WHEN x = 1 THEN y := 'a';\n   END CASE;\nEND")
@@ -435,6 +473,8 @@ func TestPLpgSQLCaseSearchedBodyBreakAlways(t *testing.T) {
 // TestPLpgSQLCaseSearchedBodyBreakAlwaysWithIndent combines BodyBreak=always + BodyIndent=indent.
 func TestPLpgSQLCaseSearchedBodyBreakAlwaysWithIndent(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
+	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Searched.WhenIndent = config.BodyIndentNone
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Searched.ThenBreak = config.BreakNever
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Searched.BodyBreak = config.BreakAlways
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Searched.BodyIndent = config.BodyIndentIndent
@@ -448,6 +488,8 @@ func TestPLpgSQLCaseSearchedBodyBreakAlwaysWithIndent(t *testing.T) {
 // TestPLpgSQLCaseSearchedIdempotentBreakAlways verifies idempotence for always-break modes.
 func TestPLpgSQLCaseSearchedIdempotentBreakAlways(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
+	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Searched.WhenIndent = config.BodyIndentNone
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Searched.ThenBreak = config.BreakAlways
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Searched.BodyBreak = config.BreakAlways
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Searched.BodyIndent = config.BodyIndentIndent
@@ -471,6 +513,7 @@ func TestPLpgSQLCaseSearchedIdempotentBreakAlways(t *testing.T) {
 // TestPLpgSQLNestedCaseInsideIf verifies that a CASE inside an IF body formats correctly.
 func TestPLpgSQLNestedCaseInsideIf(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.If.BodyIndent = config.BodyIndentIndent
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Searched.ThenBreak = config.BreakNever
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Searched.BodyBreak = config.BreakNever
@@ -494,6 +537,7 @@ func TestPLpgSQLNestedCaseInsideIf(t *testing.T) {
 // TestPLpgSQLExceptionWithIf verifies that reformatControlFlow is applied to EXCEPTION body.
 func TestPLpgSQLExceptionWithIf(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.If.BodyIndent = config.BodyIndentIndent
 	c.Layout.Indent.Size = 3
 	src := wrap("BEGIN\n   x := 1;\nEXCEPTION\n   WHEN OTHERS THEN\n      IF err THEN\nraise_me();\n      END IF;\nEND")
@@ -513,6 +557,7 @@ func TestPLpgSQLExceptionWithIf(t *testing.T) {
 // TestPLpgSQLExceptionWithCase verifies CASE formatting inside EXCEPTION section.
 func TestPLpgSQLExceptionWithCase(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Searched.ThenBreak = config.BreakNever
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Searched.BodyBreak = config.BreakAlways
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Searched.BodyIndent = config.BodyIndentIndent
@@ -537,6 +582,7 @@ func TestPLpgSQLExceptionWithCase(t *testing.T) {
 // The FOR header (before LOOP) is preserved verbatim; only the body is affected.
 func TestPLpgSQLForLoopBodyIndentIndent(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Loop.BodyIndent = config.BodyIndentIndent
 	c.Layout.Indent.Size = 3
 	src := wrap("BEGIN\n   FOR i IN 1..10 LOOP\nx := x + i;\n   END LOOP;\nEND")
@@ -551,6 +597,7 @@ func TestPLpgSQLForLoopBodyIndentIndent(t *testing.T) {
 // TestPLpgSQLForLoopIdempotent verifies FOR loop formatting is idempotent.
 func TestPLpgSQLForLoopIdempotent(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Loop.BodyIndent = config.BodyIndentIndent
 	c.Layout.Indent.Size = 3
 	src := wrap("BEGIN\n   FOR i IN 1..10 LOOP\n      x := x + i;\n   END LOOP;\nEND")
@@ -570,6 +617,7 @@ func TestPLpgSQLForLoopIdempotent(t *testing.T) {
 // TestPLpgSQLForQueryLoop verifies FOR ... IN SELECT ... LOOP works.
 func TestPLpgSQLForQueryLoop(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Loop.BodyIndent = config.BodyIndentIndent
 	c.Layout.Indent.Size = 3
 	src := wrap("BEGIN\n   FOR rec IN SELECT id FROM t LOOP\nPERFORM process(rec.id);\n   END LOOP;\nEND")
@@ -584,6 +632,7 @@ func TestPLpgSQLForQueryLoop(t *testing.T) {
 // TestPLpgSQLWhileLoop verifies WHILE ... LOOP body indentation.
 func TestPLpgSQLWhileLoop(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Loop.BodyIndent = config.BodyIndentIndent
 	c.Layout.Indent.Size = 3
 	src := wrap("BEGIN\n   WHILE i < 10 LOOP\ni := i + 1;\n   END LOOP;\nEND")
@@ -598,6 +647,7 @@ func TestPLpgSQLWhileLoop(t *testing.T) {
 // TestPLpgSQLWhileLoopIdempotent verifies WHILE loop formatting is idempotent.
 func TestPLpgSQLWhileLoopIdempotent(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Loop.BodyIndent = config.BodyIndentIndent
 	c.Layout.Indent.Size = 3
 	src := wrap("BEGIN\n   WHILE i < 10 LOOP\n      i := i + 1;\n   END LOOP;\nEND")
@@ -617,6 +667,7 @@ func TestPLpgSQLWhileLoopIdempotent(t *testing.T) {
 // TestPLpgSQLForLoopBlankLines verifies blank line config applies to FOR loops.
 func TestPLpgSQLForLoopBlankLines(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Loop.BlankLineBefore = config.BlankLineAdd
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Loop.BlankLineAfter = config.BlankLineAdd
 	src := wrap("BEGIN\n   FOR i IN 1..10 LOOP\n      x := i;\n   END LOOP;\nEND")
@@ -641,6 +692,7 @@ func TestPLpgSQLDoBlockPreserve(t *testing.T) {
 // TestPLpgSQLDoBlockIfIndent verifies IF body indentation inside a DO block.
 func TestPLpgSQLDoBlockIfIndent(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.If.BodyIndent = config.BodyIndentIndent
 	c.Layout.Indent.Size = 3
 	src := "DO $$\nBEGIN\n   IF x THEN\ny := 1;\n   END IF;\nEND\n$$"
@@ -662,6 +714,7 @@ func TestPLpgSQLDoBlockIfIndent(t *testing.T) {
 // TestCaseBranchCfgValidationInvalidThenBreak verifies invalid then_break is rejected.
 func TestCaseBranchCfgValidationInvalidThenBreak(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.ThenBreak = "bogus"
 	if err := config.Validate(c); err == nil {
 		t.Fatal("expected validation error for invalid then_break")
@@ -671,6 +724,7 @@ func TestCaseBranchCfgValidationInvalidThenBreak(t *testing.T) {
 // TestCaseBranchCfgValidationInvalidBodyBreak verifies invalid body_break is rejected.
 func TestCaseBranchCfgValidationInvalidBodyBreak(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Searched.BodyBreak = "bogus"
 	if err := config.Validate(c); err == nil {
 		t.Fatal("expected validation error for invalid body_break")
@@ -680,6 +734,7 @@ func TestCaseBranchCfgValidationInvalidBodyBreak(t *testing.T) {
 // TestCaseBranchCfgValidationInvalidWhenIndent verifies invalid when_indent is rejected.
 func TestCaseBranchCfgValidationInvalidWhenIndent(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.WhenIndent = "bogus"
 	if err := config.Validate(c); err == nil {
 		t.Fatal("expected validation error for invalid when_indent")
@@ -689,6 +744,7 @@ func TestCaseBranchCfgValidationInvalidWhenIndent(t *testing.T) {
 // TestCaseBranchCfgValidationValidValues verifies that all valid field values pass validation.
 func TestCaseBranchCfgValidationValidValues(t *testing.T) {
 	c := plCfg()
+	formatLayout(c)
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.ThenBreak = config.BreakAuto
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.BodyBreak = config.BreakAlways
 	c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.WhenIndent = config.BodyIndentIndent
@@ -709,7 +765,6 @@ func TestPLpgSQLRaiseExceptionAcrossLines(t *testing.T) {
 	}
 	pl := &c.Layout.DollarQuote.PLpgSQL
 	pl.EndSemicolon = config.EndSemicolonAdd
-	pl.DeclareEmpty = config.WhenEmptyAdd
 	pl.BeginBody.BlankLineBefore = config.BlankLineAdd
 	pl.BeginBody.BlankLineAfter = config.BlankLineAdd
 	src := "CREATE FUNCTION f() RETURNS void AS $$\nBEGIN\n  raise\n  exception 'boom %', 1;\nEND;\n$$ LANGUAGE plpgsql;"
@@ -742,6 +797,7 @@ func TestPLpgSQLCaseBodyBreakCollapseKeepsNestedBlock(t *testing.T) {
 	for name, nested := range bodies {
 		for _, mode := range []config.BreakMode{config.BreakNever, config.BreakAuto} {
 			c := plCfg()
+			formatLayout(c)
 			c.Layout.DollarQuote.PLpgSQL.ControlFlow.Case.Simple.BodyBreak = mode
 			src := wrap("begin\n  case x\n  when 'a' then\n    " + nested + "\n  when 'b' then\n    z := 2;\n  end case;\nend")
 			got, err := formatter.Format(src, c)
@@ -763,7 +819,7 @@ func TestPLpgSQLCaseBodyBreakCollapseKeepsNestedBlock(t *testing.T) {
 // ran on into the next one.
 func TestPLpgSQLSemicolonAfterLineCommentStaysOutOfIt(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "c.yaml")
-	if err := os.WriteFile(path, []byte("layout:\n  paren_indent:\n    mode: none\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("layout:\n  mode: format\n  paren_indent:\n    mode: none\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	c, err := config.Load(path)
@@ -775,7 +831,7 @@ func TestPLpgSQLSemicolonAfterLineCommentStaysOutOfIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(got, "(3);") || !strings.Contains(got, "\n    ;\n") {
+	if strings.Contains(got, "(3);") || !strings.Contains(got, "(2);") {
 		t.Errorf("the `;` went into the comment:\n%s", got)
 	}
 	if again, _ := formatter.Format(got, c); again != got {
@@ -836,9 +892,8 @@ func TestPLpgSQLNestedBlockInCaseBranch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.Layout.Engine = config.EngineClassic // (canonical: canonical_test.go)
 	in := "do $$\nbegin\n  case 'a'\n    when 'n' then\n      -- c\n      begin\n        null;\n      exception when others then\n        null;\n      end;\n  end case;\nend\n$$;\n"
-	if got := formatTwice(t, c, in); !strings.Contains(got, "\n      exception when others then\n") {
+	if got := formatTwice(t, c, in); !strings.Contains(got, "\n      exception\n        when others then\n") {
 		t.Errorf("got:\n%s", got)
 	}
 }
@@ -850,10 +905,9 @@ func TestPLpgSQLControlFlowInNestedBlock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.Layout.Engine = config.EngineClassic // (canonical: canonical_test.go)
 	in := "do $$\nbegin\n  begin\n    if true then\n      null;\n    end if;\n    for i in 1..2 loop\n      begin\n        case i when 1 then\n          null;\n        else\n          null;\n        end case;\n      end;\n    end loop;\n  exception when others then\n    if true then\n      null;\n    end if;\n  end;\n  if true then\n    null;\n  end if;\nend;\n$$;"
 	got := formatTwice(t, c, in)
-	for _, want := range []string{"\n    if true then\n      null;\n    end if;\n    for i", "\n    end loop;\n  exception when others then\n    if true then", "\n  end;\n  if true then\n    null;\n  end if;\nend;"} {
+	for _, want := range []string{"\n    if true then\n      null;\n    end if;\n    for i", "\n    end loop;\n  exception\n    when others then\n      if true then", "\n  end;\n  if true then\n    null;\n  end if;\nend;"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("want %q in:\n%s", want, got)
 		}
@@ -866,7 +920,6 @@ func TestPLpgSQLNestedBlockIsIndented(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.Layout.Engine = config.EngineClassic // (canonical: canonical_test.go)
 	in := "do $$\nbegin\nperform f();\n<<l>>\ndeclare\ny int;\nbegin\ny := 1;\n-- c\nbegin\nnull;\nexception\nwhen others then\nraise notice 'a\nb';\nend;\nexception when others then\nreturn;\nend;\nend;\n$$;\n"
 	want := `do $$
 begin
@@ -884,8 +937,9 @@ begin
         raise notice 'a
 b';
     end;
-  exception when others then
-    return;
+  exception
+    when others then
+      return;
   end;
 end;
 $$;`

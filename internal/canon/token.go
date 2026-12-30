@@ -1,5 +1,4 @@
-// Package canon is the canonical layout engine (layout.engine: canonical). Unlike the classic
-// layout it never edits text: a script is a list of tokens that come out exactly as they went in, and
+// Package canon computes the layout (layout.mode: format). It never edits text: a script is a list of tokens that come out exactly as they went in, and
 // the engine only decides what stands between them — nothing, a blank, or a line break and an indent.
 // Those decisions depend on the tokens, the comments and the config, never on the line breaks and
 // indents of the input. Two things follow from that, whatever the statement and the options are:

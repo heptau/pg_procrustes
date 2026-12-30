@@ -58,13 +58,10 @@ func Check(cfg *config.Config, fp bool, in string) string {
 	return ""
 }
 
-// format is Format. The canonical engine has to be stable after a single pass, which Format would hide:
-// it repeats an unstable pass until it settles. (The classic engine relies on that.)
+// format is a single pass: the result has to be stable after it. Format would hide a rule that needs a
+// second one, because it repeats an unstable pass until it settles.
 func format(sql string, cfg *config.Config) (string, error) {
-	if cfg.Layout.Engine == config.EngineCanonical {
-		return formatter.FormatOnce(sql, cfg)
-	}
-	return formatter.Format(sql, cfg)
+	return formatter.FormatOnce(sql, cfg)
 }
 
 // Variants returns the forms in which a statement is checked: as it is, and wrapped in DO $$ BEGIN … END $$;

@@ -12,7 +12,7 @@ PARALLEL safe
 COST 100
 AS $$
 BEGIN
-  RETURN query SELECT 1, 'a';
+   RETURN query SELECT 1, 'a';
 END;
 $$;
 CREATE FUNCTION f(
@@ -25,7 +25,11 @@ IMMUTABLE
 AS 'select 1';
 CREATE FUNCTION g()
 RETURNS trigger
-AS $$ BEGIN RETURN NEW; END $$
+AS $$
+BEGIN
+   RETURN NEW;
+END
+$$
 LANGUAGE plpgsql;
 CREATE PROCEDURE p(
    INOUT name text,

@@ -100,7 +100,7 @@ func spaceAfterLineCommentMarker(text string) string {
 // alignTrailingComments pads the code in front of trailing "--" comments so that the
 // comments of consecutive lines start in the same column. A run needs at least two
 // lines; runs whose code contains a tab are left alone (their width is ambiguous).
-func alignTrailingComments(text string, tabIndent bool, tabWidth int) string {
+func alignTrailingComments(text string, tabIndent bool) string {
 	if !strings.Contains(text, "--") {
 		return text
 	}
@@ -146,13 +146,9 @@ func alignTrailingComments(text string, tabIndent bool, tabWidth int) string {
 		if trimSQLSpace(code) == "" {
 			continue // comment on a line of its own
 		}
-		measured := code
-		if tabWidth > 0 && !tabIndent {
-			measured = strings.ReplaceAll(code, "\t", strings.Repeat(" ", tabWidth)) // (turned into blanks after the alignment)
-		}
 		found = append(found, trailing{
 			line: ln, codeEnd: ls + len(code), cmtStart: start,
-			width: utf8.RuneCountInString(measured), hasTab: tabIndent || tabWidth <= 0 && strings.Contains(code, "\t"), lineStart: ls,
+			width: utf8.RuneCountInString(code), hasTab: tabIndent || strings.Contains(code, "\t"), lineStart: ls,
 		})
 	}
 	if len(found) < 2 {
@@ -515,42 +511,6 @@ func collapseTrailingCommentGap(text string) string {
 		b.WriteString(text[cur:codeEnd])
 		b.WriteByte(' ')
 		cur = start
-	}
-	b.WriteString(text[cur:])
-	return b.String()
-}
-
-// compactGaps re-applies the "compact" spacing rules to gaps that layout created when it
-// re-joined lines ("a,\n b" → "a, b", "x\n=\ny" → "x = y"): comma_spacing / operator_spacing:
-// compact must hold for the final text, not just for the token pass that ran before the
-// layout. A comma at the end of a line is left alone; only blanks (never line breaks) go.
-func compactGaps(text string, commas, operators bool) string {
-	if !(commas && strings.Contains(text, ",")) && !operators {
-		return text
-	}
-	res, err := pg_query.Scan(text)
-	if err != nil {
-		return text
-	}
-	var b strings.Builder
-	cur := 0
-	toks := res.Tokens
-	for i := 0; i+1 < len(toks); i++ {
-		t, next := toks[i], toks[i+1]
-		tt, nt := text[t.Start:t.End], text[next.Start:next.End]
-		drop := commas && tt == ","
-		if operators && (isSymbolicOp(tt) || isSymbolicOp(nt)) && tt != "(" && nt != ")" && glueSafe(tt, nt) {
-			drop = true
-		}
-		if !drop {
-			continue
-		}
-		gapStart, gapEnd := int(t.End), int(next.Start)
-		if gapEnd <= gapStart || !isOnlyHorizontalWS(text[gapStart:gapEnd]) || gapStart < cur {
-			continue
-		}
-		b.WriteString(text[cur:gapStart])
-		cur = gapEnd
 	}
 	b.WriteString(text[cur:])
 	return b.String()

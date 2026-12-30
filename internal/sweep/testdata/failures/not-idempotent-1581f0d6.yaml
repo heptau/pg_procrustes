@@ -1,13 +1,13 @@
 data_types:
     form: preserve
 layout:
+    mode: format
     clauses:
         align: indent
         break: always
     content:
         break: always
     indent:
-        normalize: change
         type: tab
 output_check: fail
 syntax_errors: skip

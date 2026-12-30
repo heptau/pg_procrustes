@@ -19,6 +19,11 @@ schema_qualification and line_endings are left out (they change the tree / the l
 import itertools, json, os, random, re, sys
 
 
+# options that do not take preserve with layout.mode: format (config/layoutmode.go)
+FORMAT_REFUSES = {("trailing_whitespace",), ("statement_break",), ("inline_spacing",), ("paren_spacing",),
+                  ("comma_spacing",), ("cast_spacing",), ("comments", "align_trailing")}
+
+
 def parse(path):
     stack, opts = [], {}
     for raw in open(path):
@@ -51,12 +56,16 @@ def main():
     space = parse(ref)
     space[("layout", "line_length")] = [40, 60, 80, 120, 200]
     space[("layout", "indent", "size")] = [2, 3, 4, 8]
-    skip = {("data_types", "form"), ("syntax_errors",), ("line_endings",), ("schema_qualification",)}
+    skip = {("layout", "mode"), ("data_types", "form"), ("syntax_errors",), ("line_endings",), ("schema_qualification",)}
     keys = [k for k in space if k not in skip]
 
     def mk(assign):
         c = {"data_types": {"form": "preserve"}, "syntax_errors": "skip"}
+        if any(k[0] == "layout" for k in assign):
+            setp(c, ("layout", "mode"), "format")
         for k, v in assign.items():
+            if "layout" in c and v == "preserve" and k in FORMAT_REFUSES:
+                continue  # (its default with layout.mode: format)
             setp(c, k, v)
         return c
 

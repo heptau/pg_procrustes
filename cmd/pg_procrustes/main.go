@@ -142,7 +142,7 @@ func printTemplates() {
 func printEffectiveConfig(cfg *config.Config) {
 	fmt.Printf("# pg_procrustes %s — effective configuration\n", releaseVersion())
 	if len(cfg.Sources) == 0 {
-		fmt.Println("# no config file found: built-in defaults (every rule is preserve)")
+		fmt.Println("# no config file found: built-in defaults (everything stays as written)")
 	} else {
 		fmt.Println("# files, in the order they were applied (later ones win):")
 		for _, f := range cfg.Sources {

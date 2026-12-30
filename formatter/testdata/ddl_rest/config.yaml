@@ -1,4 +1,5 @@
 layout:
+  mode: format
   clauses: {break: always}
   content: {break: always}
   ddl:

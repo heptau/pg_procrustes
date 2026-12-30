@@ -11,7 +11,7 @@
 // add blocks nobody before them did (shorter statements first).
 //
 //	P=github.com/heptau/pg_procrustes
-//	go build -cover -covermode=atomic -coverpkg=$P/formatter,$P/internal/layout,$P/config,command-line-arguments \
+//	go build -cover -covermode=atomic -coverpkg=$P/formatter,$P/internal/canon,$P/config,command-line-arguments \
 //	  -o /tmp/corpus_select scripts/corpus_select.go
 //	GOCOVERDIR=$(mktemp -d) /tmp/corpus_select [-o internal/sweep/testdata/corpus] [-j 8] label=dir ...
 //

@@ -350,7 +350,7 @@ Before anything is written, pg_procrustes parses the input and the formatted res
 
 For every file pg_procrustes looks for `.pg_procrustes.yaml` in **the file's own directory** and then in each parent up to the filesystem root, so the result does not depend on where you run the program (several files in different projects, each with its own config, work in one call). For text on stdin, `--stdin-filepath path/to/file.sql` names the file the text belongs to (the file need not exist); without it the lookup starts in the current directory. When no file's directory has a config, the search continues from the current directory. Specify a custom path with `-c path/to/config.yaml` — it applies to everything (the file must exist). All settings default to `preserve` (no change). An option that does not exist (a typo such as `keywordz:` or `casee: upper`) is an error that names the file, the line and the option — it is never silently ignored.
 
-> **Note:** The `.pg_procrustes.yaml` in this repository root is the reference config: every option with its allowed values and a comment, all set to `preserve` where that is possible. It is documentation, not a recommended style — pick a [template](#templates) or copy the options you need.
+> **Note:** The `.pg_procrustes.yaml` in this repository root is the reference config: every option with its allowed values, its default and a comment; `layout.mode: preserve` keeps the layout as written. It is documentation, not a recommended style — pick a [template](#templates) or copy the options you need.
 
 ### Templates
 
@@ -363,7 +363,7 @@ template: ai                          # a template installed with pg_procrustes,
 
 layout:
   indent:
-    size: 4                           # your own differences from the template
+    size: 2                           # your own differences from the template
 ```
 
 - A value with no `/` and no `.yaml` suffix is the **name of an installed template** (`ai` → `ai.yaml`). They live in the [`templates/`](templates) folder of the repository and are installed next to the binary (Homebrew and the release archives do this; `make install` too), so you never need to know where. Lookup order: `$PG_PROCRUSTES_TEMPLATES` (a directory or a `:`-separated list), your user directory (`~/.config/pg_procrustes/templates`, `~/Library/Application Support/pg_procrustes/templates` on macOS, `%AppData%\pg_procrustes\templates` on Windows), then `templates/` next to the binary and `../share/pg_procrustes/templates`.
@@ -576,28 +576,28 @@ not_in: preserve             # preserve | not_in | not_equals_all
 
 ### Layout
 
-The `layout` section controls clause-level line breaking and indentation. `layout.engine` chooses how it works:
+The `layout` section controls line breaks and indentation. `layout.mode` says whether they are touched at all:
 
-- `canonical` (used by the templates, recommended): the line breaks and indents of the input are ignored and the layout is computed from the SQL and the options alone. The same statement always comes out the same, however it was typed. Comments stay with the code they stand at, blank lines between statements stay. There are no line breaks to `preserve`, so that value is an error where it could not do what it says (see below). A PL/pgSQL body the engine does not understand (`#variable_conflict` lines, incomplete code) keeps its layout.
-- `classic` (default without a template): edits the line breaks of the input, option by option. What no option touches stays as written, so the result depends on how the statement was typed.
+- `preserve` (default without a template): line breaks and indents stay as written; only the rules outside `layout` apply (casing, spacing, operators, …). The other `layout` options have no effect.
+- `format` (used by the templates): the layout is computed from the SQL and the options alone. The line breaks and indents of the input play no part, so a statement comes out the same however it was typed. Comments stay with the code they stand at, blank lines between statements stay. A PL/pgSQL body that is not understood (`#variable_conflict` lines, incomplete code) keeps its layout.
 
-With `canonical` these options do not take `preserve`: everything in `layout` (except the ones below), `trailing_whitespace`, `statement_break`, `inline_spacing`, `paren_spacing`, `comma_spacing`, `cast_spacing` and `comments.align_trailing`. Left out, they have a default of their own: `auto` for line breaks, `indent` for bodies, `none` for alignment, … (`pg_procrustes --print-config` shows all of them). `preserve` still works where there is something to keep: casing, spelling, the spacing of operators and in front of `(`, `blank_lines`, and in PL/pgSQL `declare_when_empty`, `end_semicolon` and the `blank_line_before` / `blank_line_after` options.
+It is all or nothing: there is no way to have, say, only `CASE` or only the indentation formatted. A config that sets `layout` options without a `mode` is an error, not silently ignored. To use a template for its casing and spacing alone, put `layout: {mode: preserve}` below `template:`.
 
-Blank lines right inside a PL/pgSQL block (after `BEGIN`, `THEN`, `LOOP`, before `ELSE`, `END`, …) are removed by `canonical` unless these options say `preserve` or `add`; blank lines between statements stay, up to `blank_lines`. The arguments of `json_build_object` / `jsonb_build_object` that do not fit on a line are written as one key and value per line.
+With `format` these options do not take `preserve`, because the white space is written anew: `trailing_whitespace`, `statement_break`, `inline_spacing`, `paren_spacing`, `comma_spacing`, `cast_spacing` and `comments.align_trailing`. Left out, they are `strip`, `always`, `normalize`, `remove`, `normalize`, `remove` and `none`. `preserve` still works where there is something to keep: casing, spelling, the spacing of operators and in front of `(`, `blank_lines`, and in PL/pgSQL `declare_when_empty`, `end_semicolon` and the `blank_line_before` / `blank_line_after` options.
+
+Blank lines right inside a PL/pgSQL block (after `BEGIN`, `THEN`, `LOOP`, before `ELSE`, `END`, …) are removed unless these options say `preserve` or `add`; blank lines between statements stay, up to `blank_lines`. The arguments of `json_build_object` / `jsonb_build_object` that do not fit on a line are written as one key and value per line.
 
 ```yaml
 layout:
-  engine: classic            # classic | canonical
+  mode: format               # preserve | format   (the values below are the defaults with format)
   line_length: 128           # target line length for auto-break decisions
 
   indent:
     size: 2                  # spaces per indent level (ignored when type: tab)
     type: spaces             # spaces | tab
-    normalize: preserve      # preserve | change  (convert existing indent to configured type)
-    remainder: keep          # keep | add | remove | round  (when converting spaces → tabs)
 
   clauses:
-    break: preserve          # preserve | never | always | auto
+    break: auto              # never | always | auto
     align: same              # same | indent | right
                              #   right = "river": keywords right-aligned on a common edge, content hangs after them
                              #   (use with content.first_item: inline; JOIN lines hang under the FROM content):
@@ -606,49 +606,42 @@ layout:
                              #       FROM accounts AS a
                              #      WHERE a.id > 1
                              #   Only clauses that are broken join the river; each query of a UNION has its own width.
-                             #   With indent.type: tab and normalize: change the indents are written with blanks
+                             #   With indent.type: tab the indents are written with blanks
                              #   (tabs cannot hold the river's columns).
     # per-clause overrides (inherit from clauses.break / clauses.align when omitted):
     # from, join, where, group_by, having, window, order_by, limit, offset,
-    # values, on_conflict, set, using, returning, with, exception,
+    # values, on_conflict, set, using, returning, with,
     # merge (MERGE INTO), merge_on (MERGE ON), when (MERGE WHEN … THEN)
     # Example:
     # join: { break: always }
     # limit: { break: never }
 
   content:
-    break: preserve          # preserve | never | always | auto
-    align: preserve          # preserve | same | indent   (preserve: keep the indent the input uses; indent when it has none)
+    break: auto              # never | always | auto
+    align: indent            # same | indent
     first_item: break        # break | inline
                              #   break:  first item on new indented line (default)
                              #   inline: first item stays on keyword line, rest indented below
-    align_aliases: preserve     # preserve | align | none   (SELECT list: align pads so every AS lines up, none leaves one space)
-    align_set: preserve         # preserve | align | none   (SET list: align pads so every = lines up, none leaves one space)
+    align_aliases: none         # align | none   (SELECT list: align pads so every AS lines up, none leaves one space)
+    align_set: none             # align | none   (SET list: align pads so every = lines up, none leaves one space)
                                 #   both act on lists the layout puts one item per line (first_item: break);
-                                #   multi-line items and items with comments or CASE are left alone
-    wrap_expressions: preserve  # preserve | wrap   (items longer than line_length: one element per line inside the
-                                #   first parenthesised group — function arguments, IN lists, rows; ")" on its own line;
-                                #   a window specification OVER (…) gets PARTITION BY / ORDER BY / the frame on a line each.
-                                #   Acts on lists the layout puts one item per line; CASE, subqueries and comments are left alone)
-    comma_position: preserve    # preserve | end | start   (applies when a list is broken over lines;
-                                #   preserve keeps leading commas if the list has them, trailing otherwise)
+                                #   items that take several lines are left alone
+    comma_position: end         # end | start   (applies when a list is broken over lines)
                                 #   end:   a,        start:   a
                                 #          b,                , b
                                 #          c                 , c      (items stay aligned)
-    logical_operator_position: preserve   # preserve | start | end   (AND / OR in broken conditions;
-                                #   preserve: end of line if the input ends a line with AND / OR, start otherwise)
+    logical_operator_position: start      # start | end   (AND / OR in broken conditions)
                                 #   start: a = 1             end:   a = 1 AND
                                 #          AND b = 2                b = 2 OR
                                 #          OR  c = 3                c = 3
-    join_on_position: preserve    # preserve | inline | newline | auto   (ON of a broken JOIN;
-                                #   preserve: newline if the input starts a line with ON, inline otherwise)
-                                #   auto:    newline when the JOIN is too long for its line (engine: canonical only,
-                                #            the default there)
+    join_on_position: auto        # auto | inline | newline   (ON of a JOIN)
+                                #   auto:    newline when the JOIN is too long for its line, else inline
                                 #   inline:  JOIN t ON a = b       newline: JOIN t
                                 #            AND c = d                          ON a = b
                                 #                                               AND c = d
                                 #   JOIN itself is indented under FROM with clauses.join.align: indent.
-    # per-section overrides (each inherits content.break / content.align / content.first_item when omitted):
+    # per-section overrides (each inherits content.break / content.align / content.first_item when omitted;
+    # join_on has no first_item: the first condition always follows ON):
     #   select_list    — SELECT column list (comma-split)
     #   where_conds    — WHERE conditions (AND/OR split)
     #   having_conds   — HAVING conditions (AND/OR split)
@@ -663,7 +656,7 @@ layout:
     #   with_list      — WITH CTE definitions (comma-split)
     #   merge_on       — MERGE ON conditions (AND/OR split)
     #   when_actions   — MERGE WHEN … THEN: action on its own line below THEN
-    #                    (default: preserve — the action stays where the input has it; does not inherit content.break)
+    #                    (default: auto; does not inherit content.break)
     # Example:
     # where_conds:    { break: always }
     # having_conds:   { break: always, first_item: inline }
@@ -673,18 +666,18 @@ layout:
     # with_list:      { break: always }
 
   union:
-    blank_line: preserve     # preserve | none | before | after | both
+    blank_line: none         # none | before | after | both
 
   subquery:
-    break: preserve          # preserve | never | always | auto   — (select …), (with …), (values …), CTE bodies
+    break: auto              # never | always | auto   — (select …), (with …), (values …), CTE bodies
                              #   always: "(" stays on its line, the body is laid out one level deeper with the
                              #           same rules, ")" gets its own line
                              #   never:  join the subquery onto one line;  auto: open only those on a line
-                             #           longer than line_length.  A subquery with a -- comment is left alone.
+                             #           longer than line_length.
 
   ddl:
     create_table:
-      break: preserve          # preserve | never | always | auto
+      break: auto              # never | always | auto
                                #   always: one column / constraint per line, ")" on its own line
                                #           CREATE TABLE t (
                                #              id bigint NOT NULL,
@@ -692,18 +685,18 @@ layout:
                                #           ) WITH (fillfactor = 70);
                                #   never:  collapse to one line (not with a -- comment inside)
                                #   auto:   break when the statement is longer than line_length
-      align: preserve          # preserve | none | types | all   (only when the list is broken)
+      align: none              # none | types | all   (only when the list is broken)
                                #   none:  one space between name, type and constraints
                                #   types: pad names so the types line up
                                #   all:   pad names and types so the constraints line up too
                                #          Table constraints (CONSTRAINT …, PRIMARY KEY (…), …) are not aligned.
     alter_table:
-      break: preserve          # preserve | never | always | auto
+      break: auto              # never | always | auto
                                #   always: one action per line below ALTER TABLE name
                                #   auto:   break when there is more than one action or the statement
                                #           is longer than line_length
                                #   (comma_position and indent size apply to both)
-      constraints: preserve    # preserve | always | auto   (ADD [CONSTRAINT name] PRIMARY KEY | FOREIGN KEY | UNIQUE | CHECK)
+      constraints: auto        # always | auto   (ADD [CONSTRAINT name] PRIMARY KEY | FOREIGN KEY | UNIQUE | CHECK)
                                #   always: the parts of the constraint each on a line below the action
                                #           ALTER TABLE t
                                #              ADD CONSTRAINT fk
@@ -712,17 +705,17 @@ layout:
                                #                 ON DELETE CASCADE;
                                #   auto:   only when the statement is longer than line_length
     create_function:
-      params: preserve         # preserve | never | always | auto   (CREATE FUNCTION / PROCEDURE parameter list)
+      params: auto             # never | always | auto   (CREATE FUNCTION / PROCEDURE parameter list)
                                #   always: one parameter per line, ")" on its own line
                                #           CREATE FUNCTION f(
                                #              a integer,
                                #              b text
                                #           )
                                #   auto:   break when the header is longer than line_length
-      options: preserve        # preserve | never | always | auto   (RETURNS, LANGUAGE, STABLE, SECURITY DEFINER,
+      options: auto            # never | always | auto   (RETURNS, LANGUAGE, STABLE, SECURITY DEFINER,
                                #   SET …, AS body each on its own line; never: all on one line)
     create_index:
-      break: preserve          # preserve | never | always | auto
+      break: auto              # never | always | auto
                                #   always: ON, USING, INCLUDE, WITH (…), TABLESPACE and WHERE each on an indented line
                                #           CREATE INDEX idx
                                #              ON t
@@ -730,7 +723,7 @@ layout:
                                #              WHERE a > 1;
                                #   never:  collapse to one line;  auto: break when longer than line_length
     create_view:
-      columns: preserve        # preserve | never | always | auto   (CREATE [MATERIALIZED] VIEW v (a, b, …) AS …)
+      columns: auto            # never | always | auto   (CREATE [MATERIALIZED] VIEW v (a, b, …) AS …)
                                #   always: one column name per line, ")" on its own line
                                #           CREATE VIEW v (
                                #              a,
@@ -738,7 +731,7 @@ layout:
                                #           ) AS
                                #   never:  one line;  auto: break when the header is longer than line_length
     create_trigger:
-      break: preserve          # preserve | never | always | auto   (CREATE [CONSTRAINT | EVENT] TRIGGER)
+      break: auto              # never | always | auto   (CREATE [CONSTRAINT | EVENT] TRIGGER)
                                #   always: timing/events, ON, FROM, REFERENCING, FOR EACH, WHEN, [NOT] DEFERRABLE
                                #           and EXECUTE each on an indented line
                                #           CREATE TRIGGER trg
@@ -747,32 +740,32 @@ layout:
                                #              FOR EACH ROW
                                #              EXECUTE FUNCTION f();
     create_policy:
-      break: preserve          # preserve | never | always | auto   (ON, AS, FOR, TO, USING, WITH CHECK each on a line)
+      break: auto              # never | always | auto   (ON, AS, FOR, TO, USING, WITH CHECK each on a line)
     grant:
-      break: preserve          # preserve | never | always | auto   (GRANT and REVOKE: ON, TO / FROM, WITH …, GRANTED BY,
+      break: auto              # never | always | auto   (GRANT and REVOKE: ON, TO / FROM, WITH …, GRANTED BY,
                                #   CASCADE each on a line; the privilege and object lists stay as written)
     create_type:
-      break: preserve          # preserve | never | always | auto   (CREATE TYPE … AS ENUM (…) / AS (…): one entry per line)
+      break: auto              # never | always | auto   (CREATE TYPE … AS ENUM (…) / AS (…): one entry per line)
     create_sequence:
-      break: preserve          # preserve | never | always | auto   (CREATE / ALTER SEQUENCE: AS, INCREMENT, MINVALUE,
+      break: auto              # never | always | auto   (CREATE / ALTER SEQUENCE: AS, INCREMENT, MINVALUE,
                                #   MAXVALUE, START, RESTART, CACHE, CYCLE, OWNED BY each on a line)
     create_partition:
-      break: preserve          # preserve | never | always | auto   (CREATE TABLE … PARTITION OF: PARTITION OF, FOR VALUES,
+      break: auto              # never | always | auto   (CREATE TABLE … PARTITION OF: PARTITION OF, FOR VALUES,
                                #   PARTITION BY, WITH, TABLESPACE each on a line)
     drop:
-      break: preserve          # preserve | never | always | auto   (DROP TABLE / VIEW / INDEX / … with several objects:
+      break: auto              # never | always | auto   (DROP TABLE / VIEW / INDEX / … with several objects:
                                #   one per line, CASCADE / RESTRICT on a line of its own; needs more than one object)
     create_domain:
-      break: preserve          # preserve | never | always | auto   (DEFAULT, COLLATE, NOT NULL, CONSTRAINT / CHECK each on a line)
+      break: auto              # never | always | auto   (DEFAULT, COLLATE, NOT NULL, CONSTRAINT / CHECK each on a line)
     create_extension:
-      break: preserve          # preserve | never | always | auto   (WITH SCHEMA, VERSION, CASCADE each on a line)
+      break: auto              # never | always | auto   (WITH SCHEMA, VERSION, CASCADE each on a line)
 
   case:
-    break: preserve          # preserve | never | always | auto
+    break: auto              # never | always | auto
                              #   never:   collapse CASE…END to single line
                              #   always:  expand WHEN/ELSE/END onto separate lines
                              #   auto:    expand when flat CASE length > line_length
-    indent: indent           # preserve | none | indent
+    indent: indent           # none | indent
                              #   indent: WHEN/ELSE indented one level relative to CASE
                              #   none:   WHEN/ELSE at same level as CASE
 ```
@@ -853,53 +846,54 @@ Dollar-quoted function and procedure bodies are formatted recursively using the 
 
 ```yaml
 layout:
+  mode: format
   dollar_quote:
-    newline_after_open: preserve    # preserve | add | remove | auto  (auto: canonical only)
-    newline_before_close: preserve  # preserve | add | remove | auto
+    newline_after_open: auto        # auto | add | remove  (auto: unless the body is one short SQL statement)
+    newline_before_close: auto      # auto | add | remove
 
     plpgsql:
-      keyword_indent: preserve      # preserve | none | indent  (DECLARE/BEGIN/END indent)
-      declare_when_empty: preserve  # preserve | add | remove   (keep empty DECLARE)
+      keyword_indent: none          # none | indent  (DECLARE/BEGIN/END indent)
+      declare_when_empty: preserve  # preserve | remove   (a DECLARE without declarations)
       end_semicolon: preserve       # preserve | add | remove   (semicolon after final END)
 
       declare:
-        indent: preserve            # preserve | none | indent  (DECLARE body lines)
-        blank_line_before: preserve
-        blank_line_after: preserve
+        indent: indent              # none | indent  (DECLARE body lines)
+        blank_line_before: remove
+        blank_line_after: remove
 
       begin_body:
-        indent: preserve            # indent: nested BEGIN … END blocks included
-        blank_line_before: preserve
-        blank_line_after: preserve
+        indent: indent              # indent: nested BEGIN … END blocks included
+        blank_line_before: remove
+        blank_line_after: remove
 
       control_flow:
         if:
-          body_indent: preserve     # preserve | none | indent
-          blank_line_before: preserve
-          blank_line_after: preserve
+          body_indent: indent       # none | indent
+          blank_line_before: remove_inside
+          blank_line_after: remove
 
         loop:
-          body_indent: preserve
-          blank_line_before: preserve
-          blank_line_after: preserve
+          body_indent: indent
+          blank_line_before: remove_inside
+          blank_line_after: remove
 
         case:
           simple:                        # CASE expr WHEN value THEN …
-            when_indent: preserve        # preserve | none | indent
-            then_break: preserve         # preserve | never | always | auto
-            then_indent: preserve        # preserve | none | indent
-            body_break: preserve         # preserve | never | always | auto
-            body_indent: preserve        # preserve | none | indent
-            blank_line_before: preserve
-            blank_line_after: preserve
+            when_indent: indent          # none | indent
+            then_break: auto             # never | always | auto
+            then_indent: none            # none | indent
+            body_break: always           # never | always | auto
+            body_indent: indent          # none | indent
+            blank_line_before: remove
+            blank_line_after: remove
           searched:                      # CASE WHEN condition THEN …
-            when_indent: preserve
-            then_break: preserve
-            then_indent: preserve
-            body_break: preserve
-            body_indent: preserve
-            blank_line_before: preserve
-            blank_line_after: preserve
+            when_indent: indent
+            then_break: auto
+            then_indent: none
+            body_break: always
+            body_indent: indent
+            blank_line_before: remove
+            blank_line_after: remove
 ```
 
 #### IF blocks
@@ -908,7 +902,7 @@ layout:
 |---|---|
 | `body_indent: indent` | Body normalised to IF depth + 1 |
 | `blank_line_before: add` | Blank line before each IF / ELSIF / ELSE / END IF keyword |
-| `blank_line_before: remove_inside` | No blank line before ELSIF / ELSE / END IF, one before IF itself stays (`engine: canonical`, the default there; also for LOOP) |
+| `blank_line_before: remove_inside` | No blank line before ELSIF / ELSE / END IF, one before IF itself stays (default; also for LOOP) |
 | `blank_line_after: add` | Blank line after THEN / ELSE (before body) |
 
 ```sql
@@ -926,7 +920,7 @@ END
 
 #### LOOP blocks
 
-Same settings as IF. Covers plain `LOOP`, `FOR i IN … LOOP`, `FOR rec IN SELECT … LOOP`, and `WHILE cond LOOP`. The loop header (everything before the `LOOP` keyword) is preserved verbatim.
+Same settings as IF. Covers plain `LOOP`, `FOR i IN … LOOP`, `FOR rec IN SELECT … LOOP`, and `WHILE cond LOOP`. A loop header that is too long is broken: the query of `FOR … IN query` goes below it.
 
 ```sql
 -- loop.body_indent: indent, loop.blank_line_after: add
@@ -945,12 +939,12 @@ Two independent configs — `simple` (value-based) and `searched` (condition-bas
 
 | Setting | Values | Effect |
 |---|---|---|
-| `when_indent` | `preserve` | WHEN/ELSE at same depth as CASE |
+| `when_indent` | `none` | WHEN/ELSE at same depth as CASE |
 | | `indent` | WHEN/ELSE one level deeper than CASE |
 | `then_break` | `never` | WHEN val THEN stays on one line |
 | | `always` | THEN on its own line |
 | | `auto` | Breaks if `WHEN val THEN body` exceeds `line_length` |
-| `then_indent` | `preserve` | THEN at same depth as WHEN |
+| `then_indent` | `none` | THEN at same depth as WHEN |
 | | `indent` | THEN one level deeper than WHEN |
 | `body_break` | `never` | Body on same line as THEN |
 | | `always` | Body on new line after THEN |
@@ -969,7 +963,7 @@ BEGIN
 END
 ```
 
-**Expanded style** (`then_break: always`, `then_indent: indent`, `body_break: always`, `body_indent: indent`):
+**Expanded style** (`when_indent: none`, `then_break: always`, `then_indent: indent`, `body_break: always`, `body_indent: indent`):
 
 ```sql
 BEGIN
@@ -990,38 +984,15 @@ END
 
 The `control_flow` settings apply equally to the EXCEPTION section body — IF, LOOP, and CASE blocks inside exception handlers are formatted with the same rules.
 
-## Migrating from 0.1.x
+## Migrating from 0.7.x
 
-### `layout.content.break: first_inline` removed
+Up to 0.7.1 every `layout` option worked on its own on the line breaks of the input. Now the layout is either kept (`layout.mode: preserve`) or computed as a whole (`layout.mode: format`):
 
-`first_inline` was a combined break-and-placement mode. In 0.2.0 it is replaced by two orthogonal settings:
-
-```yaml
-# 0.1.x
-layout:
-  content:
-    break: first_inline
-
-# 0.2.x equivalent
-layout:
-  content:
-    break: auto          # or always / never — your original intent
-    first_item: inline
-```
-
-Per-section overrides follow the same pattern:
-
-```yaml
-# 0.1.x
-layout:
-  content:
-    select_list: { break: first_inline }
-
-# 0.2.x
-layout:
-  content:
-    select_list: { break: auto, first_item: inline }
-```
+- A config with a `layout` section needs `mode: format` in it; without it the program stops with an error that says so. Files are reformatted once.
+- `preserve` is no value of a single `layout` option any more; leave the option out for its default (`auto`, `indent`, `none`, …).
+- Formatting only a part of the layout (only `CASE`, only PL/pgSQL blocks, only the indentation) is not possible any more.
+- Removed: `indent.normalize` and `indent.remainder` (the indentation is always written anew), `content.wrap_expressions` (what is too long is always broken), `clauses.exception` and `content.join_on.first_item` (no effect), `declare_when_empty: add`.
+- A config without a `layout` section works as before.
 
 ## Troubleshooting
 
@@ -1048,10 +1019,6 @@ The output check (see *The output check*) found that formatting would have chang
 **Output is not idempotent**
 
 The formatter guarantees idempotence: running it twice on the same file should produce no further changes. If a second run changes the output, that is a bug — please open an issue.
-
-**Mixed tabs and spaces after formatting**
-
-A source indented with tabs formatted with `layout.indent.type: spaces` (the default) keeps its tabs on lines the layout does not rebuild, so such lines end up with tabs followed by spaces — and a rare nested case (a multi-line `CASE` or block comment in a tab-indented item) is not stable on the second run. Set `layout.indent.normalize: change` (or `indent.type: tab`) for tab-indented sources.
 
 **Performance on large files**
 

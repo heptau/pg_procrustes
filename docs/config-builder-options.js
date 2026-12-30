@@ -1111,18 +1111,18 @@ window.CB_OPTIONS = {
    "title": "Layout — Basics",
    "opts": [
     {
-     "key": "layout.engine",
-     "label": "Layout engine",
+     "key": "layout.mode",
+     "label": "Layout mode",
      "type": "select",
-     "def": "classic",
-     "desc": "How line breaks and indents are computed. classic edits the line breaks of the input, option by option; what no option touches (preserve) stays as written. canonical ignores the line breaks and indents of the input and computes the layout from the SQL and the options alone: the same statement always comes out the same, however it was typed. There are no line breaks to preserve then, so the layout options have other defaults (auto, indent, none, …) and do not offer preserve. The templates use canonical.",
+     "def": "preserve",
+     "desc": "Whether the layout is formatted. preserve keeps line breaks and indents as written and applies only the rules outside the layout (casing, spacing, operators, …); the other layout options have no effect. format computes the layout from the SQL and the options alone: the line breaks and indents of the input play no part, so a statement comes out the same however it was typed. The templates use format.",
      "values": [
       [
-       "classic",
-       "edit the line breaks of the input"
+       "preserve",
+       "keep line breaks and indents"
       ],
       [
-       "canonical",
+       "format",
        "compute the layout from the SQL alone"
       ]
      ],
@@ -1198,62 +1198,6 @@ window.CB_OPTIONS = {
        "layout.content.break": "always"
       }
      }
-    },
-    {
-     "key": "layout.indent.normalize",
-     "label": "Indent normalize",
-     "type": "select",
-     "def": "preserve",
-     "desc": "Controls whether existing leading whitespace (indent) is re-written to match indent.size and indent.type.",
-     "values": [
-      [
-       "preserve",
-       "keep existing indent"
-      ],
-      [
-       "change",
-       "re-indent to configured style"
-      ]
-     ],
-     "sample": {
-      "in": "select\n  id,\n  name\nfrom users\nwhere\n  active = true;",
-      "with": {
-       "layout.indent.type": "tab",
-       "layout.indent.size": "2"
-      }
-     }
-    },
-    {
-     "key": "layout.indent.remainder",
-     "label": "Indent remainder handling",
-     "type": "select",
-     "def": "keep",
-     "desc": "When re-indenting (normalize=change), controls what happens when existing indent does not divide evenly by indent.size. Example: 5 spaces with size=3 leaves a remainder of 2.",
-     "values": [
-      [
-       "keep",
-       "preserve partial indent"
-      ],
-      [
-       "add",
-       "round up to next level"
-      ],
-      [
-       "remove",
-       "round down"
-      ],
-      [
-       "round",
-       "round to nearest"
-      ]
-     ],
-     "sample": {
-      "in": "   select 1;\n     select 2;\n        select 3;",
-      "with": {
-       "layout.indent.normalize": "change",
-       "layout.indent.type": "tab"
-      }
-     }
     }
    ]
   },
@@ -1265,13 +1209,9 @@ window.CB_OPTIONS = {
      "key": "layout.clauses.break",
      "label": "Default clause break",
      "type": "select",
-     "def": "preserve",
+     "def": "auto",
      "desc": "Default break mode for all SQL clauses (FROM, WHERE, GROUP BY, etc.). Per-clause settings override this.",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "never",
        "keep on one line"
@@ -1314,7 +1254,9 @@ window.CB_OPTIONS = {
      ],
      "sample": {
       "in": "select id, name from users where active = true;",
-      "with": {}
+      "with": {
+       "layout.clauses.break": "always"
+      }
      }
     },
     {
@@ -1324,10 +1266,6 @@ window.CB_OPTIONS = {
      "def": "",
      "desc": "Per-clause break override for FROM. Overrides layout.clauses.break for this clause only.",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "never",
        "keep on one line"
@@ -1358,10 +1296,6 @@ window.CB_OPTIONS = {
      "desc": "Per-clause break override for JOIN (and LEFT JOIN, INNER JOIN, etc.).",
      "values": [
       [
-       "preserve",
-       "leave as-is"
-      ],
-      [
        "never",
        "keep on one line"
       ],
@@ -1390,10 +1324,6 @@ window.CB_OPTIONS = {
      "def": "",
      "desc": "Per-clause break override for WHERE.",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "never",
        "keep on one line"
@@ -1424,10 +1354,6 @@ window.CB_OPTIONS = {
      "desc": "Per-clause break override for GROUP BY.",
      "values": [
       [
-       "preserve",
-       "leave as-is"
-      ],
-      [
        "never",
        "keep on one line"
       ],
@@ -1456,10 +1382,6 @@ window.CB_OPTIONS = {
      "def": "",
      "desc": "Per-clause break override for WINDOW.",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "never",
        "keep on one line"
@@ -1490,10 +1412,6 @@ window.CB_OPTIONS = {
      "desc": "Per-clause break override for HAVING.",
      "values": [
       [
-       "preserve",
-       "leave as-is"
-      ],
-      [
        "never",
        "keep on one line"
       ],
@@ -1522,10 +1440,6 @@ window.CB_OPTIONS = {
      "def": "",
      "desc": "Per-clause break override for ORDER BY.",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "never",
        "keep on one line"
@@ -1556,10 +1470,6 @@ window.CB_OPTIONS = {
      "desc": "Per-clause break override for LIMIT.",
      "values": [
       [
-       "preserve",
-       "leave as-is"
-      ],
-      [
        "never",
        "keep on one line"
       ],
@@ -1588,10 +1498,6 @@ window.CB_OPTIONS = {
      "def": "",
      "desc": "Per-clause break override for OFFSET.",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "never",
        "keep on one line"
@@ -1622,10 +1528,6 @@ window.CB_OPTIONS = {
      "desc": "Per-clause break override for VALUES in INSERT statements.",
      "values": [
       [
-       "preserve",
-       "leave as-is"
-      ],
-      [
        "never",
        "keep on one line"
       ],
@@ -1654,10 +1556,6 @@ window.CB_OPTIONS = {
      "def": "",
      "desc": "Per-clause break override for SET in UPDATE statements.",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "never",
        "keep on one line"
@@ -1688,10 +1586,6 @@ window.CB_OPTIONS = {
      "desc": "Per-clause break override for RETURNING.",
      "values": [
       [
-       "preserve",
-       "leave as-is"
-      ],
-      [
        "never",
        "keep on one line"
       ],
@@ -1721,10 +1615,6 @@ window.CB_OPTIONS = {
      "desc": "Per-clause break override for WITH (CTEs).",
      "values": [
       [
-       "preserve",
-       "leave as-is"
-      ],
-      [
        "never",
        "keep on one line"
       ],
@@ -1748,10 +1638,6 @@ window.CB_OPTIONS = {
      "desc": "Per-clause break override for MERGE INTO (the target table). Overrides layout.clauses.break for this clause only.",
      "values": [
       [
-       "preserve",
-       "leave as-is"
-      ],
-      [
        "never",
        "keep on one line"
       ],
@@ -1774,10 +1660,6 @@ window.CB_OPTIONS = {
      "def": "",
      "desc": "Per-clause break override for the ON condition of a MERGE.",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "never",
        "keep on one line"
@@ -1808,10 +1690,6 @@ window.CB_OPTIONS = {
      "desc": "Per-clause break override for the WHEN [NOT] MATCHED branches of a MERGE.",
      "values": [
       [
-       "preserve",
-       "leave as-is"
-      ],
-      [
        "never",
        "keep on one line"
       ],
@@ -1840,10 +1718,6 @@ window.CB_OPTIONS = {
      "def": "",
      "desc": "Per-clause break override for ON CONFLICT in INSERT … ON CONFLICT DO UPDATE.",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "never",
        "keep on one line"
@@ -1876,13 +1750,9 @@ window.CB_OPTIONS = {
      "key": "layout.content.break",
      "label": "Default content break",
      "type": "select",
-     "def": "preserve",
+     "def": "auto",
      "desc": "Default break mode for items within clauses (SELECT list, WHERE conditions, etc.). Controls WHETHER to break — see first_item for HOW. Per-section settings override this.",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "never",
        "keep on one line"
@@ -1928,12 +1798,9 @@ window.CB_OPTIONS = {
      "key": "layout.content.align_aliases",
      "label": "Align AS aliases",
      "type": "select",
-     "def": "preserve",
+     "def": "none",
      "desc": "align pads the expressions of a broken SELECT list so the AS keywords line up; none removes such padding and leaves a single space before AS. Items spanning several lines, with comments or CASE are left alone.",
      "values": [
-      [
-       "preserve"
-      ],
       [
        "align",
        "pad so every AS lines up"
@@ -1954,12 +1821,9 @@ window.CB_OPTIONS = {
      "key": "layout.content.align_set",
      "label": "Align SET assignments",
      "type": "select",
-     "def": "preserve",
+     "def": "none",
      "desc": "align pads the targets of a broken UPDATE … SET list so the = signs line up; none removes such padding and leaves a single space before =.",
      "values": [
-      [
-       "preserve"
-      ],
       [
        "align",
        "pad so every = lines up"
@@ -1977,39 +1841,12 @@ window.CB_OPTIONS = {
      }
     },
     {
-     "key": "layout.content.wrap_expressions",
-     "label": "Wrap long expressions",
-     "type": "select",
-     "def": "preserve",
-     "desc": "Breaks a list item that is longer than line_length at the commas of its first parenthesised group (function arguments, IN lists, rows), one element per line, closing parenthesis on its own line. CASE, subqueries and items with comments are left alone.",
-     "values": [
-      [
-       "preserve"
-      ],
-      [
-       "wrap",
-       "break items longer than line_length"
-      ]
-     ],
-     "sample": {
-      "in": "select coalesce(first_name, last_name, 'unknown') as n, id from t;",
-      "with": {
-       "layout.content.break": "always",
-       "layout.line_length": "40"
-      }
-     }
-    },
-    {
      "key": "layout.content.comma_position",
      "label": "Comma position",
      "type": "select",
-     "def": "preserve",
-     "desc": "Where the comma goes when a list (SELECT items, GROUP BY, INSERT columns, VALUES rows, …) is broken over several lines. preserve (default) keeps leading commas if the list already has them and uses trailing commas otherwise; start puts the comma at the start of the line, in the indent, so the items themselves stay aligned.",
+     "def": "end",
+     "desc": "Where the comma goes when a list (SELECT items, GROUP BY, INSERT columns, VALUES rows, …) is broken over several lines. end (default) puts the comma at the end of the line; start puts the comma at the start of the line, in the indent, so the items themselves stay aligned.",
      "values": [
-      [
-       "preserve",
-       "keep what the input uses"
-      ],
       [
        "end",
        "a,"
@@ -2030,13 +1867,9 @@ window.CB_OPTIONS = {
      "key": "layout.content.logical_operator_position",
      "label": "AND / OR position",
      "type": "select",
-     "def": "preserve",
-     "desc": "Where AND / OR go when WHERE, HAVING, JOIN ON or MERGE ON conditions are broken over several lines. preserve (default) keeps them at the end of the line if the input already ends lines with AND / OR and puts them first otherwise. The AND of BETWEEN … AND … is never treated as a separator.",
+     "def": "start",
+     "desc": "Where AND / OR go when WHERE, HAVING, JOIN ON or MERGE ON conditions are broken over several lines. start (default) puts them at the start of the line, end at the end. The AND of BETWEEN … AND … is never treated as a separator.",
      "values": [
-      [
-       "preserve",
-       "keep what the input uses"
-      ],
       [
        "start",
        "AND b = 2"
@@ -2057,13 +1890,9 @@ window.CB_OPTIONS = {
      "key": "layout.content.join_on_position",
      "label": "JOIN … ON position",
      "type": "select",
-     "def": "preserve",
-     "desc": "Where ON goes when a JOIN is broken over several lines. preserve (default) keeps ON on its own line if the input already starts a line with it and inline otherwise. newline keeps the table on the JOIN line and puts ON (and the following AND / OR) on indented lines below it. Combine with clauses.join.align: indent to indent JOIN under FROM. auto (layout.engine: canonical, the default there) keeps ON on the JOIN line while the JOIN fits and puts it on its own line when it is too long.",
+     "def": "auto",
+     "desc": "Where ON goes when a JOIN is broken over several lines. auto (default) keeps ON on the JOIN line while the JOIN fits and puts it on its own line when it is too long. inline always keeps it there. newline keeps the table on the JOIN line and puts ON (and the following AND / OR) on indented lines below it. Combine with clauses.join.align: indent to indent JOIN under FROM.",
      "values": [
-      [
-       "preserve",
-       "keep what the input uses"
-      ],
       [
        "inline",
        "JOIN t ON a = b"
@@ -2089,13 +1918,9 @@ window.CB_OPTIONS = {
      "key": "layout.content.align",
      "label": "Default content align",
      "type": "select",
-     "def": "preserve",
-     "desc": "Alignment of the content items within clauses. preserve (default) keeps the indent the input uses (items level with the keyword, or indented below it; indented when the input has none), same puts them level with the keyword, indent one level deeper.",
+     "def": "indent",
+     "desc": "Alignment of the content items within clauses. same puts them level with the keyword, indent (default) one level deeper.",
      "values": [
-      [
-       "preserve",
-       "keep what the input uses"
-      ],
       [
        "same",
        "keyword indented same as clause"
@@ -2119,10 +1944,6 @@ window.CB_OPTIONS = {
      "def": "",
      "desc": "Whether to break the SELECT column list. Overrides layout.content.break for SELECT only.",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "never",
        "keep on one line"
@@ -2174,10 +1995,6 @@ window.CB_OPTIONS = {
      "desc": "Whether to break WHERE conditions. Overrides layout.content.break for WHERE only.",
      "values": [
       [
-       "preserve",
-       "leave as-is"
-      ],
-      [
        "never",
        "keep on one line"
       ],
@@ -2227,10 +2044,6 @@ window.CB_OPTIONS = {
      "def": "",
      "desc": "Whether to break HAVING conditions. Overrides layout.content.break for HAVING only.",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "never",
        "keep on one line"
@@ -2282,10 +2095,6 @@ window.CB_OPTIONS = {
      "desc": "Whether to break JOIN ON conditions. Overrides layout.content.break for JOIN ON only.",
      "values": [
       [
-       "preserve",
-       "leave as-is"
-      ],
-      [
        "never",
        "keep on one line"
       ],
@@ -2305,40 +2114,12 @@ window.CB_OPTIONS = {
      }
     },
     {
-     "key": "layout.content.join_on.first_item",
-     "label": "join on conditions — first item",
-     "type": "select",
-     "def": "",
-     "desc": "Where the first ON condition lands when breaking JOIN ON.",
-     "values": [
-      [
-       "break",
-       "first item on new indented line"
-      ],
-      [
-       "inline",
-       "first item on keyword line"
-      ]
-     ],
-     "inherit": "layout.content.first_item",
-     "sample": {
-      "in": "select 1 from users u join orders o on o.user_id = u.id and o.status = 'active';",
-      "with": {
-       "layout.content.join_on.break": "always"
-      }
-     }
-    },
-    {
      "key": "layout.content.group_list.break",
      "label": "group by list — break",
      "type": "select",
      "def": "",
      "desc": "Whether to break the GROUP BY column list.",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "never",
        "keep on one line"
@@ -2390,10 +2171,6 @@ window.CB_OPTIONS = {
      "desc": "Whether to break the list of WINDOW definitions.",
      "values": [
       [
-       "preserve",
-       "leave as-is"
-      ],
-      [
        "never",
        "keep on one line"
       ],
@@ -2421,10 +2198,6 @@ window.CB_OPTIONS = {
      "def": "",
      "desc": "Whether to break the ORDER BY column list.",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "never",
        "keep on one line"
@@ -2476,10 +2249,6 @@ window.CB_OPTIONS = {
      "desc": "Whether to break SET assignments in UPDATE.",
      "values": [
       [
-       "preserve",
-       "leave as-is"
-      ],
-      [
        "never",
        "keep on one line"
       ],
@@ -2529,10 +2298,6 @@ window.CB_OPTIONS = {
      "def": "",
      "desc": "Whether to break the column list in INSERT INTO table (col1, col2, …).",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "never",
        "keep on one line"
@@ -2584,10 +2349,6 @@ window.CB_OPTIONS = {
      "desc": "Whether to break rows in VALUES.",
      "values": [
       [
-       "preserve",
-       "leave as-is"
-      ],
-      [
        "never",
        "keep on one line"
       ],
@@ -2637,10 +2398,6 @@ window.CB_OPTIONS = {
      "def": "",
      "desc": "Whether to break the RETURNING column list.",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "never",
        "keep on one line"
@@ -2692,10 +2449,6 @@ window.CB_OPTIONS = {
      "desc": "Whether to break the AND/OR conditions of a MERGE ON clause.",
      "values": [
       [
-       "preserve",
-       "leave as-is"
-      ],
-      [
        "never",
        "keep on one line"
       ],
@@ -2745,13 +2498,9 @@ window.CB_OPTIONS = {
      "key": "layout.content.when_actions.break",
      "label": "merge when action — break",
      "type": "select",
-     "def": "preserve",
-     "desc": "Whether the action of a MERGE WHEN branch goes on its own line below THEN. Defaults to preserve (the action stays where the input has it) and does not inherit layout.content.break.",
+     "def": "auto",
+     "desc": "Whether the action of a MERGE WHEN branch goes on its own line below THEN. Defaults to auto and does not inherit layout.content.break.",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "never",
        "keep on one line"
@@ -2779,10 +2528,6 @@ window.CB_OPTIONS = {
      "def": "",
      "desc": "Whether to break multiple CTEs in a WITH clause.",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "never",
        "keep on one line"
@@ -2836,12 +2581,9 @@ window.CB_OPTIONS = {
      "key": "layout.ddl.create_function.params",
      "label": "CREATE FUNCTION — parameters",
      "type": "select",
-     "def": "preserve",
+     "def": "auto",
      "desc": "Breaks the parameter list of CREATE FUNCTION / PROCEDURE: one parameter per line, the closing parenthesis on its own line. Statements with a -- comment in the header or a BEGIN ATOMIC body are left alone.",
      "values": [
-      [
-       "preserve"
-      ],
       [
        "never",
        "one line"
@@ -2856,20 +2598,19 @@ window.CB_OPTIONS = {
       ]
      ],
      "sample": {
-      "in": "create function add_user(p_name text, p_age integer default 18) returns bigint language sql immutable as $$ select 1::bigint $$;",
-      "with": {}
+      "in": "create function f(a integer, b text) returns text language sql as $$ select b $$;\n\ncreate function add_user(p_name text, p_age integer default 18) returns bigint language sql immutable as $$ select 1::bigint $$;",
+      "with": {
+       "layout.line_length": "80"
+      }
      }
     },
     {
      "key": "layout.ddl.create_function.options",
      "label": "CREATE FUNCTION — options",
      "type": "select",
-     "def": "preserve",
+     "def": "auto",
      "desc": "Puts RETURNS, LANGUAGE, IMMUTABLE/STABLE/VOLATILE, SECURITY, PARALLEL, COST, SET … and the AS body of CREATE FUNCTION / PROCEDURE on their own lines.",
      "values": [
-      [
-       "preserve"
-      ],
       [
        "never",
        "one line"
@@ -2892,12 +2633,9 @@ window.CB_OPTIONS = {
      "key": "layout.ddl.create_index.break",
      "label": "CREATE INDEX — break",
      "type": "select",
-     "def": "preserve",
+     "def": "auto",
      "desc": "Puts the ON, USING, INCLUDE, NULLS [NOT] DISTINCT, WITH (…), TABLESPACE and WHERE parts of CREATE INDEX on their own indented lines. Statements with a -- comment are left alone.",
      "values": [
-      [
-       "preserve"
-      ],
       [
        "never",
        "one line"
@@ -2922,12 +2660,9 @@ window.CB_OPTIONS = {
      "key": "layout.ddl.create_table.break",
      "label": "CREATE TABLE — break",
      "type": "select",
-     "def": "preserve",
+     "def": "auto",
      "desc": "Breaks the column list of CREATE TABLE (…): one column or table constraint per line, the closing parenthesis on its own line, options such as WITH (…) after it. comma_position and the indent size apply.",
      "values": [
-      [
-       "preserve"
-      ],
       [
        "never",
        "one line"
@@ -2952,12 +2687,9 @@ window.CB_OPTIONS = {
      "key": "layout.ddl.create_table.align",
      "label": "CREATE TABLE — align columns",
      "type": "select",
-     "def": "preserve",
+     "def": "none",
      "desc": "Aligns the column definitions of a broken CREATE TABLE. Table constraints are not aligned.",
      "values": [
-      [
-       "preserve"
-      ],
       [
        "none",
        "single spaces"
@@ -2982,12 +2714,9 @@ window.CB_OPTIONS = {
      "key": "layout.ddl.alter_table.break",
      "label": "ALTER TABLE — break",
      "type": "select",
-     "def": "preserve",
+     "def": "auto",
      "desc": "Puts each action of ALTER TABLE on its own indented line below the table name. auto breaks only when there is more than one action or the statement is too long.",
      "values": [
-      [
-       "preserve"
-      ],
       [
        "never",
        "one line"
@@ -3010,12 +2739,9 @@ window.CB_OPTIONS = {
      "key": "layout.ddl.create_view.columns",
      "label": "CREATE VIEW — column list",
      "type": "select",
-     "def": "preserve",
+     "def": "auto",
      "desc": "Breaks the column list of CREATE [MATERIALIZED] VIEW v (a, b, …): one name per line, the closing parenthesis on its own line. comma_position and the indent size apply. Headers with a -- comment are left alone.",
      "values": [
-      [
-       "preserve"
-      ],
       [
        "never",
        "one line"
@@ -3030,7 +2756,7 @@ window.CB_OPTIONS = {
       ]
      ],
      "sample": {
-      "in": "create view v_users (id, name, email, created_at) as select id, name, email, created_at from users;\n\ncreate view v_users (\n   id,\n   name,\n   email,\n   created_at\n) as select id, name, email, created_at from users;",
+      "in": "create view v_a (id, name) as select id, name from a;\n\ncreate view v_users (id, name, email, created_at) as select id, name, email, created_at from users;",
       "with": {
        "layout.line_length": "40"
       }
@@ -3040,12 +2766,9 @@ window.CB_OPTIONS = {
      "key": "layout.ddl.create_trigger.break",
      "label": "CREATE TRIGGER — break",
      "type": "select",
-     "def": "preserve",
+     "def": "auto",
      "desc": "Puts the timing and events, ON, FROM, REFERENCING, FOR EACH, WHEN, [NOT] DEFERRABLE and EXECUTE parts of CREATE [CONSTRAINT | EVENT] TRIGGER on their own indented lines. Statements with a -- comment are left alone.",
      "values": [
-      [
-       "preserve"
-      ],
       [
        "never",
        "one line"
@@ -3070,12 +2793,9 @@ window.CB_OPTIONS = {
      "key": "layout.ddl.create_policy.break",
      "label": "CREATE POLICY — break",
      "type": "select",
-     "def": "preserve",
+     "def": "auto",
      "desc": "Puts the ON, AS, FOR, TO, USING and WITH CHECK parts of CREATE POLICY on their own indented lines. Statements with a -- comment are left alone.",
      "values": [
-      [
-       "preserve"
-      ],
       [
        "never",
        "one line"
@@ -3100,12 +2820,9 @@ window.CB_OPTIONS = {
      "key": "layout.ddl.grant.break",
      "label": "GRANT / REVOKE — break",
      "type": "select",
-     "def": "preserve",
-     "desc": "Puts the ON, TO / FROM, WITH … , GRANTED BY and CASCADE / RESTRICT parts of GRANT and REVOKE on their own indented lines; the privilege and object lists stay as written. Statements with a -- comment are left alone.",
+     "def": "auto",
+     "desc": "Puts the ON, TO / FROM, WITH … , GRANTED BY and CASCADE / RESTRICT parts of GRANT and REVOKE on their own indented lines; the privilege and object lists stay as written.",
      "values": [
-      [
-       "preserve"
-      ],
       [
        "never",
        "one line"
@@ -3130,12 +2847,9 @@ window.CB_OPTIONS = {
      "key": "layout.ddl.create_type.break",
      "label": "CREATE TYPE — break",
      "type": "select",
-     "def": "preserve",
+     "def": "auto",
      "desc": "Breaks the parenthesised list of CREATE TYPE (enum labels after AS ENUM, composite attributes after AS, range and base type options): one entry per line, the closing parenthesis on its own line.",
      "values": [
-      [
-       "preserve"
-      ],
       [
        "never",
        "one line"
@@ -3150,7 +2864,7 @@ window.CB_OPTIONS = {
       ]
      ],
      "sample": {
-      "in": "create type order_status as enum ('new', 'paid', 'shipped', 'cancelled');\n\ncreate type order_status as enum (\n   'new',\n   'paid',\n   'shipped',\n   'cancelled'\n);",
+      "in": "create type mood as enum ('ok', 'bad');\n\ncreate type order_status as enum ('new', 'paid', 'shipped', 'cancelled');",
       "with": {
        "layout.line_length": "40"
       }
@@ -3160,12 +2874,9 @@ window.CB_OPTIONS = {
      "key": "layout.ddl.create_sequence.break",
      "label": "CREATE SEQUENCE — break",
      "type": "select",
-     "def": "preserve",
+     "def": "auto",
      "desc": "Puts the options of CREATE and ALTER SEQUENCE (AS, INCREMENT, MINVALUE, MAXVALUE, START, RESTART, CACHE, CYCLE, OWNED BY) on their own indented lines. Statements with a -- comment are left alone.",
      "values": [
-      [
-       "preserve"
-      ],
       [
        "never",
        "one line"
@@ -3190,12 +2901,9 @@ window.CB_OPTIONS = {
      "key": "layout.ddl.alter_table.constraints",
      "label": "ALTER TABLE — constraints",
      "type": "select",
-     "def": "preserve",
+     "def": "auto",
      "desc": "Puts the parts of an ADD [CONSTRAINT name] PRIMARY KEY / FOREIGN KEY / UNIQUE / CHECK action — the constraint type, REFERENCES, MATCH, ON DELETE / UPDATE, [NOT] DEFERRABLE, NOT VALID — on their own indented lines below the action. Statements with a -- comment are left alone.",
      "values": [
-      [
-       "preserve"
-      ],
       [
        "always",
        "one part per line"
@@ -3206,9 +2914,9 @@ window.CB_OPTIONS = {
       ]
      ],
      "sample": {
-      "in": "alter table orders add constraint fk_customer foreign key (customer_id) references customers (id) on delete cascade;\n\nalter table orders\n   add constraint fk_customer\n      foreign key (customer_id)\n      references customers (id)\n      on delete cascade;",
+      "in": "alter table orders add constraint k unique (id);\n\nalter table orders add constraint fk_customer foreign key (customer_id) references customers (id) on delete cascade;",
       "with": {
-       "layout.line_length": "40"
+       "layout.line_length": "60"
       }
      }
     },
@@ -3216,12 +2924,9 @@ window.CB_OPTIONS = {
      "key": "layout.ddl.create_partition.break",
      "label": "CREATE TABLE … PARTITION OF — break",
      "type": "select",
-     "def": "preserve",
+     "def": "auto",
      "desc": "Puts the PARTITION OF, FOR VALUES (or DEFAULT), PARTITION BY, WITH and TABLESPACE parts of CREATE TABLE … PARTITION OF on their own indented lines. Statements with a -- comment are left alone.",
      "values": [
-      [
-       "preserve"
-      ],
       [
        "never",
        "one line"
@@ -3246,12 +2951,9 @@ window.CB_OPTIONS = {
      "key": "layout.ddl.drop.break",
      "label": "DROP — break",
      "type": "select",
-     "def": "preserve",
+     "def": "auto",
      "desc": "Puts the objects of DROP TABLE / VIEW / INDEX / SEQUENCE / SCHEMA / TYPE / … with several names on one line each, with CASCADE or RESTRICT on a line of its own. always and auto need more than one object; auto also needs a statement longer than line_length.",
      "values": [
-      [
-       "preserve"
-      ],
       [
        "never",
        "one line"
@@ -3276,12 +2978,9 @@ window.CB_OPTIONS = {
      "key": "layout.ddl.create_domain.break",
      "label": "CREATE DOMAIN — break",
      "type": "select",
-     "def": "preserve",
+     "def": "auto",
      "desc": "Puts the DEFAULT, COLLATE, NOT NULL / NULL and CONSTRAINT / CHECK parts of CREATE DOMAIN on their own indented lines. Statements with a -- comment are left alone.",
      "values": [
-      [
-       "preserve"
-      ],
       [
        "never",
        "one line"
@@ -3306,12 +3005,9 @@ window.CB_OPTIONS = {
      "key": "layout.ddl.create_extension.break",
      "label": "CREATE EXTENSION — break",
      "type": "select",
-     "def": "preserve",
+     "def": "auto",
      "desc": "Puts the WITH SCHEMA, VERSION, FROM and CASCADE parts of CREATE EXTENSION on their own indented lines. Statements with a -- comment are left alone.",
      "values": [
-      [
-       "preserve"
-      ],
       [
        "never",
        "one line"
@@ -3336,12 +3032,9 @@ window.CB_OPTIONS = {
      "key": "layout.union.blank_line",
      "label": "UNION blank line",
      "type": "select",
-     "def": "preserve",
+     "def": "none",
      "desc": "Controls blank lines around UNION / UNION ALL / INTERSECT / EXCEPT operators.",
      "values": [
-      [
-       "preserve"
-      ],
       [
        "none",
        "no blank lines around UNION"
@@ -3361,20 +3054,18 @@ window.CB_OPTIONS = {
      ],
      "sample": {
       "in": "select id from a union all select id from b;",
-      "with": {}
+      "with": {
+       "layout.clauses.break": "always"
+      }
      }
     },
     {
      "key": "layout.case.break",
      "label": "CASE expression break",
      "type": "select",
-     "def": "preserve",
+     "def": "auto",
      "desc": "Controls whether WHEN/ELSE branches of a SQL CASE expression break onto new lines.",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "never",
        "keep on one line"
@@ -3401,9 +3092,6 @@ window.CB_OPTIONS = {
      "desc": "Controls indentation of WHEN/ELSE inside a SQL CASE expression.",
      "values": [
       [
-       "preserve"
-      ],
-      [
        "none",
        "WHEN/ELSE at CASE level"
       ],
@@ -3423,13 +3111,9 @@ window.CB_OPTIONS = {
      "key": "layout.subquery.break",
      "label": "Subquery break",
      "type": "select",
-     "def": "preserve",
-     "desc": "Controls whether parenthesised subqueries and CTE bodies — (select …), (with …), (values …) — open onto their own lines: \"(\" stays, the body is laid out one level deeper with the same rules and \")\" gets a line of its own. never joins them onto one line; auto opens only those on a line longer than layout.line_length. Subqueries containing a -- comment are left as written.",
+     "def": "auto",
+     "desc": "Controls whether parenthesised subqueries and CTE bodies — (select …), (with …), (values …) — open onto their own lines: \"(\" stays, the body is laid out one level deeper with the same rules and \")\" gets a line of its own. never joins them onto one line; auto opens only those on a line longer than layout.line_length.",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "never",
        "keep on one line"
@@ -3455,13 +3139,9 @@ window.CB_OPTIONS = {
      "key": "layout.paren_indent.open",
      "label": "Opening parenthesis",
      "type": "select",
-     "def": "preserve",
-     "desc": "Where the \"(\" of a parenthesised block that spans several lines goes. own_line moves a \"(\" that ends its line onto a line of its own, in the column of the matching \")\" (when that starts its line); parentheses that are already first on their line, follow a comma or AND / OR, or are followed by a comment are left alone. same_line (layout.engine: canonical, the default there) leaves the \"(\" at the end of the line it belongs to.",
+     "def": "same_line",
+     "desc": "Where the \"(\" of a parenthesised block that spans several lines goes. same_line (default) leaves it at the end of the line it belongs to; own_line puts it on a line of its own, in the column of the matching \")\".",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "own_line",
        "own line, above the \")\""
@@ -3483,13 +3163,9 @@ window.CB_OPTIONS = {
      "key": "layout.dollar_quote.plpgsql.declare.indent",
      "label": "PL/pgSQL — DECLARE section",
      "type": "select",
-     "def": "preserve",
+     "def": "indent",
      "desc": "Indentation of the declarations between DECLARE and BEGIN of a PL/pgSQL body.",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "none",
        "at the level of DECLARE"
@@ -3508,13 +3184,9 @@ window.CB_OPTIONS = {
      "key": "layout.dollar_quote.plpgsql.begin_body.indent",
      "label": "PL/pgSQL — BEGIN section",
      "type": "select",
-     "def": "preserve",
+     "def": "indent",
      "desc": "Indentation of the statements between BEGIN and END (and EXCEPTION) of a PL/pgSQL body.",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "none",
        "at the level of BEGIN"
@@ -3533,13 +3205,9 @@ window.CB_OPTIONS = {
      "key": "layout.dollar_quote.plpgsql.control_flow.if.body_indent",
      "label": "PL/pgSQL — IF body",
      "type": "select",
-     "def": "preserve",
+     "def": "indent",
      "desc": "Indentation of the statements inside IF / ELSIF / ELSE … END IF of a PL/pgSQL body.",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "none",
        "at the level of IF"
@@ -3560,13 +3228,9 @@ window.CB_OPTIONS = {
      "key": "layout.dollar_quote.plpgsql.control_flow.case.simple.when_indent",
      "label": "PL/pgSQL — WHEN of CASE x",
      "type": "select",
-     "def": "preserve",
+     "def": "indent",
      "desc": "Indentation of WHEN and ELSE inside a PL/pgSQL CASE x statement.",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "none",
        "at the level of CASE"
@@ -3587,13 +3251,9 @@ window.CB_OPTIONS = {
      "key": "layout.dollar_quote.plpgsql.control_flow.case.simple.body_indent",
      "label": "PL/pgSQL — branches of CASE x",
      "type": "select",
-     "def": "preserve",
+     "def": "indent",
      "desc": "Indentation of the statements in the branches of a PL/pgSQL CASE x statement.",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "none",
        "at the level of WHEN"
@@ -3615,13 +3275,9 @@ window.CB_OPTIONS = {
      "key": "layout.dollar_quote.plpgsql.control_flow.case.searched.when_indent",
      "label": "PL/pgSQL — WHEN of CASE WHEN",
      "type": "select",
-     "def": "preserve",
+     "def": "indent",
      "desc": "Indentation of WHEN and ELSE inside a PL/pgSQL CASE WHEN statement.",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "none",
        "at the level of CASE"
@@ -3642,13 +3298,9 @@ window.CB_OPTIONS = {
      "key": "layout.dollar_quote.plpgsql.control_flow.case.searched.body_indent",
      "label": "PL/pgSQL — branches of CASE WHEN",
      "type": "select",
-     "def": "preserve",
+     "def": "indent",
      "desc": "Indentation of the statements in the branches of a PL/pgSQL CASE WHEN statement.",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "none",
        "at the level of WHEN"
@@ -3670,13 +3322,9 @@ window.CB_OPTIONS = {
      "key": "layout.dollar_quote.plpgsql.control_flow.loop.body_indent",
      "label": "PL/pgSQL — LOOP body",
      "type": "select",
-     "def": "preserve",
+     "def": "indent",
      "desc": "Indentation of the statements between LOOP and END LOOP (FOR, WHILE, FOREACH) of a PL/pgSQL body.",
      "values": [
-      [
-       "preserve",
-       "leave as-is"
-      ],
       [
        "none",
        "at the level of LOOP"

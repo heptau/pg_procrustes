@@ -162,6 +162,11 @@ func loadMerged(path string, data []byte, stack []string, files *[]string) (map[
 	if own == nil {
 		own = map[string]any{}
 	}
+	if l, ok := own["layout"].(map[string]any); ok {
+		if err := checkRemoved("layout", l); err != nil {
+			return nil, fmt.Errorf("invalid config %s: %w", path, err)
+		}
+	}
 	// Unknown options are reported for the file they stand in (the merged document that is
 	// decoded in the end has neither its name nor its line numbers).
 	if err := decodeStrict(data, defaultConfig()); err != nil {
@@ -206,10 +211,24 @@ func hasTemplate(data []byte) bool {
 
 // YAML renders the effective configuration with every option (what --print-config shows).
 func (c *Config) YAML() ([]byte, error) {
+	var doc yaml.Node
+	if err := doc.Encode(c); err != nil {
+		return nil, err
+	}
+	if c.Layout.Mode != LayoutFormat {
+		// (the other options of the section have no effect)
+		for i := 0; i+1 < len(doc.Content); i += 2 {
+			if doc.Content[i].Value == "layout" {
+				if err := doc.Content[i+1].Encode(map[string]LayoutMode{"mode": LayoutPreserve}); err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
 	var buf bytes.Buffer
 	enc := yaml.NewEncoder(&buf)
 	enc.SetIndent(2)
-	if err := enc.Encode(c); err != nil {
+	if err := enc.Encode(&doc); err != nil {
 		return nil, err
 	}
 	if err := enc.Close(); err != nil {
