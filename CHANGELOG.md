@@ -7,16 +7,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `layout.engine: canonical`: a new layout engine that ignores the line breaks and indents of the input and computes the layout from the SQL and the options alone, so the same statement always comes out the same. `classic` (the previous engine) stays the default without a template; every option works with both, `preserve` acts as `auto` or the usual value in the new one
+- `scripts/error_rate.go` measures how often formatting fails on random statements and random option combinations
 - psql variables (`:name`, `:'name'`, `:"name"`): a script that uses them is formatted and they are kept as written; before, it was a syntax error. Tests in `formatter/psqlvars_test.go`
 - CI runs the tests on Linux, macOS and Windows, and a headless test of the Neovim plugin (`tests/nvim_test.lua`); CLI tests run `main()` with its flags and exit status (`cmd/pg_procrustes/cli_test.go`); `.gitattributes` keeps LF line ends on checkout
 
 ### Changed
 
+- **The templates `ai`, `modern` and `postgresql` use `layout.engine: canonical`**: files formatted with them will be reformatted once. Set `layout.engine: classic` below `template:` to keep the previous layout
+- A formatting pass whose result would change again on the next run is repeated until it settles, so the output is always stable (not with `output_check: off` or `syntax_errors: ignore`)
+- `output_check: skip`: a statement whose layout would change its meaning now still gets the token rules (casing, spacing); it stays as written only when those fail as well
 - VS Code extension: `vscode-languageclient` 12.0.0, TypeScript 7.1; GitHub Actions `checkout`, `setup-node`, `upload-artifact`, `download-artifact` and `golangci-lint-action` updated
 - `scripts/corpus_check.go -fp` uses the output check, so spellings that options rewrite on purpose are no longer reported as `ast-changed`
 
 ### Fixed
 
+- Config Builder: the indentation of PL/pgSQL `CASE` statements (`control_flow.case.*.when_indent` / `body_indent`, used by the `ai` template) can be set
+- `ALTER TEXT SEARCH CONFIGURATION … MAPPING FOR int` became `integer` and was refused by the output check; `TEXT` in it was cased as a data type
+- `order_asc: remove` behind a `--` comment pulled the following code into the comment (refused by the output check); `not_in: not_equals_all` wrote `<>` also with `inequality_op: c`; `join_form: long` with a comment inside `FULL JOIN`
 - PL/pgSQL bodies with `begin_body.indent` set to `indent` or `none`: statements whose continuation lines stood left of their first line, and comments at the end of a block, needed several runs to settle
 - `control_flow.case`: `body_indent` was ignored for a body on its own line while `body_break` was `preserve`; the `ai` template now indents `CASE` statements like `IF` and `LOOP`
 - A parenthesis inside a `/* */` comment over several lines was taken for code, which made the layout unstable

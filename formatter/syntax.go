@@ -158,8 +158,8 @@ func formatMasked(masked string, regions []verbatimRegion, cfg *config.Config) (
 	return out, diags, nil
 }
 
-// formatDiagnostics is FormatWithDiagnostics for LF-only input and output.
-func formatDiagnostics(sql string, cfg *config.Config) (string, []SyntaxError, error) {
+// formatOnce is one pass of FormatWithDiagnostics for LF-only input and output.
+func formatOnce(sql string, cfg *config.Config) (string, []SyntaxError, error) {
 	mode := syntaxMode(cfg)
 	if mode == config.SyntaxErrorIgnore {
 		out, err := formatTolerant(sql, cfg)
@@ -169,7 +169,7 @@ func formatDiagnostics(sql string, cfg *config.Config) (string, []SyntaxError, e
 	// Fast path: a script that parses as a whole is formatted as a whole.
 	parsed, perr := pg_query.Parse(sql)
 	if perr == nil {
-		out, err := formatParsed(sql, cfg, parsed)
+		out, err := formatScript(sql, cfg, parsed, false)
 		if err == nil {
 			if err = checkOutput(cfg, sql, out); err != nil && cfg.OutputCheck == config.OutputCheckSkip {
 				// the statement that changes is found by formatting them one by one
@@ -406,14 +406,26 @@ func formatChunks(sql string, chunks []chunk, valid []bool, cfg *config.Config) 
 			if !errors.As(err, &changed) || cfg.OutputCheck != config.OutputCheckSkip {
 				return "", nil, err
 			}
-			// output_check: skip — this statement stays as written
-			warns = append(warns, outputWarning(sql, ch, changed))
-			out = ch.text
+			var warn SyntaxError
+			out, warn = rescueChunk(sql, ch, &per, changed)
+			warns = append(warns, warn)
 		}
 		b.WriteString(out)
 	}
 	// (a psql meta-command at the end takes no semicolon: it would become a part of the command)
 	return finishWholeText(b.String(), cfg, lastValid && !endsInMetaCommand(chunks)), warns, nil
+}
+
+// rescueChunk is output_check: skip for a statement whose result has another tree: it gets the token
+// rules without the layout or, when that is refused as well, stays as written.
+func rescueChunk(sql string, ch chunk, cfg *config.Config, changed *OutputChangedError) (string, SyntaxError) {
+	tokens := *cfg
+	tokens.Layout = config.LayoutConfig{}
+	out, err := formatChunk(sql, ch, &tokens)
+	if err != nil {
+		out = ch.text
+	}
+	return out, outputWarning(sql, ch, changed, out == ch.text)
 }
 
 // endsInMetaCommand reports whether the last chunk with code is a psql meta-command.
@@ -460,8 +472,13 @@ func formatStatementwise(sql string, cfg *config.Config, whole error) (string, [
 	return formatChunks(sql, chunks, valid, cfg)
 }
 
-// outputWarning is the warning for a statement left as written by output_check: skip.
-func outputWarning(sql string, ch chunk, e *OutputChangedError) SyntaxError {
+// outputWarning is the warning for a statement whose lines (or all of it: asWritten) were left as
+// written by output_check: skip.
+func outputWarning(sql string, ch chunk, e *OutputChangedError, asWritten bool) SyntaxError {
+	what := "left as written"
+	if !asWritten {
+		what = "line breaks left as written"
+	}
 	lead := len(ch.text) - len(strings.TrimLeft(ch.text, " \t\r\n"))
 	abs := ch.start + lead
 	if abs > len(sql) {
@@ -471,7 +488,7 @@ func outputWarning(sql string, ch chunk, e *OutputChangedError) SyntaxError {
 		Offset:  abs,
 		Line:    1 + strings.Count(sql[:abs], "\n"),
 		Col:     1 + utf8.RuneCountInString(sql[strings.LastIndexByte(sql[:abs], '\n')+1:abs]),
-		Message: "left as written, formatting would change its meaning (" + e.Detail + "): a bug in pg_procrustes, please report it",
+		Message: what + ", formatting would change its meaning (" + e.Detail + "): a bug in pg_procrustes, please report it",
 		Warning: true,
 	}
 }
@@ -503,6 +520,13 @@ func formatChunk(sql string, ch chunk, cfg *config.Config) (string, error) {
 }
 
 func formatChunkText(sql string, ch chunk, cfg *config.Config) string {
+	if cfg.Layout.Engine == config.EngineCanonical {
+		out, err := formatScript(ch.text, cfg, ch.parsed, ch.start > 0 && sql[ch.start-1] != '\n')
+		if err != nil {
+			return ch.text
+		}
+		return out
+	}
 	if ch.start == 0 || sql[ch.start-1] == '\n' {
 		out, err := formatParsed(ch.text, cfg, ch.parsed)
 		if err != nil {

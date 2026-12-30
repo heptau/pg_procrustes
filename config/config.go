@@ -790,7 +790,19 @@ type SubqueryCfg struct {
 	Break BreakMode `yaml:"break"` // preserve | never | always | auto
 }
 
+// LayoutEngine chooses how the layout is computed.
+type LayoutEngine string
+
+const (
+	// EngineClassic edits the line breaks and indents of the input, option by option (default).
+	EngineClassic LayoutEngine = "classic"
+	// EngineCanonical computes every line break and indent from the tokens and the options alone;
+	// the ones of the input play no part (internal/canon).
+	EngineCanonical LayoutEngine = "canonical"
+)
+
 type LayoutConfig struct {
+	Engine      LayoutEngine   `yaml:"engine"`
 	LineLength  int            `yaml:"line_length"`
 	Indent      IndentCfg      `yaml:"indent"`
 	Clauses     ClausesCfg     `yaml:"clauses"`
@@ -831,6 +843,7 @@ func DefaultLayout() LayoutConfig { return defaultLayout() }
 
 func defaultLayout() LayoutConfig {
 	return LayoutConfig{
+		Engine:     EngineClassic,
 		LineLength: 128,
 		Indent: IndentCfg{
 			Size:      2,
@@ -998,6 +1011,9 @@ type Config struct {
 	// Nested is set by the formatter while it formats a fragment of a statement (the body of a
 	// function) and never read from YAML.
 	Nested bool `yaml:"-"`
+
+	// SinglePass turns off the repetition of an unstable pass (formatter.FormatOnce). Never read from YAML.
+	SinglePass bool `yaml:"-"`
 
 	// OwnLineParen is set for the inner passes over a PL/pgSQL body (whose layout is applied later): the
 	// layout of the file puts the "(" after a keyword on a line of its own (paren_indent.open: own_line).
@@ -1246,6 +1262,12 @@ func validate(cfg *Config) error {
 	case SyntaxErrorFail, SyntaxErrorSkip, SyntaxErrorIgnore, "":
 	default:
 		return fmt.Errorf("syntax_errors must be fail|skip|ignore, got %q", cfg.SyntaxErrors)
+	}
+
+	switch cfg.Layout.Engine {
+	case EngineClassic, EngineCanonical, "":
+	default:
+		return fmt.Errorf("layout.engine must be classic|canonical, got %q", cfg.Layout.Engine)
 	}
 
 	switch cfg.OutputCheck {

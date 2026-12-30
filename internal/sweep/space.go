@@ -113,7 +113,7 @@ type Assignment map[string]any
 // settings the sweep needs: the types keep their form (it would change the parse tree) and a
 // statement with a syntax error is copied as it is.
 func (a Assignment) Nested() map[string]any {
-	d := map[string]any{"data_types": map[string]any{"form": "preserve"}, "syntax_errors": "skip"}
+	d := map[string]any{"data_types": map[string]any{"form": "preserve"}, "syntax_errors": "skip", "output_check": "fail"}
 	for k, v := range a {
 		parts := strings.Split(k, ".")
 		m := d

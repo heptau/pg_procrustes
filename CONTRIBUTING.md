@@ -20,7 +20,8 @@ pg_procrustes/
 │   ├── testdata/           # Golden cases (input.sql, config.yaml, want.sql)
 │   └── *_test.go
 ├── internal/
-│   ├── layout/
+│   ├── canon/              # layout.engine: canonical — flatten, printer, clauses, DDL, PL/pgSQL
+│   ├── layout/             # layout.engine: classic
 │   │   ├── layout.go       # Apply() — clause breaking, content breaking, CASE
 │   │   ├── subquery.go     # layout.subquery.break
 │   │   ├── ddl.go, ddl_more.go  # layout.ddl.*

@@ -31,7 +31,7 @@ func Check(cfg *config.Config, fp bool, in string) string {
 	if _, err := pg_query.Parse(in); err != nil {
 		return Skip
 	}
-	out, err := formatter.Format(in, cfg)
+	out, err := format(in, cfg)
 	var changed *formatter.OutputChangedError
 	if errors.As(err, &changed) {
 		return TreeChanged // (output_check: the parse tree of the result is not that of the input)
@@ -42,7 +42,7 @@ func Check(cfg *config.Config, fp bool, in string) string {
 	if _, err := pg_query.Parse(out); err != nil {
 		return Unparseable
 	}
-	if out2, err := formatter.Format(out, cfg); err != nil || out2 != out {
+	if out2, err := format(out, cfg); err != nil || out2 != out {
 		return NotIdempotent
 	}
 	if !SameConstants(in, out) {
@@ -56,6 +56,15 @@ func Check(cfg *config.Config, fp bool, in string) string {
 		}
 	}
 	return ""
+}
+
+// format is Format. The canonical engine has to be stable after a single pass, which Format would hide:
+// it repeats an unstable pass until it settles. (The classic engine relies on that.)
+func format(sql string, cfg *config.Config) (string, error) {
+	if cfg.Layout.Engine == config.EngineCanonical {
+		return formatter.FormatOnce(sql, cfg)
+	}
+	return formatter.Format(sql, cfg)
 }
 
 // Variants returns the forms in which a statement is checked: as it is, and wrapped in DO $$ BEGIN … END $$;
@@ -96,6 +105,13 @@ func Constants(sql string) []string {
 	if err != nil {
 		return nil
 	}
+	code := res.Tokens[:0:0] // (comments aside: AS /* c */ $$ … $$ is a function body too)
+	for _, t := range res.Tokens {
+		if s := sql[t.Start:t.End]; !strings.HasPrefix(s, "--") && !strings.HasPrefix(s, "/*") {
+			code = append(code, t)
+		}
+	}
+	res.Tokens = code
 	word := func(i int) string {
 		if i < 0 || i >= len(res.Tokens) {
 			return ""
@@ -109,8 +125,8 @@ func Constants(sql string) []string {
 		case strings.HasPrefix(text, "$"):
 			prev := word(k - 1)
 			doLang := k >= 3 && word(k-2) == "language" && word(k-3) == "do"
-			code := prev == "as" || prev == "do" || doLang
-			if code {
+			body := prev == "as" || prev == "do" || doLang
+			if body {
 				lo, hi := k, k
 				for lo > 0 && word(lo-1) != ";" {
 					lo--
@@ -121,12 +137,12 @@ func Constants(sql string) []string {
 				for i := lo; i+1 < hi; i++ {
 					if word(i) == "language" {
 						l := strings.Trim(word(i+1), `'"`)
-						code = l == "sql" || l == "plpgsql"
+						body = l == "sql" || l == "plpgsql"
 						break
 					}
 				}
 			}
-			if code {
+			if body {
 				if i := strings.IndexByte(text[1:], '$'); i >= 0 {
 					open := i + 2
 					if end := len(text) - open; end > open {

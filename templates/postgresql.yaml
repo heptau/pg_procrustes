@@ -59,6 +59,7 @@ semicolons: add
 blank_lines: max_1
 statement_break: always
 layout:
+  engine: canonical
   line_length: 80
   indent:
     size: 4

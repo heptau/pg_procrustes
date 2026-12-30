@@ -1289,7 +1289,7 @@ func TestNotInConversionsProduceValidSQL(t *testing.T) {
 		mode config.NotInMode
 		want []string
 	}{
-		{config.NotInNotEqualsAll, []string{"a <> ALL (ARRAY['x', 'y'])", "b <> ALL (SELECT id FROM u)"}},
+		{config.NotInNotEqualsAll, []string{"a != ALL (ARRAY['x', 'y'])", "b != ALL (SELECT id FROM u)"}},
 		{config.NotInNotIn, []string{"c NOT IN ('p', 'q')", "e NOT IN (SELECT 1)", "d != ALL (array_col)"}},
 	} {
 		c, err := loadStyled("")

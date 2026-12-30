@@ -66,6 +66,7 @@ blank_lines: max_1
 blank_lines_between_statements: 1
 statement_break: always
 layout:
+  engine: canonical
   line_length: 140
   indent:
     size: 2

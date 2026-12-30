@@ -103,8 +103,9 @@ func formatRangeMasked(masked string, regions []verbatimRegion, cfg *config.Conf
 			if !errors.As(err, &changed) || cfg.OutputCheck != config.OutputCheckSkip {
 				return "", nil, err
 			}
-			diags = append(diags, outputWarning(masked, ch, changed))
-			out = ch.text // (output_check: skip: the statement stays as written)
+			var warn SyntaxError
+			out, warn = rescueChunk(masked, ch, &per, changed)
+			diags = append(diags, warn)
 		}
 		b.WriteString(out)
 	}

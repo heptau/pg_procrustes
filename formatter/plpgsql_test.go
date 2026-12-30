@@ -836,6 +836,7 @@ func TestPLpgSQLNestedBlockInCaseBranch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	c.Layout.Engine = config.EngineClassic // (canonical: canonical_test.go)
 	in := "do $$\nbegin\n  case 'a'\n    when 'n' then\n      -- c\n      begin\n        null;\n      exception when others then\n        null;\n      end;\n  end case;\nend\n$$;\n"
 	if got := formatTwice(t, c, in); !strings.Contains(got, "\n      exception when others then\n") {
 		t.Errorf("got:\n%s", got)
@@ -849,6 +850,7 @@ func TestPLpgSQLControlFlowInNestedBlock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	c.Layout.Engine = config.EngineClassic // (canonical: canonical_test.go)
 	in := "do $$\nbegin\n  begin\n    if true then\n      null;\n    end if;\n    for i in 1..2 loop\n      begin\n        case i when 1 then\n          null;\n        else\n          null;\n        end case;\n      end;\n    end loop;\n  exception when others then\n    if true then\n      null;\n    end if;\n  end;\n  if true then\n    null;\n  end if;\nend;\n$$;"
 	got := formatTwice(t, c, in)
 	for _, want := range []string{"\n    if true then\n      null;\n    end if;\n    for i", "\n    end loop;\n  exception when others then\n    if true then", "\n  end;\n  if true then\n    null;\n  end if;\nend;"} {
@@ -864,6 +866,7 @@ func TestPLpgSQLNestedBlockIsIndented(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	c.Layout.Engine = config.EngineClassic // (canonical: canonical_test.go)
 	in := "do $$\nbegin\nperform f();\n<<l>>\ndeclare\ny int;\nbegin\ny := 1;\n-- c\nbegin\nnull;\nexception\nwhen others then\nraise notice 'a\nb';\nend;\nexception when others then\nreturn;\nend;\nend;\n$$;\n"
 	want := `do $$
 begin

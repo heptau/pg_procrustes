@@ -1,0 +1,661 @@
+package canon
+
+import (
+	"github.com/heptau/pg_procrustes/config"
+)
+
+// statement writes the statement [from, to) (with its semicolon) at the indent ind.
+func (p *printer) statement(from, to int, ind string) {
+	end := to
+	if end > from && p.toks[end-1].text == ";" {
+		end--
+	}
+	p.base = ind
+	if end > from {
+		p.statementBody(from, end, ind)
+	}
+	if end < to {
+		p.pending = false
+		p.emit(end)
+	}
+	p.base = ind
+}
+
+func (p *printer) statementBody(from, to int, ind string) {
+	switch p.low(from) {
+	case "select", "with", "insert", "update", "delete", "merge", "values", "perform":
+		p.query(from, to, ind)
+		return
+	case "(":
+		if p.isQuery(from) {
+			p.query(from, to, ind)
+			return
+		}
+	case "create":
+		if p.create(from, to, ind) {
+			return
+		}
+	case "alter":
+		if p.alter(from, to, ind) {
+			return
+		}
+	case "drop":
+		if p.drop(from, to, ind) {
+			return
+		}
+	case "grant", "revoke":
+		p.segments(from, to, ind, p.cfg.DDL.Grant.Break, p.starts(from+1, to, grantPart()))
+		return
+	}
+	// EXPLAIN …, DECLARE c CURSOR FOR …, PREPARE q AS …, a DO block, …
+	if q := p.innerQuery(from, to); q > 0 {
+		p.prefixed(from, q, to, ind)
+		return
+	}
+	p.expr(from, to)
+}
+
+// innerQuery returns the start of the query a statement such as EXPLAIN or CREATE VIEW ends in, 0 if
+// there is none.
+func (p *printer) innerQuery(from, to int) int {
+	switch p.low(from) {
+	case "explain", "declare", "prepare", "create":
+	default:
+		return 0
+	}
+	for i := from + 1; i < to; i++ {
+		if j := p.match[i]; j > i {
+			if p.toks[i].text == "(" && p.isQuery(i+1) && p.low(i-1) == "as" {
+				return i
+			}
+			i = j
+			continue
+		}
+		switch p.low(i) {
+		case "select", "with", "insert", "update", "delete", "merge", "values":
+			prev := p.low(i - 1)
+			if prev == "as" || prev == "for" && p.low(from) == "declare" || p.low(from) == "explain" {
+				if p.low(i) != "with" || p.low(i+1) == "recursive" || p.low(i+2) == "as" || p.low(i+2) == "(" {
+					return i
+				}
+			}
+		}
+	}
+	return 0
+}
+
+// prefixed writes a statement that ends in a query: on one line if it fits and its clauses are not
+// broken anyway, else the query on lines of its own.
+func (p *printer) prefixed(from, q, to int, ind string) {
+	p.expr(from, q)
+	w, one := p.flat(from, to)
+	if mode, _ := p.clauseRule(kFrom); mode == config.BreakAlways || mode != config.BreakNever && !(one && p.indCols(ind)+w <= p.limit) {
+		p.nl(ind)
+	}
+	if end := p.viewOption(q, to); end < to {
+		p.query(q, end, ind)
+		if mode, _ := p.clauseRule(kFrom); mode == config.BreakAlways {
+			p.nl(ind)
+		}
+		p.expr(end, to)
+		return
+	}
+	p.query(q, to, ind)
+}
+
+// viewOption returns where WITH [NO] DATA / WITH [LOCAL | CASCADED] CHECK OPTION at the end starts.
+func (p *printer) viewOption(from, to int) int {
+	for n := 2; n <= 4 && to-n > from; n++ {
+		if i := to - n; p.low(i) == "with" && p.match[i] < 0 && (p.low(to-1) == "data" || p.low(to-1) == "option") {
+			return i
+		}
+	}
+	return to
+}
+
+// starts returns the tokens outside parentheses of [from, to) at which part says a part begins.
+func (p *printer) starts(from, to int, part func(w func(int) string, i int) bool) []int {
+	w := func(i int) string {
+		if i < from-1 || i >= to {
+			return ""
+		}
+		return p.low(i)
+	}
+	var out []int
+	for i := from; i < to; i++ {
+		if j := p.match[i]; j > i {
+			i = j
+			continue
+		}
+		if p.low(i-1) != "." && part(w, i) {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+func should(mode config.BreakMode, fits bool) bool {
+	return mode == config.BreakAlways || mode != config.BreakNever && !fits
+}
+
+// segments writes a statement whose parts begin at starts, each on a line one level deeper.
+func (p *printer) segments(from, to int, ind string, mode config.BreakMode, starts []int) {
+	for len(starts) > 0 && starts[0] <= from {
+		starts = starts[1:]
+	}
+	if len(starts) == 0 || !should(mode, p.fits(from, to, 1)) {
+		p.expr(from, to)
+		return
+	}
+	p.expr(from, starts[0])
+	for k, s := range starts {
+		end := to
+		if k+1 < len(starts) {
+			end = starts[k+1]
+		}
+		p.nl(ind + p.unit)
+		p.expr(s, end)
+	}
+	p.base = ind
+}
+
+// once is a part that begins at the first occurrence of one of the words.
+func once(words ...string) func(string) bool {
+	left := map[string]bool{}
+	for _, w := range words {
+		left[w] = true
+	}
+	return func(w string) bool {
+		ok := left[w]
+		delete(left, w)
+		return ok
+	}
+}
+
+func grantPart() func(func(int) string, int) bool {
+	first := once("on", "to", "from", "granted")
+	target := false
+	return func(w func(int) string, i int) bool {
+		if first(w(i)) {
+			target = target || w(i) == "to" || w(i) == "from"
+			return true
+		}
+		return w(i) == "with" && target || w(i) == "cascade" || w(i) == "restrict"
+	}
+}
+
+// name returns the index behind `[IF [NOT] EXISTS] name` at i.
+func (p *printer) name(i, to int) int {
+	if p.low(i) == "if" && p.low(i+1) == "not" && p.low(i+2) == "exists" {
+		i += 3
+	} else if p.low(i) == "if" && p.low(i+1) == "exists" {
+		i += 2
+	}
+	i++
+	for i+1 < to && p.low(i) == "." {
+		i += 2
+	}
+	return min(i, to)
+}
+
+func (p *printer) create(from, to int, ind string) bool {
+	i := from + 1
+	if p.low(i) == "or" && p.low(i+1) == "replace" {
+		i += 2
+	}
+	for {
+		switch p.low(i) {
+		case "constraint", "event", "temp", "temporary", "unlogged", "global", "local", "recursive", "materialized", "unique":
+			i++
+			continue
+		}
+		break
+	}
+	ddl := &p.cfg.DDL
+	switch p.low(i) {
+	case "function", "procedure":
+		return p.function(from, p.name(i+1, to), to, ind)
+	case "table":
+		n := p.name(i+1, to)
+		if p.low(n) == "partition" && p.low(n+1) == "of" {
+			first, by := once("for", "default", "tablespace", "using"), false
+			p.segments(from, to, ind, ddl.CreatePartition.Break, p.starts(n, to, func(w func(int) string, i int) bool {
+				if w(i) == "partition" {
+					was := by
+					by = by || w(i+1) == "by"
+					return i == n || by && !was
+				}
+				return first(w(i)) || w(i) == "with" && w(i-1) != "values" || w(i) == "on" && w(i+1) == "commit"
+			}))
+			return true
+		}
+		if n < to && p.toks[n].text == "(" && p.match[n] > 0 && p.innerQuery(from, to) == 0 {
+			p.definitions(from, n, to, ind, ddl.CreateTable.Break, ddl.CreateTable.Align)
+			return true
+		}
+	case "view":
+		n := p.name(i+1, to)
+		q := p.innerQuery(from, to)
+		if n < to && p.toks[n].text == "(" && p.match[n] > 0 && q > 0 {
+			w, _ := p.flat(from, q)
+			if should(ddl.CreateView.Columns, p.indCols(ind)+w <= p.limit) {
+				p.run(from, n)
+				p.parenList(n, p.match[n], ind)
+				p.prefixed(p.match[n]+1, q, to, ind)
+				return true
+			}
+		}
+	case "index":
+		on := false
+		p.segments(from, to, ind, ddl.CreateIndex.Break, p.starts(i+1, to, func(w func(int) string, i int) bool {
+			switch w(i) {
+			case "on":
+				was := on
+				on = true
+				return !was
+			case "using", "include", "tablespace", "where":
+				return on
+			case "with":
+				return on && w(i+1) == "("
+			case "nulls":
+				return on && (w(i+1) == "distinct" || w(i+1) == "not" && w(i+2) == "distinct")
+			}
+			return false
+		}))
+		return true
+	case "trigger":
+		n := p.name(i+1, to)
+		timing, first := false, once("on", "from", "referencing", "for", "when", "execute")
+		event := p.low(i-1) == "event"
+		p.segments(from, to, ind, ddl.CreateTrigger.Break, p.starts(n, to, func(w func(int) string, i int) bool {
+			switch w(i) {
+			case "before", "after", "instead":
+				was := timing
+				timing = true
+				return !was && !event
+			case "deferrable":
+				return w(i-1) != "not"
+			case "not":
+				return w(i+1) == "deferrable"
+			}
+			return first(w(i))
+		}))
+		return true
+	case "policy":
+		first := once("on", "as", "for", "to", "using")
+		p.segments(from, to, ind, ddl.CreatePolicy.Break, p.starts(i+2, to, func(w func(int) string, i int) bool {
+			return first(w(i)) || w(i) == "with" && w(i+1) == "check"
+		}))
+		return true
+	case "sequence":
+		p.sequence(from, i, to, ind)
+		return true
+	case "type":
+		n := p.name(i+1, to)
+		for n < to && p.match[n] < 0 {
+			n++
+		}
+		if n < to && p.toks[n].text == "(" {
+			p.definitions(from, n, to, ind, ddl.CreateType.Break, "")
+			return true
+		}
+	case "domain":
+		p.segments(from, to, ind, ddl.CreateDomain.Break, p.starts(p.name(i+1, to), to, func(w func(int) string, i int) bool {
+			switch w(i) {
+			case "default", "collate", "constraint":
+				return true
+			case "not":
+				return w(i+1) == "null"
+			case "null":
+				return w(i-1) != "not"
+			case "check":
+				return w(i-2) != "constraint"
+			}
+			return false
+		}))
+		return true
+	case "extension":
+		n := p.name(i+1, to)
+		p.segments(from, to, ind, ddl.CreateExtension.Break, p.starts(n, to, func(w func(int) string, i int) bool {
+			switch w(i) {
+			case "with":
+				return i == n
+			case "schema", "version", "from":
+				return w(i-1) != "with"
+			}
+			return w(i) == "cascade"
+		}))
+		return true
+	}
+	return false
+}
+
+func (p *printer) sequence(from, kw, to int, ind string) {
+	p.segments(from, to, ind, p.cfg.DDL.CreateSequence.Break, p.starts(p.name(kw+1, to), to, func(w func(int) string, i int) bool {
+		switch w(i) {
+		case "as", "increment", "start", "restart", "cache", "owned", "logged", "unlogged", "no":
+			return true
+		case "minvalue", "maxvalue", "cycle":
+			return w(i-1) != "no"
+		}
+		return false
+	}))
+}
+
+var constraintWords = map[string]bool{"not": true, "null": true, "default": true, "primary": true, "references": true,
+	"check": true, "unique": true, "generated": true, "constraint": true, "collate": true, "compression": true, "storage": true}
+
+var tableConstraintWords = map[string]bool{"constraint": true, "primary": true, "unique": true, "foreign": true,
+	"check": true, "exclude": true, "like": true}
+
+// definitions writes CREATE TABLE name (…) / CREATE TYPE name AS (…): a definition per line.
+func (p *printer) definitions(from, open, to int, ind string, mode config.BreakMode, align config.ColumnAlignMode) {
+	end := p.match[open]
+	if end == open+1 || !should(mode, p.fits(from, to, 1)) {
+		p.expr(from, to)
+		return
+	}
+	p.run(from, open)
+	if align == config.ColumnAlignTypes || align == config.ColumnAlignAll {
+		p.alignColumns(p.splitCommas(open+1, end), align)
+	}
+	p.parenList(open, end, ind)
+	p.expr(end+1, to)
+}
+
+// alignColumns pads the names (and types) of column definitions so that they stand in columns.
+func (p *printer) alignColumns(items [][2]int, align config.ColumnAlignMode) {
+	type column struct{ typ, rest, name, typw int }
+	var cols []column
+	names, types := 0, 0
+	for _, it := range items {
+		if it[1]-it[0] < 2 || tableConstraintWords[p.low(it[0])] {
+			continue
+		}
+		c := column{typ: it[0] + 1, rest: it[1]}
+		for i := c.typ + 1; i < it[1]; i++ {
+			if j := p.match[i]; j > i {
+				i = j
+				continue
+			}
+			if constraintWords[p.low(i)] {
+				c.rest = i
+				break
+			}
+		}
+		if _, one := p.flat(it[0], c.rest); !one {
+			continue
+		}
+		c.name, _ = p.flat(it[0], c.typ)
+		c.typw, _ = p.flat(c.typ, c.rest)
+		names = max(names, c.name)
+		if c.rest < it[1] {
+			types = max(types, c.typw)
+		}
+		cols = append(cols, c)
+	}
+	for _, c := range cols {
+		p.pad[c.typ] = names - c.name
+		if align == config.ColumnAlignAll && c.rest < len(p.toks) && p.toks[c.rest].text != "," && p.toks[c.rest].text != ")" {
+			p.pad[c.rest] = max(0, types-c.typw)
+		}
+	}
+}
+
+func (p *printer) alter(from, to int, ind string) bool {
+	if p.low(from+1) == "sequence" {
+		p.sequence(from, from+1, to, ind)
+		return true
+	}
+	if p.low(from+1) != "table" || p.low(from+2) == "all" {
+		return false
+	}
+	i := from + 2
+	if p.low(i) == "if" && p.low(i+1) == "exists" {
+		i += 2
+	}
+	if p.low(i) == "only" {
+		i++
+	}
+	i = p.name(i, to)
+	if p.low(i) == "*" {
+		i++
+	}
+	if i >= to {
+		return false
+	}
+	items := p.splitCommas(i, to)
+	fits := p.fits(from, to, 1)
+	parts := make([][]int, len(items))
+	constraints := false
+	for k, it := range items {
+		parts[k] = p.constraintParts(it[0], it[1])
+		if len(parts[k]) > 0 && (p.cfg.DDL.AlterTable.Constraints == config.BreakAlways || !fits && p.cfg.DDL.AlterTable.Constraints != config.BreakNever) {
+			constraints = true
+		} else {
+			parts[k] = nil
+		}
+	}
+	if mode := p.cfg.DDL.AlterTable.Break; !constraints && !should(mode, fits) && !(mode == config.BreakAuto && len(items) > 1) {
+		p.expr(from, to)
+		return true
+	}
+	p.run(from, i)
+	inner := ind + p.unit
+	start := p.cfg.Content.CommaPosition == config.CommaStart
+	for k, it := range items {
+		if k > 0 && start {
+			p.nl(leadComma(inner))
+			p.leadInd = inner
+			p.emit(it[0] - 1)
+			p.base = inner
+		} else {
+			p.nl(inner)
+		}
+		s := it[0]
+		w, one := p.flat(it[0], it[1])
+		if p.cfg.DDL.AlterTable.Constraints != config.BreakAlways && one && p.indCols(inner)+w+1 <= p.limit {
+			parts[k] = nil // (it fits on a line of its own)
+		}
+		for _, q := range parts[k] {
+			p.expr(s, q)
+			p.nl(inner + p.unit)
+			s = q
+		}
+		p.exprTail(s, it[1], 1)
+		p.base = inner
+		if k < len(items)-1 && !start {
+			p.emit(it[1])
+		}
+	}
+	p.base = ind
+	return true
+}
+
+// constraintParts returns where the parts of ADD [CONSTRAINT name] PRIMARY KEY | FOREIGN KEY | … begin.
+func (p *printer) constraintParts(from, to int) []int {
+	i := from + 1
+	if p.low(from) != "add" {
+		return nil
+	}
+	named := p.low(i) == "constraint"
+	if named {
+		i += 2
+	}
+	switch p.low(i) {
+	case "primary", "foreign", "unique", "check", "exclude":
+	default:
+		return nil
+	}
+	return p.starts(i, to, func(w func(int) string, k int) bool {
+		switch w(k) {
+		case "references", "match":
+			return true
+		case "on":
+			return w(k+1) == "delete" || w(k+1) == "update"
+		case "deferrable":
+			return w(k-1) != "not"
+		case "not":
+			return w(k+1) == "deferrable" || w(k+1) == "valid"
+		}
+		return named && k == i
+	})
+}
+
+func (p *printer) drop(from, to int, ind string) bool {
+	i := from + 1
+	switch p.low(i) {
+	case "table", "view", "index", "sequence", "schema", "type", "domain", "extension", "collation", "role", "user", "group", "database":
+		i++
+	case "materialized", "foreign":
+		if p.low(i+1) != "view" && p.low(i+1) != "table" {
+			return false
+		}
+		i += 2
+	default:
+		return false
+	}
+	if p.low(i) == "concurrently" {
+		i++
+	}
+	if p.low(i) == "if" && p.low(i+1) == "exists" {
+		i += 2
+	}
+	end := to
+	if l := p.low(to - 1); to-1 > i && (l == "cascade" || l == "restrict") {
+		end--
+	}
+	items := p.splitCommas(i, end)
+	if len(items) < 2 || !should(p.cfg.DDL.Drop.Break, p.fits(from, to, 1)) {
+		return false
+	}
+	p.run(from, i)
+	p.nl(ind + p.unit)
+	p.list(items, ind+p.unit, false)
+	if end < to {
+		p.nl(ind)
+		p.emit(end)
+	}
+	p.base = ind
+	return true
+}
+
+// function writes CREATE FUNCTION / PROCEDURE: the parameters, the options and the body.
+func (p *printer) function(from, open, to int, ind string) bool {
+	if open >= to || p.toks[open].text != "(" || p.match[open] < 0 {
+		return false
+	}
+	end := p.match[open]
+	atomic := -1
+	for i := end; i+1 < to; i++ {
+		if j := p.match[i]; j > i {
+			i = j
+			continue
+		}
+		if p.low(i) == "begin" && p.low(i+1) == "atomic" {
+			atomic = i
+			break
+		}
+	}
+	stop := to
+	if atomic >= 0 {
+		stop = atomic
+	}
+	body := stop
+	for i := end + 1; i < stop; i++ {
+		if c := p.toks[i].text[0]; c == '$' || c == '\'' && p.low(i-1) == "as" {
+			body = i
+			break
+		}
+	}
+	w, one := p.flat(from, body)
+	fits := one && p.indCols(ind)+w+3 <= p.limit
+	cf := p.cfg.DDL.CreateFunction
+	if end > open+1 && should(cf.Params, fits) {
+		p.run(from, open)
+		p.parenList(open, end, ind)
+	} else {
+		p.expr(from, end+1)
+	}
+	starts := p.starts(end+1, stop, func(w func(int) string, i int) bool {
+		switch w(i) {
+		case "returns":
+			return w(i+1) != "null"
+		case "language", "window", "immutable", "stable", "volatile", "leakproof", "strict", "external", "parallel", "cost",
+			"rows", "support", "set", "transform", "as", "called", "return":
+			return w(i-1) != "not"
+		case "security":
+			return w(i-1) != "external"
+		case "not":
+			return w(i+1) == "leakproof"
+		}
+		return false
+	})
+	// (the end of a broken parameter list is a line the options can go on)
+	each := should(cf.Options, fits || p.fits(end+1, body, 3))
+	if len(starts) == 0 || starts[0] != end+1 {
+		p.expr(end+1, stop)
+	}
+	for k, s := range starts {
+		e := stop
+		if k+1 < len(starts) {
+			e = starts[k+1]
+		}
+		if k == 0 && s != end+1 {
+			// (something this list does not know came first and is written already)
+			p.base = ind
+			return p.rest(s, to, ind)
+		}
+		if each || s > body {
+			if each {
+				p.nl(ind)
+			}
+		}
+		if p.low(s) == "returns" && p.low(s+1) == "table" && p.match[s+2] == e-1 && e-1 > s+3 {
+			w, one := p.flat(s, e)
+			if should(cf.Params, one && p.indCols(ind)+w <= p.limit) {
+				p.run(s, s+2)
+				p.parenList(s+2, e-1, ind)
+				continue
+			}
+		}
+		p.expr(s, e)
+		p.base = ind
+	}
+	if atomic >= 0 {
+		p.atomicBody(atomic, to, ind)
+	}
+	return true
+}
+
+func (p *printer) rest(from, to int, ind string) bool {
+	p.expr(from, to)
+	return true
+}
+
+// atomicBody writes BEGIN ATOMIC statement; … END.
+func (p *printer) atomicBody(from, to int, ind string) {
+	p.nl(ind)
+	p.run(from, from+2)
+	end := to
+	for end > from && p.low(end-1) != "end" {
+		end--
+	}
+	s := from + 2
+	for i := s; i < end-1; i++ {
+		if j := p.match[i]; j > i {
+			i = j
+		}
+		if p.toks[i].text == ";" {
+			p.nl(ind + p.unit)
+			p.statement(s, i+1, ind+p.unit)
+			s = i + 1
+		}
+	}
+	if s < end-1 {
+		p.nl(ind + p.unit)
+		p.statement(s, end-1, ind+p.unit)
+	}
+	p.nlLead(ind, ind+p.unit)
+	p.run(end-1, to)
+}

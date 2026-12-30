@@ -184,6 +184,12 @@ syntax_errors: fail          # fail | skip | ignore
                              #           safe for valid SQL). Override per run with --syntax-errors.
 
 layout:
+  engine: classic               # classic | canonical
+                                #   classic:   edits the line breaks of the input, option by option; what no option
+                                #              touches (preserve) stays as written
+                                #   canonical: ignores the line breaks and indents of the input and computes the layout
+                                #              from the SQL and the options alone, so the same statement always comes out
+                                #              the same; break / align options set to preserve act as auto / their default
   line_length: 128              # target line length for auto-break decisions
   indent:
     size: 2                     # number of spaces per indent level (ignored when type: tab)

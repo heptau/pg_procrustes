@@ -576,10 +576,14 @@ not_in: preserve             # preserve | not_in | not_equals_all
 
 ### Layout
 
-The `layout` section controls clause-level line breaking and indentation.
+The `layout` section controls clause-level line breaking and indentation. `layout.engine` chooses how it works:
+
+- `canonical` (used by the templates, recommended): the line breaks and indents of the input are ignored and the layout is computed from the SQL and the options alone. The same statement always comes out the same, however it was typed. Comments stay with the code they stand at, blank lines between statements stay. There is nothing to `preserve` here: `break` options set to `preserve` act as `auto`, the others as their usual value. A PL/pgSQL body the engine does not understand (`#variable_conflict` lines, incomplete code) keeps its layout.
+- `classic` (default without a template): edits the line breaks of the input, option by option. What no option touches stays as written, so the result depends on how the statement was typed.
 
 ```yaml
 layout:
+  engine: classic            # classic | canonical
   line_length: 128           # target line length for auto-break decisions
 
   indent:

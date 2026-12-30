@@ -1439,6 +1439,62 @@ window.CB_EXAMPLES = {
    "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n      v int := 0;\nbegin\n      if n \u003e 0 then\n      v := n;\n      end if;\n      for i in 1..n loop\n      v := v + i;\n      end loop;\n      return v;\nend\n$$;"
   }
  },
+ "layout.dollar_quote.plpgsql.control_flow.case.searched.body_indent": {
+  "": {
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case when n = 1 then\n  return 1;\n    else\n  return 0;\n  end case;\nend\n$$;"
+  },
+  "indent": {
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case when n = 1 then\n      return 1;\n    else\n      return 0;\n  end case;\nend\n$$;"
+  },
+  "none": {
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case when n = 1 then\n  return 1;\n    else\n  return 0;\n  end case;\nend\n$$;"
+  },
+  "preserve": {
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case when n = 1 then\n  return 1;\n    else\n  return 0;\n  end case;\nend\n$$;"
+  }
+ },
+ "layout.dollar_quote.plpgsql.control_flow.case.searched.when_indent": {
+  "": {
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case when n = 1 then\n  return 1;\n  else\n  return 0;\n  end case;\nend\n$$;"
+  },
+  "indent": {
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case when n = 1 then\n  return 1;\n    else\n  return 0;\n  end case;\nend\n$$;"
+  },
+  "none": {
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case when n = 1 then\n  return 1;\n  else\n  return 0;\n  end case;\nend\n$$;"
+  },
+  "preserve": {
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case when n = 1 then\n  return 1;\n  else\n  return 0;\n  end case;\nend\n$$;"
+  }
+ },
+ "layout.dollar_quote.plpgsql.control_flow.case.simple.body_indent": {
+  "": {
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case n when 1 then\n  return 1;\n    else\n  return 0;\n  end case;\nend\n$$;"
+  },
+  "indent": {
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case n when 1 then\n      return 1;\n    else\n      return 0;\n  end case;\nend\n$$;"
+  },
+  "none": {
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case n when 1 then\n  return 1;\n    else\n  return 0;\n  end case;\nend\n$$;"
+  },
+  "preserve": {
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case n when 1 then\n  return 1;\n    else\n  return 0;\n  end case;\nend\n$$;"
+  }
+ },
+ "layout.dollar_quote.plpgsql.control_flow.case.simple.when_indent": {
+  "": {
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case n when 1 then\n  return 1;\n  else\n  return 0;\n  end case;\nend\n$$;"
+  },
+  "indent": {
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case n when 1 then\n  return 1;\n    else\n  return 0;\n  end case;\nend\n$$;"
+  },
+  "none": {
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case n when 1 then\n  return 1;\n  else\n  return 0;\n  end case;\nend\n$$;"
+  },
+  "preserve": {
+   "t": "create function f(n int) returns int language plpgsql as $$\nbegin\n  case n when 1 then\n  return 1;\n  else\n  return 0;\n  end case;\nend\n$$;"
+  }
+ },
  "layout.dollar_quote.plpgsql.control_flow.if.body_indent": {
   "": {
    "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n      v int := 0;\nbegin\n  if n \u003e 0 then\n  v := n;\n  end if;\n  for i in 1..n loop\n  v := v + i;\n  end loop;\n  return v;\nend\n$$;"
@@ -1479,6 +1535,17 @@ window.CB_EXAMPLES = {
   },
   "preserve": {
    "t": "create function f(n int) returns int language plpgsql as $$\ndeclare\n      v int := 0;\nbegin\n      if n \u003e 0 then\n      v := n;\n      end if;\n      for i in 1..n loop\n      v := v + i;\n      end loop;\n      return v;\nend\n$$;"
+  }
+ },
+ "layout.engine": {
+  "": {
+   "t": "select a,\n b from\n   t where a = 1\n  and b = 2;"
+  },
+  "canonical": {
+   "t": "select a, b from t where a = 1 and b = 2;"
+  },
+  "classic": {
+   "t": "select a,\n b from\n   t where a = 1\n  and b = 2;"
   }
  },
  "layout.indent.normalize": {

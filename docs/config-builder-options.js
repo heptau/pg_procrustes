@@ -1111,6 +1111,29 @@ window.CB_OPTIONS = {
    "title": "Layout — Basics",
    "opts": [
     {
+     "key": "layout.engine",
+     "label": "Layout engine",
+     "type": "select",
+     "def": "classic",
+     "desc": "How line breaks and indents are computed. classic edits the line breaks of the input, option by option; what no option touches (preserve) stays as written. canonical ignores the line breaks and indents of the input and computes the layout from the SQL and the options alone: the same statement always comes out the same, however it was typed. There is nothing to preserve then: break and align options set to preserve act as auto or as their usual value. The templates use canonical.",
+     "values": [
+      [
+       "classic",
+       "edit the line breaks of the input"
+      ],
+      [
+       "canonical",
+       "compute the layout from the SQL alone"
+      ]
+     ],
+     "sample": {
+      "in": "select a,\n b from\n   t where a = 1\n  and b = 2;",
+      "with": {
+       "layout.line_length": "40"
+      }
+     }
+    },
+    {
      "key": "layout.line_length",
      "label": "Line length",
      "type": "number",
@@ -3521,6 +3544,116 @@ window.CB_OPTIONS = {
       "in": "create function f(n int) returns int language plpgsql as $$\ndeclare\n      v int := 0;\nbegin\n      if n > 0 then\n      v := n;\n      end if;\n      for i in 1..n loop\n      v := v + i;\n      end loop;\n      return v;\nend\n$$;",
       "with": {
        "layout.dollar_quote.plpgsql.begin_body.indent": "indent"
+      }
+     }
+    },
+    {
+     "key": "layout.dollar_quote.plpgsql.control_flow.case.simple.when_indent",
+     "label": "PL/pgSQL — WHEN of CASE x",
+     "type": "select",
+     "def": "preserve",
+     "desc": "Indentation of WHEN and ELSE inside a PL/pgSQL CASE x statement.",
+     "values": [
+      [
+       "preserve",
+       "leave as-is"
+      ],
+      [
+       "none",
+       "at the level of CASE"
+      ],
+      [
+       "indent",
+       "one level under CASE"
+      ]
+     ],
+     "sample": {
+      "in": "create function f(n int) returns int language plpgsql as $$\nbegin\ncase n when 1 then\nreturn 1;\nelse\nreturn 0;\nend case;\nend\n$$;",
+      "with": {
+       "layout.dollar_quote.plpgsql.begin_body.indent": "indent"
+      }
+     }
+    },
+    {
+     "key": "layout.dollar_quote.plpgsql.control_flow.case.simple.body_indent",
+     "label": "PL/pgSQL — branches of CASE x",
+     "type": "select",
+     "def": "preserve",
+     "desc": "Indentation of the statements in the branches of a PL/pgSQL CASE x statement.",
+     "values": [
+      [
+       "preserve",
+       "leave as-is"
+      ],
+      [
+       "none",
+       "at the level of WHEN"
+      ],
+      [
+       "indent",
+       "one level under WHEN"
+      ]
+     ],
+     "sample": {
+      "in": "create function f(n int) returns int language plpgsql as $$\nbegin\ncase n when 1 then\nreturn 1;\nelse\nreturn 0;\nend case;\nend\n$$;",
+      "with": {
+       "layout.dollar_quote.plpgsql.begin_body.indent": "indent",
+       "layout.dollar_quote.plpgsql.control_flow.case.simple.when_indent": "indent"
+      }
+     }
+    },
+    {
+     "key": "layout.dollar_quote.plpgsql.control_flow.case.searched.when_indent",
+     "label": "PL/pgSQL — WHEN of CASE WHEN",
+     "type": "select",
+     "def": "preserve",
+     "desc": "Indentation of WHEN and ELSE inside a PL/pgSQL CASE WHEN statement.",
+     "values": [
+      [
+       "preserve",
+       "leave as-is"
+      ],
+      [
+       "none",
+       "at the level of CASE"
+      ],
+      [
+       "indent",
+       "one level under CASE"
+      ]
+     ],
+     "sample": {
+      "in": "create function f(n int) returns int language plpgsql as $$\nbegin\ncase when n = 1 then\nreturn 1;\nelse\nreturn 0;\nend case;\nend\n$$;",
+      "with": {
+       "layout.dollar_quote.plpgsql.begin_body.indent": "indent"
+      }
+     }
+    },
+    {
+     "key": "layout.dollar_quote.plpgsql.control_flow.case.searched.body_indent",
+     "label": "PL/pgSQL — branches of CASE WHEN",
+     "type": "select",
+     "def": "preserve",
+     "desc": "Indentation of the statements in the branches of a PL/pgSQL CASE WHEN statement.",
+     "values": [
+      [
+       "preserve",
+       "leave as-is"
+      ],
+      [
+       "none",
+       "at the level of WHEN"
+      ],
+      [
+       "indent",
+       "one level under WHEN"
+      ]
+     ],
+     "sample": {
+      "in": "create function f(n int) returns int language plpgsql as $$\nbegin\ncase when n = 1 then\nreturn 1;\nelse\nreturn 0;\nend case;\nend\n$$;",
+      "with": {
+       "layout.dollar_quote.plpgsql.begin_body.indent": "indent",
+       "layout.dollar_quote.plpgsql.control_flow.case.searched.when_indent": "indent"
       }
      }
     },

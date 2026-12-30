@@ -641,6 +641,21 @@ func resolveOnConflictCols(tokens []rawToken, pos *astPositions) {
 	}
 }
 
+// resolveTokenTypes registers the token types of ALTER TEXT SEARCH CONFIGURATION … MAPPING FOR
+// asciiword, int, float: names of the text search parser, no data types (int must not become integer).
+func resolveTokenTypes(tokens []rawToken, pos *astPositions) {
+	for i := 0; i+1 < len(tokens); i++ {
+		if !strings.EqualFold(tokens[i].text, "mapping") || !strings.EqualFold(tokens[i+1].text, "for") {
+			continue
+		}
+		for i += 2; i < len(tokens) && tokens[i].text != ";" && !strings.EqualFold(tokens[i].text, "with"); i++ {
+			if tokens[i].text != "," && !isCommentText(tokens[i].text) {
+				pos.columns[tokens[i].start] = true
+			}
+		}
+	}
+}
+
 // resolveFunctionParams registers the names of CREATE FUNCTION / PROCEDURE parameters
 // (and of the RETURNS TABLE (…) columns) as columns: FunctionParameter has no
 // Location, so name, type or event would otherwise be upper-cased as keywords.
@@ -1621,6 +1636,7 @@ func formatParsedVars(sql string, cfg *config.Config, parsed *pg_query.ParseResu
 	resolveSubselectAliases(tokens, pos)
 	resolveFunctionAliases(tokens, pos)
 	resolveOnConflictCols(tokens, pos)
+	resolveTokenTypes(tokens, pos)
 	markXMLJSONLabels(tokens, pos)
 	unmarkPsqlFragments(tokens, pos)
 	pos.resolveTypes(tokens)
@@ -1967,6 +1983,9 @@ func formatParsedVars(sql string, cfg *config.Config, parsed *pg_query.ParseResu
 					replaceWith[closeIdx] = "])"
 				}
 				replaceWith[i] = "<>"
+				if cfg.InequalityOp == config.InequalityC {
+					replaceWith[i] = "!=" // (the next run would write it so)
+				}
 				replaceWith[j] = "ALL"
 			}
 		}
@@ -2126,6 +2145,13 @@ func formatParsedVars(sql string, cfg *config.Config, parsed *pg_query.ParseResu
 			}
 		}
 
+		// Whatever became of the gap: nothing may follow a -- comment on its line.
+		if i > 0 && strings.HasPrefix(tokens[i-1].text, "--") {
+			if out := buf.String(); out != "" && !strings.HasSuffix(strings.TrimRight(out, " \t"), "\n") {
+				buf.WriteByte('\n')
+			}
+		}
+
 		// insertBefore: emit string after gap but before token.
 		if s, ok := insertBefore[i]; ok {
 			buf.WriteString(s)
@@ -2233,6 +2259,9 @@ func formatParsedVars(sql string, cfg *config.Config, parsed *pg_query.ParseResu
 			class = classify(tok.kind, tokenText)
 			// "trigger" is a pseudo-type only after RETURNS/::/etc.; after these
 			// DDL words it is the TRIGGER keyword (CREATE TRIGGER, DROP TRIGGER, ...).
+			if class == classDataType && lower == "text" && i+1 < len(tokens) && strings.EqualFold(tokens[i+1].text, "search") {
+				class = classKeyword // (ALTER TEXT SEARCH CONFIGURATION)
+			}
 			if class == classDataType && lower == "trigger" && isTriggerKeywordContext(prevTokenText) {
 				class = classKeyword
 			}
@@ -2308,7 +2337,13 @@ func formatParsedVars(sql string, cfg *config.Config, parsed *pg_query.ParseResu
 
 		// ── JOIN form: long — insert INNER/OUTER before JOIN ──────────────────
 		if lower == "join" && cfg.JoinForm == config.JoinFormLong && !joinIsOptionName(tokens, i) {
-			prevLower := strings.ToLower(prevTokenText)
+			prevLower := ""
+			for k := i - 1; k >= 0; k-- { // (FULL /* note */ JOIN)
+				if !isCommentText(tokens[k].text) {
+					prevLower = strings.ToLower(tokens[k].text)
+					break
+				}
+			}
 			// INNER / OUTER are ordinary keywords, not reserved ones: take the case
 			// of the neighbouring JOIN token, or the next pass recases them.
 			kw := cfg.Keywords.Case

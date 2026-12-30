@@ -104,6 +104,7 @@ func TestBeginAtomicBodyLayout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	c.Layout.Engine = config.EngineClassic // (canonical: canonical_test.go)
 	in := "create function f(a int) returns void language sql\nbegin atomic\n  insert into t values (a);\nend;\n"
 	if got := formatTwice(t, c, in); !strings.Contains(got, "\n  INSERT INTO t\n  VALUES (a);\n") {
 		t.Errorf("got %q", got)

@@ -11,6 +11,16 @@ A PostgreSQL SQL formatter in Go. It reads `.sql` files (or stdin), applies styl
 
 The formatter runs first; layout runs on its output.
 
+There are two layout engines (`layout.engine`). `classic` is `internal/layout` as described below: many passes that edit text and look at its line breaks. `canonical` (`internal/canon`, used by the templates) is where new layout work belongs:
+
+1. `canon.Flatten` takes the line breaks out of the input (comments keep their place relative to the code),
+2. the formatter runs with an empty layout config (token rules only),
+3. `canon.Layout` decides the gap before every token — nothing, a blank, or a line break and an indent — from the tokens and the config alone.
+
+The tokens are never edited in step 3 (`printer.emit` is the only place code is written), so it cannot break SQL, and nothing in it may look at a line break of the input (`tok.nl` counts only for comments and between statements). `formatter/canonical.go` ties the steps together; `TestCanonicalIgnoresInputLayout` (`internal/sweep`) checks that differently typed SQL gives the same text.
+
+Behind both engines there are two safety nets. `formatter/settle.go`: `formatDiagnostics` repeats a pass (`formatOnce`) until its text does not change any more, so an unstable rule cannot reach the user; tests that look for one use `FormatOnce`. `rescueChunk` (`output_check: skip`): a statement whose tree changed gets the token rules without the layout, and stays as written only when that fails too.
+
 ## Key files
 
 | File | Purpose |
@@ -30,6 +40,8 @@ The formatter runs first; layout runs on its output.
 | `formatter/nestedblocks.go` | `begin_body.indent: indent` inside nested blocks (`indentNestedBlocks`, run after `control_flow` in `indentSection`); `formatDollarQuoted` repeats a body with nested blocks until it stops changing; `nestedblocks_test.go` checks idempotence on random blocks |
 | `formatter/astgeneric.go`, `formatter/builtins.go` | Generic AST walk for nodes `walkNode` has no case for; the list of built-in functions (`builtin_functions.case`) |
 | `formatter/rangefmt.go`, `formatter/verbatim.go`, `formatter/space.go` | `--lines` range formatting (`FormatRange`); `-- pg_procrustes: off/on`; SQL white space (`trimSQLSpace`) |
+| `internal/canon/` | the canonical engine: `token.go` (tokens with their comments, `settle` moves comments over separators), `flatten.go`, `print.go` (the printer: `fits`, `group`, lists, conditions, CASE), `query.go` (clauses), `ddl.go`, `plpgsql.go` (block parser and printer), `layout.go` (`Layout`) |
+| `formatter/canonical.go`, `formatter/settle.go` | `formatScript` (which engine, the three steps of the canonical one); repetition of an unstable pass |
 | `internal/layout/layout.go` | `Apply()` — the clause layout: `rebuildStatement`, `splitAtAndOr`, `splitValues`, `reformatCaseExprs`, `normalizeIndent` (exported as `NormalizeIndent` for PL/pgSQL bodies) |
 | `internal/layout/ddl.go`, `ddl_more.go` | `layout.ddl.*`: CREATE TABLE and the other DDL statements |
 | `internal/layout/river.go`, `align.go`, `wrap.go`, `parenopen.go`, `preserve.go`, `maskstr.go` | `clauses.align: right`; `align_aliases` / `align_set`; `wrap_expressions`; `paren_indent.open: own_line`; detection for `preserve` values; multi-line strings masked during layout |
@@ -277,6 +289,8 @@ Every user-visible change (code, docs, or website) gets an entry in `CHANGELOG.m
 `go run scripts/body_diff.go <config.yaml> <dir>` is a differential check for PL/pgSQL bodies: it formats every single statement of the `.sql` files below `<dir>` at the top level and again wrapped in `DO $$ BEGIN … END $$;`, and reports statements that read differently (whitespace aside). A body is no SQL text as a whole, so anything that depends on the parse tree (aliases, column names spelled like keywords, `AS`) must be recovered by `collectBodyPositions` (formatter.go); this check finds what it misses.
 
 `go run scripts/stmt_matrix.go <dir> <max-reports> <config.yaml>...` runs every single statement of a corpus through the given configs (bare and wrapped in `DO $$ … $$`) and reports output that does not parse or is not idempotent; single statements make small test cases.
+
+`go run scripts/error_rate.go [-n 20000] [-seed 1] [-engine canonical] [-dep] [-show 3] <dir>...` measures how often a single pass fails on cases no test has seen: random statements × a template or a random value for every option, as written / with scrambled white space / with comments put in; `-dep` also counts results that depend on the white space of the input. The number to compare before and after a change (same seed = same cases).
 
 ### Fast option sweep (`internal/sweep`) — the loop to use after a change
 
