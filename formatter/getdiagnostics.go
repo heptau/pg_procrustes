@@ -39,3 +39,24 @@ func isGetDiagnosticsWord(tokens []rawToken, i int) bool {
 	}
 	return false
 }
+
+// isDeclarationWord reports whether tokens[i] is the CONSTANT or the ALIAS of a PL/pgSQL declaration
+// (name CONSTANT type …; name ALIAS FOR $1;).
+func isDeclarationWord(tokens []rawToken, i int) bool {
+	w := strings.ToLower(tokens[i].text)
+	if w != "constant" && w != "alias" {
+		return false
+	}
+	near := func(k, step int) (int, string) {
+		for k += step; k >= 0 && k < len(tokens); k += step {
+			if !isCommentText(tokens[k].text) {
+				return k, strings.ToLower(tokens[k].text)
+			}
+		}
+		return k, ""
+	}
+	name, _ := near(i, -1)
+	_, before := near(name, -1)
+	_, after := near(i, 1)
+	return (before == "declare" || before == ";") && (w == "constant" && after != ";" && after != ":=" && after != "=" && after != "." && after != "[" || after == "for")
+}

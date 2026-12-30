@@ -49,7 +49,7 @@ func (p *printer) statementBody(from, to int, ind string) {
 		p.segments(from, to, ind, p.cfg.DDL.Grant.Break, p.starts(from+1, to, grantPart()))
 		return
 	}
-	if p.operatorClass(from, to, ind) {
+	if p.operatorClass(from, to, ind) || p.attributes(from, to, ind) || p.utility(from, to, ind) {
 		return
 	}
 	// EXPLAIN …, DECLARE c CURSOR FOR …, PREPARE q AS …, a DO block, …
@@ -80,6 +80,109 @@ func (p *printer) operatorClass(from, to int, ind string) bool {
 		return true
 	}
 	return false
+}
+
+// attributes writes ALTER TYPE t ADD ATTRIBUTE …, … that is too long for a line with an action per line.
+func (p *printer) attributes(from, to int, ind string) bool {
+	if p.low(from) != "alter" || p.low(from+1) != "type" || p.fits(from, to, 0) {
+		return false
+	}
+	i := p.name(from+2, to)
+	if p.low(i+1) != "attribute" || len(p.splitCommas(i, to)) < 2 {
+		return false
+	}
+	p.run(from, i)
+	p.nl(ind + p.unit)
+	p.list(p.splitCommas(i, to), ind+p.unit, false)
+	p.base = ind
+	return true
+}
+
+// utilityParts are the words at which statements without options of their own are broken when they are
+// too long for a line.
+var utilityParts = map[string][]string{
+	"role": {"superuser", "nosuperuser", "createdb", "nocreatedb", "createrole", "nocreaterole", "inherit", "noinherit", "login",
+		"nologin", "replication", "noreplication", "bypassrls", "nobypassrls", "connection", "encrypted", "password", "valid", "in",
+		"role", "admin", "sysid"},
+	"database": {"owner", "template", "encoding", "strategy", "locale", "lc_collate", "lc_ctype", "builtin_locale", "icu_locale",
+		"icu_rules", "locale_provider", "collation_version", "tablespace", "allow_connections", "connection", "is_template", "oid"},
+	"subscription": {"connection", "publication", "with"},
+	"publication":  {"for", "with"},
+	"server":       {"type", "version", "foreign", "options"},
+	"mapping":      {"for", "server", "options", "with"},
+	"import":       {"limit", "except", "from", "into", "options"},
+	"tablespace":   {"owner", "location", "with"},
+}
+
+// utility writes CREATE ROLE, CREATE DATABASE, CREATE SUBSCRIPTION, … that are too long for a line with a
+// part per line.
+func (p *printer) utility(from, to int, ind string) bool {
+	if w := p.low(from); w != "create" && w != "alter" && w != "import" || p.fits(from, to, 0) {
+		return false
+	}
+	i := from + 1
+	what := p.low(i)
+	switch what {
+	case "user", "group":
+		if what = "role"; p.low(i+1) == "mapping" {
+			i, what = i+1, "mapping"
+		}
+	case "text":
+		if p.low(from) != "alter" || p.low(i+1) != "search" || p.low(i+2) != "configuration" {
+			return false
+		}
+		i, what = i+2, "mapping"
+	case "foreign":
+		if p.low(from) != "import" || p.low(i+1) != "schema" {
+			return false
+		}
+		i, what = i+1, "import"
+	}
+	words := utilityParts[what]
+	if words == nil {
+		return false
+	}
+	first := once(words...)
+	n := i + 1
+	if p.low(i) != "mapping" {
+		n = p.name(n, to)
+	}
+	value := -1 // the value of the option before, which may be spelled like an option
+	starts := p.starts(n, to, func(w func(int) string, k int) bool {
+		if k == value || w(k-1) == "," || w(k-1) == "=" || w(k-1) == "encrypted" || w(k-1) == "in" && what == "role" || !first(w(k)) {
+			return false
+		}
+		if what == "database" && w(k) != "connection" {
+			value = k + 1
+		}
+		return true
+	})
+	if len(starts) == 0 {
+		return false
+	}
+	p.segments(from, to, ind, config.BreakAuto, starts)
+	return true
+}
+
+// schemaElements writes CREATE SCHEMA … with the objects it creates, each on lines of its own.
+func (p *printer) schemaElements(from, to int, ind string) bool {
+	starts := p.starts(from+3, to, func(w func(int) string, k int) bool {
+		return w(k) == "create" && w(k+1) != "on" && w(k+1) != "," || w(k) == "grant" && w(k+1) != "option"
+	})
+	if len(starts) == 0 {
+		return false
+	}
+	p.expr(from, starts[0])
+	for k, s := range starts {
+		end := to
+		if k+1 < len(starts) {
+			end = starts[k+1]
+		}
+		p.nl(ind + p.unit)
+		p.statement(s, end, ind+p.unit)
+	}
+	p.base = ind
+	return true
 }
 
 // innerQuery returns the start of the query a statement such as EXPLAIN or CREATE VIEW ends in, 0 if
@@ -244,6 +347,8 @@ func (p *printer) create(from, to int, ind string) bool {
 	}
 	ddl := &p.cfg.DDL
 	switch p.low(i) {
+	case "schema":
+		return p.schemaElements(from, to, ind)
 	case "function", "procedure":
 		return p.function(from, p.name(i+1, to), to, ind)
 	case "table":
@@ -336,9 +441,9 @@ func (p *printer) create(from, to int, ind string) bool {
 			case "default", "collate", "constraint":
 				return true
 			case "not":
-				return w(i+1) == "null"
+				return w(i+1) == "null" && w(i-2) != "constraint"
 			case "null":
-				return w(i-1) != "not"
+				return w(i-1) != "not" && w(i-2) != "constraint" && w(i-1) != "default"
 			case "check":
 				return w(i-2) != "constraint"
 			}

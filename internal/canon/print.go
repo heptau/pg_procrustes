@@ -383,10 +383,13 @@ func (p *printer) wrap(from, to, after int) bool {
 }
 
 // opened reports whether [from, to) is a group that takes several lines wherever it starts (a subquery
-// whose clauses are always broken): a line break in front of it would gain nothing.
+// that is too long for a line or whose clauses are always broken): a line break in front of it would gain nothing.
 func (p *printer) opened(from, to int) bool {
-	_, one := p.flat(from, to)
-	return !one && p.match[from] == to-1 && len(p.toks[from].lead) == 0
+	w, one := p.flat(from, to)
+	if p.match[from] != to-1 || len(p.toks[from].lead) > 0 {
+		return false
+	}
+	return !one || p.toks[from].text == "(" && p.isQuery(from+1) && p.indCols(p.base+p.unit)+2+w > p.limit
 }
 
 // separators returns the tokens [from, to) can be broken at, all of one kind: commas, else AND / OR,
@@ -453,6 +456,9 @@ func (p *printer) oneLine(from, to int) {
 func (p *printer) tail(from, to, after int) int {
 	k := from
 	for k < to && p.match[k] < 0 && p.toks[k].low != "and" && p.toks[k].low != "or" {
+		if _, planned := p.breaks[k]; planned {
+			return p.text[k] - p.text[from] + p.gap[k] - p.gap[from]
+		}
 		k++
 		if p.toks[k-1].text == "," {
 			break
@@ -489,6 +495,9 @@ func (p *printer) group(open, end int) {
 		p.caseExpr(open, end)
 		return
 	}
+	if p.toks[open].text == "(" && p.statements(open, end) {
+		return
+	}
 	query := p.toks[open].text == "(" && p.isQuery(open+1)
 	if end == open+1 || query && p.cfg.Subquery.Break == config.BreakNever {
 		p.run(open, end+1)
@@ -516,6 +525,38 @@ func (p *printer) group(open, end int) {
 	p.nlLead(closing, inner)
 	p.emit(end)
 	p.base = base
+}
+
+// statements writes the statements of CREATE RULE … DO ( …; … ), each on lines of its own. It does nothing
+// if there is no semicolon in the parentheses.
+func (p *printer) statements(open, end int) bool {
+	var ends []int
+	for i := open + 1; i < end; i++ {
+		if j := p.match[i]; j > i {
+			i = j
+		} else if p.toks[i].text == ";" {
+			ends = append(ends, i+1)
+		}
+	}
+	if len(ends) == 0 {
+		return false
+	}
+	if ends[len(ends)-1] < end {
+		ends = append(ends, end)
+	}
+	base := p.base
+	inner := base + p.unit
+	p.emit(open)
+	s := open + 1
+	for _, e := range ends {
+		p.nl(inner)
+		p.statement(s, e, inner)
+		s = e
+	}
+	p.nlLead(base, inner)
+	p.emit(end)
+	p.base = base
+	return true
 }
 
 func ownLineParen(prev string) bool {

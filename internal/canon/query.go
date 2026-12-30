@@ -181,6 +181,10 @@ func (p *printer) clauses(from, to int) []clause {
 				if has(kSelect) {
 					return kLocking, 1
 				}
+			case "read":
+				if has(kSelect) && low(i+2) == "only" {
+					return kLocking, 1
+				}
 			}
 		case "on":
 			if low(i+1) == "conflict" && has(kInsert) {

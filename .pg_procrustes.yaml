@@ -76,7 +76,7 @@ plpgsql_keywords:
                   # PL/pgSQL-only statement keywords not covered by keywords/reserved_keywords:
                   # RAISE, PERFORM, ELSIF, ELSEIF, FOREACH, REVERSE, SLICE, EXIT, LOOP,
                   # WHILE, OPEN, ASSERT, EXCEPTION (RAISE severity / handler), DEBUG, INFO, NOTICE, WARNING
-                  # QUERY (after RETURN), GET [STACKED] DIAGNOSTICS
+                  # QUERY (after RETURN), GET [STACKED] DIAGNOSTICS, CONSTANT and ALIAS in declarations
                   # When omitted: written exactly as they appear in source.
 
 trailing_whitespace: strip   # strip | preserve

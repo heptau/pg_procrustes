@@ -31,7 +31,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Names spelled like keywords (`DROP TABLE location`, `GRANT … TO admin`, `COMMENT ON TYPE cube`, `x::cube`, `COPY t (value)`) were written in the case of the keywords; words that are keywords only where they stand (`EXPLAIN (BUFFERS)`, `PARALLEL SAFE`, `PARTITION BY HASH (…)`, `%ROWTYPE`) were not
+- Names spelled like keywords (`DROP TABLE location`, `GRANT … TO admin`, `COMMENT ON TYPE cube`, `x::cube`, `COPY t (value)`) were written in the case of the keywords; words that are keywords only where they stand (`EXPLAIN (BUFFERS)`, `PARALLEL SAFE`, `PARTITION BY HASH (…)`, `%ROWTYPE`, `GRANT USAGE`, `CREATE ROLE … LOGIN`, `CREATE DATABASE … OWNER`, `GROUP BY ROLLUP (…)`, `EXTRACT(EPOCH …)`, `MINVALUE` / `MAXVALUE` of a partition, `PATH` in `JSON_TABLE` / `XMLTABLE`, `IS JSON`, `CONSTANT` and `ALIAS` in PL/pgSQL declarations) were not; option names in `OPTIONS (user '…')` are names
+- `CREATE USER MAPPING FOR u SERVER s OPTIONS (…)` was not cased at all
+- `MERGE_ACTION()`, `XMLNAMESPACES(…)`, `OPERATOR(schema.+)` and `SECOND(3)` got a blank before the parenthesis; `operator_spacing: compact` glued the operators of `CREATE OPERATOR CLASS` to the words beside them
+- `CREATE RULE … DO (…; …)`, the objects in `CREATE SCHEMA`, `CONSTRAINT c NOT NULL` of a domain and `FOR READ ONLY` were broken in the wrong places; long `CREATE` / `ALTER` of roles, databases, servers, user mappings, publications, subscriptions, tablespaces and composite types get a part per line
 - PL/pgSQL: names, calls and aliases in expressions outside SQL statements (`v := (SELECT max(name) n …)`, `EXECUTE format(…)`) are written as in queries
 - `ON CONFLICT (…) WHERE … DO UPDATE SET`, `INSERT … DEFAULT VALUES`, `ROWS FROM (…)` and `INSERT … SELECT … RETURNING … INTO` were broken in the wrong places
 - A line could be one column longer than `line_length`: the semicolon was not counted

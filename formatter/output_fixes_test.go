@@ -103,3 +103,66 @@ func postgresTemplate(t *testing.T) *config.Config {
 	}
 	return c
 }
+
+// Words that are keywords only in one place of the grammar, and the same words as names.
+func TestContextWords(t *testing.T) {
+	for _, stmt := range []string{
+		"CREATE ROLE r LOGIN SUPERUSER NOCREATEDB;", "ALTER USER u WITH NOLOGIN NOSUPERUSER;", "CREATE ROLE login;",
+		"ALTER ROLE login SET search_path TO login;", "COMMENT ON ROLE login IS 'x';",
+		"GRANT USAGE ON SCHEMA s TO x;", "GRANT CONNECT, TEMPORARY ON DATABASE d TO x;", "GRANT usage TO login;",
+		"REVOKE ADMIN OPTION FOR a FROM b;", "GRANT a TO c WITH ADMIN OPTION, INHERIT FALSE;",
+		"CREATE DATABASE d WITH CONNECTION LIMIT -1 OWNER template;", "ALTER DATABASE owner OWNER TO x;",
+		"CREATE USER MAPPING FOR public SERVER s OPTIONS (user 'x', password 'y');",
+		"ALTER USER MAPPING FOR CURRENT_USER SERVER s OPTIONS (SET user 'b', DROP type);",
+		"SELECT rollup(1), usage, epoch, login, minvalue\nFROM maintain\nGROUP BY ROLLUP (a, b), CUBE (c);",
+		"SELECT EXTRACT(EPOCH FROM epoch), epoch(x), path '(1,1)';",
+		"SELECT x IS NOT JSON SCALAR, y IS JSON OBJECT WITH UNIQUE KEYS;",
+		"SELECT *\nFROM JSON_TABLE(a, '$' COLUMNS (path text PATH '$.path')) AS j;",
+		"CREATE TABLE q PARTITION OF w FOR VALUES FROM (MINVALUE, 1) TO (1, MAXVALUE);",
+		"CREATE TABLE storage (\n    storage main,\n    a text STORAGE MAIN,\n    minvalue integer CHECK (minvalue > 1)\n);",
+		"CREATE TYPE base (INPUT = a, OUTPUT = b, PASSEDBYVALUE);", "CREATE TYPE tt AS (login text, input integer);",
+		"CREATE COLLATION c (PROVIDER = icu, LOCALE = 'cs');", "CREATE TEXT SEARCH CONFIGURATION c (COPY = simple);",
+		"ALTER DOMAIN d ADD CONSTRAINT c CHECK (VALUE <> '');", "ALTER TABLE t ENABLE REPLICA TRIGGER tr;",
+		"SHOW TIME ZONE;", "SET XML OPTION DOCUMENT;", "SELECT interval '1' DAY TO SECOND(3), a OPERATOR(pg_catalog.+) b;",
+		"DO $$\nDECLARE\n    constant integer;\n    alias CONSTANT text := 'x';\n    z ALIAS FOR a;\nBEGIN\n    constant := 1;\n" +
+			"    SELECT a INTO x FROM t GROUP BY ROLLUP (a);\n    GRANT USAGE ON SCHEMA s TO x;\nEND;\n$$;",
+	} {
+		c := postgresTemplate(t)
+		if got := formatTwice(t, c, strings.ToLower(stmt)+"\n"); !strings.Contains(stmt, "INTO") && got != stmt+"\n" {
+			t.Errorf("wanted\n%s\ngot\n%s", stmt, got)
+		} else if strings.Contains(stmt, "INTO") && (!strings.Contains(got, "ROLLUP (a)") || !strings.Contains(got, "GRANT USAGE") || !strings.Contains(got, " constant := 1")) {
+			t.Errorf("body:\n%s", got)
+		}
+	}
+}
+
+func TestUtilityStatementLayout(t *testing.T) {
+	for _, tc := range []struct{ name, in, want string }{
+		{"rule", "create rule r as on update to some_view do instead (update aaa set x = new.x where id = old.id; insert into b (a) values (new.a));",
+			"DO INSTEAD (\n    UPDATE aaa\n    SET x = new.x\n    WHERE id = old.id;\n    INSERT INTO b (a)\n    VALUES (new.a)\n);"},
+		{"role", "create role application_reader with login password 'x' connection limit 5 in role aaaaaaaaaa, bbbbbbbbbb admin c;",
+			"WITH\n    LOGIN\n    PASSWORD 'x'\n    CONNECTION LIMIT 5\n    IN ROLE aaaaaaaaaa, bbbbbbbbbb\n    ADMIN c;"},
+		{"server", "create server if not exists s type 't' foreign data wrapper w options (host 'some.host', port '5432');",
+			"s\n    TYPE 't'\n    FOREIGN DATA WRAPPER w\n    OPTIONS (host 'some.host', port '5432');"},
+		{"schema elements", "create schema s authorization x create table a (b int) create view v as select 1;",
+			"AUTHORIZATION x\n    CREATE TABLE a (\n        b integer\n    )\n    CREATE VIEW v AS\n    SELECT 1;"},
+		{"domain", "create domain d as text collate \"C\" default 'x' constraint c1 not null constraint a_long_name check (value ~ '^a');",
+			"    CONSTRAINT c1 NOT NULL\n    CONSTRAINT a_long_name CHECK"},
+		{"attributes", "alter type c add attribute ddddddddd int cascade, drop attribute if exists aaaaaaaaa, alter attribute b type text;",
+			"c\n    ADD ATTRIBUTE ddddddddd integer CASCADE,\n    DROP ATTRIBUTE IF EXISTS aaaaaaaaa,\n    ALTER"},
+		{"for read only", "select a from t for read only;", "FROM t\nFOR READ ONLY;"},
+		{"identity", "create table t (id bigint generated always as identity (start with 10 increment by 2) primary key);",
+			"IDENTITY (START WITH 10 INCREMENT BY 2)\n        PRIMARY KEY"},
+		{"operand is a query", "update accounts set balance = balance - (select sum(amount) from transactions t where t.account_id = accounts.id);",
+			"balance - (\n    SELECT"},
+	} {
+		if got := formatTwice(t, postgresTemplate(t), tc.in+"\n"); !strings.Contains(got, tc.want) {
+			t.Errorf("%s: wanted\n%s\ngot\n%s", tc.name, tc.want, got)
+		}
+	}
+	c := wsCfg(t, func(c *config.Config) { c.OperatorSpacing = config.OperatorSpacingCompact })
+	in := "create operator class o for type int using btree as operator 1 <, operator 2 <= for search;\n"
+	if got := formatTwice(t, c, in); !strings.Contains(got, "1 <, ") || !strings.Contains(strings.ToLower(got), "2 <= for") {
+		t.Errorf("operator class: %s", got)
+	}
+}

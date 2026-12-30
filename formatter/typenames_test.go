@@ -98,7 +98,7 @@ func TestDataTypesInPLpgSQLBody(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"f(a name)", "x name;", "y constant regclass :=", "PERFORM 1::name;", "SELECT a::regclass INTO x FROM t WHERE name = 'a'", "t.c%TYPE"} {
+	for _, want := range []string{"f(a name)", "x name;", "y CONSTANT regclass :=", "PERFORM 1::name;", "SELECT a::regclass INTO x FROM t WHERE name = 'a'", "t.c%TYPE"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in\n%s", want, got)
 		}

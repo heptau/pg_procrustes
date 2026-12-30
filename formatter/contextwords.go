@@ -1,6 +1,7 @@
 package formatter
 
 import (
+	"slices"
 	"strings"
 
 	pg_query "github.com/pganalyze/pg_query_go/v6"
@@ -27,6 +28,25 @@ var definitionOptions = wordSet("leftarg rightarg procedure function commutator 
 	"category preferred default element delimiter collatable " +
 	"subtype subtype_opclass collation canonical subtype_diff multirange_type_name")
 
+// searchOptions are the names in CREATE TEXT SEARCH … (name = value, …), collationOptions the ones of
+// CREATE COLLATION.
+var (
+	searchOptions    = wordSet("parser copy template init lexize start gettoken end headline lextypes")
+	collationOptions = wordSet("locale lc_collate lc_ctype provider deterministic rules version")
+)
+
+// roleOptions are the options of CREATE / ALTER ROLE that are no keywords of the scanner.
+var roleOptions = wordSet("superuser nosuperuser createdb nocreatedb createrole nocreaterole inherit noinherit login nologin " +
+	"replication noreplication bypassrls nobypassrls")
+
+// databaseOptions are the options of CREATE / ALTER DATABASE, each followed by its value.
+var databaseOptions = wordSet("owner template encoding strategy locale lc_collate lc_ctype builtin_locale icu_locale icu_rules " +
+	"locale_provider collation_version tablespace allow_connections connection is_template oid")
+
+// extractFields are the fields of EXTRACT(field FROM …) that are no keywords of the scanner.
+var extractFields = wordSet("century decade dow doy epoch isodow isoyear julian microseconds millennium milliseconds quarter " +
+	"timezone timezone_hour timezone_minute week")
+
 func wordSet(words string) map[string]bool {
 	m := map[string]bool{}
 	for _, w := range strings.Fields(words) {
@@ -50,8 +70,27 @@ func markContextWords(tokens []rawToken, pos *astPositions, body bool) {
 			pos.words[tokens[i].start] = true
 		}
 	}
+	var calls []string // the words in front of the open parentheses
 	for i := 0; i < len(tokens); i++ {
-		if body && low(i) == "rowtype" && low(i-1) == "%" {
+		switch w, prev := low(i), low(i-1); {
+		case w == "(":
+			calls = append(calls, prev)
+		case w == ")" && len(calls) > 0:
+			calls = calls[:len(calls)-1]
+		case prev == ":" && low(i-2) == "[" && tokens[i-1].end == tokens[i].start && w[0] != '"':
+			// a[:n] is SQL, but psql puts its variable n there, whose name is case-sensitive
+			delete(pos.columns, tokens[i].start)
+			pos.names[tokens[i].start] = true
+		case body && w == "rowtype" && prev == "%":
+			mark(i)
+		case w == "path" && strings.HasPrefix(low(i+1), "'") && (slices.Contains(calls, "xmltable") || slices.Contains(calls, "json_table")):
+			mark(i)
+		case w == "json" && (prev == "is" || prev == "not" && low(i-2) == "is"): // (x IS JSON OBJECT)
+			mark(i)
+		case len(calls) > 0 && calls[len(calls)-1] == "options" && tokens[i].kind != pg_query.KeywordKind_NO_KEYWORD &&
+			(strings.HasPrefix(low(i+1), "'") || prev == "drop"): // OPTIONS (user 'x', SET password 'y', DROP type)
+			pos.names[tokens[i].start] = true
+		case prev == "(" && low(i-2) == "extract" && low(i+1) == "from" && extractFields[w]:
 			mark(i)
 		}
 		switch low(i - 1) {
@@ -66,7 +105,33 @@ func markContextWords(tokens []rawToken, pos *astPositions, body bool) {
 				continue
 			}
 		case "copy":
+		case "grant", "revoke":
+			markPrivileges(tokens, i, mark)
+			continue
 		case "create", "alter":
+			switch next := low(i + 1); next {
+			case "default":
+				if low(i+2) == "privileges" {
+					markPrivileges(tokens, i, mark)
+				}
+			case "role", "user", "group", "domain", "database", "collation":
+				kind = next
+			case "text":
+				if low(i+2) == "search" {
+					kind = "search"
+				}
+			case "foreign":
+				if low(i+2) == "table" {
+					kind = "table"
+				}
+			}
+			if kind == "user" && low(i+2) == "mapping" {
+				continue
+			}
+			if kind == "database" {
+				markDatabaseOptions(tokens, i+3, mark)
+				continue
+			}
 			for k := i + 1; k < i+4 && kind == ""; k++ {
 				switch w := low(k); w {
 				case "function", "procedure", "routine", "policy", "table", "operator", "aggregate", "type":
@@ -108,11 +173,111 @@ func markContextWords(tokens []rawToken, pos *astPositions, body bool) {
 				mark(k)
 			case kind == "table" && item && (w == "modulus" || w == "remainder") && k > 3 && partitionBound(tokens, k):
 				mark(k)
-			case (kind == "operator" || kind == "aggregate" || kind == "type") && item && definitionOptions[w] && low(k+1) == "=":
+			case (kind == "operator" || kind == "aggregate" || kind == "type") && item && definitionOptions[w] && (low(k+1) == "=" || low(k+1) == "," || low(k+1) == ")"):
+				mark(k) // (also without a value: HASHES, MERGES)
+			case kind == "search" && item && searchOptions[w] && low(k+1) == "=",
+				kind == "collation" && item && collationOptions[w] && low(k+1) == "=":
 				mark(k)
+			case kind == "domain" && depth > 0 && w == "value":
+				mark(k)
+			case kind == "table" && depth > 0 && (w == "minvalue" || w == "maxvalue") && rangeBound(tokens, k):
+				mark(k)
+			case kind == "table" && prev == "storage" && low(k-2) != "(" && low(k-2) != "," &&
+				(w == "plain" || w == "external" || w == "extended" || w == "main"):
+				mark(k)
+			case kind == "role" || kind == "user" || kind == "group":
+				if w == "set" || w == "reset" || w == "rename" {
+					break statement // (ALTER ROLE r SET option TO value)
+				}
+				switch prev {
+				case "role", "group", "user", "admin", ",":
+				default:
+					if roleOptions[w] {
+						mark(k)
+					}
+				}
 			}
 		}
 	}
+}
+
+// markPrivileges marks the privileges of GRANT / REVOKE … ON that are no keywords of the scanner.
+func markPrivileges(tokens []rawToken, from int, mark func(int)) {
+	var found []int
+	depth := 0
+	for k := from + 1; k < len(tokens); k++ {
+		switch strings.ToLower(tokens[k].text) {
+		case "(":
+			depth++
+		case ")":
+			depth--
+		case "usage", "connect", "maintain":
+			if prev := strings.ToLower(tokens[k-1].text); depth == 0 && prev != "schema" && prev != "role" && prev != "user" {
+				found = append(found, k)
+			}
+		case "on":
+			for _, f := range found {
+				mark(f)
+			}
+			return
+		case "to", "from", ";": // (GRANT role TO …)
+			return
+		case "grant", "revoke": // (ALTER DEFAULT PRIVILEGES FOR ROLE usage GRANT …)
+			found = nil
+		}
+	}
+}
+
+// markDatabaseOptions marks the names of the options [WITH] name [=] value … at tokens[k].
+func markDatabaseOptions(tokens []rawToken, k int, mark func(int)) {
+	low := func(i int) string {
+		if i >= len(tokens) {
+			return ""
+		}
+		return strings.ToLower(tokens[i].text)
+	}
+	if low(k) == "with" {
+		k++
+	}
+	if low(k) == "owner" && low(k+1) == "to" { // (ALTER DATABASE d OWNER TO r)
+		return
+	}
+	for databaseOptions[low(k)] {
+		mark(k)
+		if low(k) == "connection" {
+			k++ // LIMIT
+		}
+		if k++; low(k) == "=" {
+			k++
+		}
+		if low(k) == "-" {
+			k++
+		}
+		k++
+	}
+}
+
+// rangeBound reports whether tokens[k] stands in FOR VALUES FROM ( … ) TO ( … ).
+func rangeBound(tokens []rawToken, k int) bool {
+	low := func(i int) string {
+		if i < 0 {
+			return ""
+		}
+		return strings.ToLower(tokens[i].text)
+	}
+	for k--; k > 0 && tokens[k].text != "("; k-- {
+		if tokens[k].text == ")" {
+			return false
+		}
+	}
+	if low(k-1) == "to" && low(k-2) == ")" {
+		for k -= 2; k > 0 && !(tokens[k].text == "(" && low(k-1) == "from" && low(k-2) == "values"); k-- {
+			if low(k) == ";" {
+				return false
+			}
+		}
+	}
+	return low(k-1) == "from" && low(k-2) == "values"
 }
 
 // partitionBound reports whether tokens[k] stands in FOR VALUES WITH ( … ).

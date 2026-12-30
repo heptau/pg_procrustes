@@ -178,6 +178,17 @@ var callOnlyKeywords = map[string]bool{
 	"json_array": true, "json_arrayagg": true, "json_exists": true, "json_object": true,
 	"json_objectagg": true, "json_query": true, "json_scalar": true, "json_serialize": true,
 	"json_table": true, "json_value": true, "system_user": true, "xmlcomment": true,
+	"merge_action": true, "xmlnamespaces": true, "operator": true, "second": true,
+}
+
+// isOperatorItemGap reports whether tokens[i] follows a token of `OPERATOR 1 <` (CREATE OPERATOR CLASS):
+// the operator is a name there, without operands to be close to.
+func isOperatorItemGap(tokens []rawToken, i int) bool {
+	item := func(k int) bool { // tokens[k] is the operator
+		return k >= 2 && isSymbolicOp(tokens[k].text) && tokens[k-1].text[0] >= '0' && tokens[k-1].text[0] <= '9' &&
+			strings.EqualFold(tokens[k-2].text, "operator")
+	}
+	return item(i) || item(i-1) && tokens[i].text != "," && tokens[i].text != ";"
 }
 
 // isKeywordClass reports whether c is the class of a keyword or operator word.
@@ -648,7 +659,7 @@ func resolveOnConflictCols(tokens []rawToken, pos *astPositions) {
 // asciiword, int, float: names of the text search parser, no data types (int must not become integer).
 func resolveTokenTypes(tokens []rawToken, pos *astPositions) {
 	for i := 0; i+1 < len(tokens); i++ {
-		if !strings.EqualFold(tokens[i].text, "mapping") {
+		if !strings.EqualFold(tokens[i].text, "mapping") || i > 0 && strings.EqualFold(tokens[i-1].text, "user") { // (CREATE USER MAPPING FOR)
 			continue
 		}
 		if i+3 < len(tokens) && strings.EqualFold(tokens[i+1].text, "if") { // DROP MAPPING IF EXISTS FOR
@@ -2106,6 +2117,9 @@ func formatParsedVars(sql string, cfg *config.Config, parsed *pg_query.ParseResu
 			}
 			if !suppressGap[i] {
 				g := processGap(gap, prevTokenText, tok.text, arithStart[tok.start] || arithEnd[cur], cfg)
+				if g == "" && gap != "" && isOperatorItemGap(tokens, i) {
+					g = " "
+				}
 				if i == 0 && lineStart && isOnlyHorizontalWS(gap) {
 					g = gap // indentation of the first line, not inline spacing
 				}
@@ -2268,9 +2282,12 @@ func formatParsedVars(sql string, cfg *config.Config, parsed *pg_query.ParseResu
 			// AT TIME ZONE / SET [LOCAL | SESSION] TIME ZONE: TIME is a keyword of the phrase, no type
 			if class == classDataType && lower == "time" && i+1 < len(tokens) && strings.EqualFold(tokens[i+1].text, "zone") {
 				switch strings.ToLower(prevTokenText) {
-				case "at", "set", "local", "session":
+				case "at", "set", "local", "session", "show", "reset":
 					class = classKeyword
 				}
+			}
+			if class == classDataType && lower == "xml" && i+1 < len(tokens) && strings.EqualFold(tokens[i+1].text, "option") {
+				class = classKeyword // SET XML OPTION
 			}
 			if class == classOther && dataTypeNames[lower] {
 				class = classDataType
@@ -2299,7 +2316,7 @@ func formatParsedVars(sql string, cfg *config.Config, parsed *pg_query.ParseResu
 			class = classPlpgSQLKeyword
 		}
 		// GET [STACKED] DIAGNOSTICS: keywords only in that sequence (get, stacked, diagnostics are names elsewhere)
-		if cfg.PLpgSQLKeywords.Case != "" && prevTokenText != "." && isGetDiagnosticsWord(tokens, i) {
+		if cfg.PLpgSQLKeywords.Case != "" && prevTokenText != "." && (isGetDiagnosticsWord(tokens, i) || cfg.Nested && isDeclarationWord(tokens, i)) {
 			class = classPlpgSQLKeyword
 		}
 		if pos.words[tok.start] {
@@ -2719,6 +2736,7 @@ func (p *astPositions) mergeShifted(src *astPositions, off int) {
 	shift(p.aliases, src.aliases)
 	shift(p.columns, src.columns)
 	shift(p.names, src.names)
+	shift(p.words, src.words)
 	for _, pa := range src.pendingAliases {
 		p.pendingAliases = append(p.pendingAliases, pendingAlias{exprStart: pa.exprStart + off, name: pa.name, table: pa.table})
 	}
@@ -3142,6 +3160,9 @@ func walkNode(node *pg_query.Node, pos *astPositions) {
 
 	case *pg_query.Node_GroupingSet:
 		many(n.GroupingSet.Content)
+		if n.GroupingSet.Kind == pg_query.GroupingSetKind_GROUPING_SET_ROLLUP || n.GroupingSet.Kind == pg_query.GroupingSetKind_GROUPING_SET_CUBE {
+			pos.words[int(n.GroupingSet.Location)] = true // (unreserved words a function could be named)
+		}
 
 	case *pg_query.Node_DefElem:
 		walkNode(n.DefElem.Arg, pos)
@@ -3469,7 +3490,7 @@ func FormatFile(path string, cfg *config.Config) (string, error) {
 // the TRIGGER keyword rather than the pseudo-type returned by trigger functions.
 func isTriggerKeywordContext(prev string) bool {
 	switch strings.ToLower(prev) {
-	case "create", "drop", "alter", "replace", "on", "disable", "enable", "constraint", "event", "user", "system":
+	case "create", "drop", "alter", "replace", "on", "disable", "enable", "always", "replica", "constraint", "event", "user", "system":
 		return true
 	}
 	return false

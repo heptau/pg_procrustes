@@ -114,6 +114,9 @@ func TestPsqlVariableAsTypeAndBound(t *testing.T) {
 	}
 	c.Columns.Case = config.CaseUpper
 	got := formatTwice(t, c, "select cast(a as :v), b:::w, c[:x], d[1:2] from t;\n")
+	if slice := formatTwice(t, c, "select a[:lo], b[1:n] from t;\n"); !strings.Contains(slice, "A[:lo], B[1:N]") {
+		t.Errorf("slice in a text that parses: %s", slice)
+	}
 	for _, want := range []string{"A:::v", "B:::w", "C[:x]", "D[1:2]"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)
@@ -127,7 +130,7 @@ func TestLongStatementsWithoutALayoutOfTheirOwn(t *testing.T) {
 	for _, tc := range [][2]string{
 		{"select first_condition or second_condition or third_one as x;", "select first_condition | or second_condition | or third_one as x;"},
 		{"select first_summand + second_summand - third_summand as x;", "select first_summand + second_summand | - third_summand as x;"},
-		{"create publication p for table table_one, table_two, table_three;", "create publication p for table table_one, | table_two, table_three;"},
+		{"create publication p for table table_one, table_two, table_three;", "p | for table table_one, table_two, | table_three;"},
 		{"create rule r as on update to v do instead update w set a = 1 where b = 2;", "do instead | update w"},
 		{"create function f(a int) returns int as 'library', 'symbol' language c strict;", "f(a integer) | returns integer | as 'library', 'symbol' | language c | strict;"},
 		{"alter default privileges in schema s grant select on tables to some_role;", "schema s | grant select | on tables | to some_role;"},

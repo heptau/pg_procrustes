@@ -64,6 +64,14 @@ func isWordOfPhrase(tokens []rawToken, i int) bool {
 	switch low(i) {
 	case "off", "local", "scroll", "new", "old":
 		return true
+	case "scalar": // IS JSON SCALAR
+		return prev == "json" && (low(i-2) == "is" || low(i-2) == "not")
+	case "keys": // WITH UNIQUE KEYS
+		return prev == "unique"
+	case "admin", "inherit": // GRANT … WITH ADMIN OPTION, INHERIT FALSE
+		if next := low(i + 1); (low(0) == "grant" || low(0) == "revoke") && (next == "option" || next == "true" || next == "false") {
+			return true
+		}
 	case "value": // CHECK (value > 0) of a domain
 		return low(1) == "domain" && insideParens(tokens, 0, i)
 	case "unbounded":
