@@ -26,6 +26,7 @@ Behind both engines there are two safety nets. `formatter/settle.go`: `formatDia
 | File | Purpose |
 |---|---|
 | `config/config.go` | All config structs, defaults (`defaultConfig`, `defaultLayout`), `Validate()` |
+| `config/engine.go` | What differs between the layout engines: `canonicalDefaults` (options whose `preserve` could keep nothing with `engine: canonical`: another default, and `preserve` is a config error), `canonicalBlankLines` (other default, `preserve` works), `canonicalOnly` (values the classic engine lacks). `Load` applies them, `CheckEngineValue` refuses; the Config Builder gets the tables through `make builder-templates`. A config whose engine is switched in Go after `Load` keeps the defaults of the engine it was loaded with |
 | `formatter/formatter.go` | Most of the formatter: `formatTolerant()`/`formatParsed()` (the token loop), AST pre-scan (`collectASTPositions`, `walkNode`, `walkSetTargetList`, `resolveOnConflictCols`), token classification (`classify()` plus the overrides in the token loop), operator / cast / paren spacing (`processGap`), dollar-quoted bodies (`formatDollarQuoted`, `applyLayoutPerStatement`, `applyPLpgSQLDollarQuoteConfig`, `restructurePLpgSQL`, `reformatControlFlow`), `finishWholeText` |
 | `formatter/syntax.go` | `Format()` / `FormatWithDiagnostics()` entry points: syntax check, `syntax_errors` policy (fail/skip/ignore), statement chunking, `SyntaxErrors` |
 | `formatter/typenames.go` | Data types from the tree: `collectTypeNames` records every `TypeName` node (`pos.typeLocs`), `resolveTypes` turns the locations into tokens (`pos.types`) when the name is built in (`builtinTypeNames`, `dataTypeNames`); the classifier gives them `classDataType`. User types are not touched. Add a built-in type here when `data_types.case` misses it |
@@ -268,7 +269,8 @@ Dollar-quoted blocks are processed inside step 5 by `formatDollarQuoted()`: the 
 3. Add validation in `validate()` if needed.
 4. Consume the value in the token loop (formatter) or `layout.go` (layout).
 5. Update `layout.IsNoop()` if the new option lives in `LayoutConfig`.
-6. Add a golden test case in `formatter/testdata/<name>/` with `input.sql` + optional `config.yaml` + `want.sql`.
+6. With a `preserve` value: does it keep anything with `layout.engine: canonical`? If not, give the option a default in `canonicalDefaults` (`config/engine.go`; `TestCanonicalLayoutHasNoPreserve` fails for layout options that miss one).
+7. Add a golden test case in `formatter/testdata/<name>/` with `input.sql` + optional `config.yaml` + `want.sql`.
 
 ## Templates
 

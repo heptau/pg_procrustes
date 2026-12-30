@@ -18,7 +18,8 @@ type printer struct {
 	// them, and the places that cannot be on one line — in a token's group (a CASE that is always
 	// broken) and in front of a token (after a -- comment, …)
 	text, gap, within, before []int
-	pad                       map[int]int // extra blanks in front of a token (alignment)
+	pad                       map[int]int    // extra blanks in front of a token (alignment)
+	breaks                    map[int]string // planned line breaks inside an item: the indent in front of a token
 
 	out     strings.Builder
 	col     int
@@ -36,7 +37,7 @@ func newPrinter(toks []tok, cfg *config.LayoutConfig) *printer { return newBodyP
 
 // newBodyPrinter is newPrinter for a PL/pgSQL body; own are the words of its block structure.
 func newBodyPrinter(toks []tok, own map[int]bool, cfg *config.LayoutConfig) *printer {
-	p := &printer{cfg: cfg, toks: toks, match: matches(toks, own), limit: cfg.LineLength, pad: map[int]int{}}
+	p := &printer{cfg: cfg, toks: toks, match: matches(toks, own), limit: cfg.LineLength, pad: map[int]int{}, breaks: map[int]string{}}
 	if p.limit <= 0 {
 		p.limit = 128
 	}
@@ -181,6 +182,9 @@ func (p *printer) write(s string) {
 // emit writes the token at i with its comments. This is the only place code is written.
 func (p *printer) emit(i int) {
 	t := &p.toks[i]
+	if ind, ok := p.breaks[i]; ok && !p.pending {
+		p.nl(ind)
+	}
 	if (p.must || t.hard) && !p.pending {
 		// a break nobody planned: the line goes on one level deeper
 		b := p.base
@@ -290,6 +294,12 @@ func (p *printer) exprTail(from, to, after int) {
 		p.run(from, to)
 		return
 	}
+	for i := from; i < to && len(p.pad) > 0; i++ {
+		delete(p.pad, i) // (nothing to align in an item over several lines)
+	}
+	if p.concat(from, to, after) {
+		return
+	}
 	for i := from; i < to; {
 		j := p.match[i]
 		if j < 0 || j >= to {
@@ -306,10 +316,47 @@ func (p *printer) exprTail(from, to, after int) {
 	}
 }
 
-// tiny reports whether opening the group would gain nothing: `(id)` stays closed on a long line.
+// tiny reports whether opening the group would gain nothing: `(id)`, `(t.id)` and `('text')` stay
+// closed on a long line, and so does anything very short.
 func (p *printer) tiny(open, end int) bool {
 	w, one := p.flat(open, end+1)
-	return one && w <= 12 && p.toks[open].low != "case"
+	if !one || p.toks[open].low == "case" {
+		return false
+	}
+	name := end == open+2 || end == open+4 && p.toks[open+2].text == "."
+	return w <= 12 || name && !strings.Contains(p.toks[open+1].text, "\n")
+}
+
+// concat writes an expression too long for the line that joins strings with ||: the operands that do
+// not fit any more go to the next line, one level deeper, with their operator.
+func (p *printer) concat(from, to, after int) bool {
+	var ops []int
+	for i := from; i < to; i++ {
+		if j := p.match[i]; j > i && j < to {
+			i = j
+		} else if p.toks[i].text == "||" && i > from {
+			ops = append(ops, i)
+		}
+	}
+	if len(ops) == 0 {
+		return false
+	}
+	base := p.base
+	p.exprTail(from, ops[0], 0)
+	for k, op := range ops {
+		end, more := to, after
+		if k+1 < len(ops) {
+			end, more = ops[k+1], 0
+		}
+		p.base = base
+		if !p.fits(op, end, more) {
+			p.nl(base + p.unit)
+		}
+		p.emit(op)
+		p.exprTail(op+1, end, more)
+	}
+	p.base = base
+	return true
 }
 
 // tail is the width of what has to stay on the line of a group that ends before from: the text up
@@ -412,6 +459,13 @@ func (p *printer) groupContent(from, to int, ind string) {
 			p.nl(ind)
 		}
 		if items := p.splitCommas(s, end); len(items) > 1 && len(parts) == 1 {
+			if p.keyValues(from-1) && len(items)%2 == 0 {
+				for j := range len(items) / 2 {
+					items[j] = [2]int{items[2*j][0], items[2*j+1][1]}
+				}
+				p.list(items[:len(items)/2], ind, false)
+				continue
+			}
 			p.list(items, ind, p.shortConstants(items))
 		} else if conds := p.splitLogic(s, end); len(conds) > 1 && len(items) == 1 {
 			p.conds(conds, ind)
@@ -419,6 +473,16 @@ func (p *printer) groupContent(from, to int, ind string) {
 			p.expr(s, end)
 		}
 	}
+}
+
+// keyValues reports whether the "(" at open holds the arguments of a function that takes keys and
+// values by turns: a key and its value stay together.
+func (p *printer) keyValues(open int) bool {
+	switch p.low(open - 1) {
+	case "json_build_object", "jsonb_build_object":
+		return true
+	}
+	return false
 }
 
 // shortConstants reports whether a list holds only constants: those are filled into lines instead of

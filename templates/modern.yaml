@@ -88,7 +88,6 @@ layout:
     align_set: none
     comma_position: start
     logical_operator_position: start
-    join_on_position: inline
     wrap_expressions: wrap
   subquery:
     break: always            # (select …) and CTE bodies open on their own lines

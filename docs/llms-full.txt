@@ -571,8 +571,12 @@ not_in: preserve             # preserve | not_in | not_equals_all
 
 The `layout` section controls clause-level line breaking and indentation. `layout.engine` chooses how it works:
 
-- `canonical` (used by the templates, recommended): the line breaks and indents of the input are ignored and the layout is computed from the SQL and the options alone. The same statement always comes out the same, however it was typed. Comments stay with the code they stand at, blank lines between statements stay. There is nothing to `preserve` here: `break` options set to `preserve` act as `auto`, the others as their usual value. A PL/pgSQL body the engine does not understand (`#variable_conflict` lines, incomplete code) keeps its layout.
+- `canonical` (used by the templates, recommended): the line breaks and indents of the input are ignored and the layout is computed from the SQL and the options alone. The same statement always comes out the same, however it was typed. Comments stay with the code they stand at, blank lines between statements stay. There are no line breaks to `preserve`, so that value is an error where it could not do what it says (see below). A PL/pgSQL body the engine does not understand (`#variable_conflict` lines, incomplete code) keeps its layout.
 - `classic` (default without a template): edits the line breaks of the input, option by option. What no option touches stays as written, so the result depends on how the statement was typed.
+
+With `canonical` these options do not take `preserve`: everything in `layout` (except the ones below), `trailing_whitespace`, `statement_break`, `inline_spacing`, `paren_spacing`, `comma_spacing`, `cast_spacing` and `comments.align_trailing`. Left out, they have a default of their own: `auto` for line breaks, `indent` for bodies, `none` for alignment, … (`pg_procrustes --print-config` shows all of them). `preserve` still works where there is something to keep: casing, spelling, the spacing of operators and in front of `(`, `blank_lines`, and in PL/pgSQL `declare_when_empty`, `end_semicolon` and the `blank_line_before` / `blank_line_after` options.
+
+Blank lines right inside a PL/pgSQL block (after `BEGIN`, `THEN`, `LOOP`, before `ELSE`, `END`, …) are removed by `canonical` unless these options say `preserve` or `add`; blank lines between statements stay, up to `blank_lines`. The arguments of `json_build_object` / `jsonb_build_object` that do not fit on a line are written as one key and value per line.
 
 ```yaml
 layout:
@@ -629,8 +633,10 @@ layout:
                                 #   start: a = 1             end:   a = 1 AND
                                 #          AND b = 2                b = 2 OR
                                 #          OR  c = 3                c = 3
-    join_on_position: preserve    # preserve | inline | newline   (ON of a broken JOIN;
+    join_on_position: preserve    # preserve | inline | newline | auto   (ON of a broken JOIN;
                                 #   preserve: newline if the input starts a line with ON, inline otherwise)
+                                #   auto:    newline when the JOIN is too long for its line (engine: canonical only,
+                                #            the default there)
                                 #   inline:  JOIN t ON a = b       newline: JOIN t
                                 #            AND c = d                          ON a = b
                                 #                                               AND c = d
@@ -841,8 +847,8 @@ Dollar-quoted function and procedure bodies are formatted recursively using the 
 ```yaml
 layout:
   dollar_quote:
-    newline_after_open: preserve    # preserve | add | remove  (\n after opening $$)
-    newline_before_close: preserve  # preserve | add | remove  (\n before closing $$)
+    newline_after_open: preserve    # preserve | add | remove | auto  (auto: canonical only)
+    newline_before_close: preserve  # preserve | add | remove | auto
 
     plpgsql:
       keyword_indent: preserve      # preserve | none | indent  (DECLARE/BEGIN/END indent)
@@ -895,6 +901,7 @@ layout:
 |---|---|
 | `body_indent: indent` | Body normalised to IF depth + 1 |
 | `blank_line_before: add` | Blank line before each IF / ELSIF / ELSE / END IF keyword |
+| `blank_line_before: remove_inside` | No blank line before ELSIF / ELSE / END IF, one before IF itself stays (`engine: canonical`, the default there; also for LOOP) |
 | `blank_line_after: add` | Blank line after THEN / ELSE (before body) |
 
 ```sql
@@ -1247,7 +1254,11 @@ layout:
                                 #              touches (preserve) stays as written
                                 #   canonical: ignores the line breaks and indents of the input and computes the layout
                                 #              from the SQL and the options alone, so the same statement always comes out
-                                #              the same; break / align options set to preserve act as auto / their default
+                                #              the same. There are no line breaks to keep, so preserve is an error for the
+                                #              options below (and for trailing_whitespace, statement_break, inline_spacing,
+                                #              paren_spacing, comma_spacing, cast_spacing, comments.align_trailing); left
+                                #              out, they are auto, indent, none, … (see --print-config). preserve stays for
+                                #              the blank lines in PL/pgSQL blocks, declare_when_empty and end_semicolon
   line_length: 128              # target line length for auto-break decisions
   indent:
     size: 2                     # number of spaces per indent level (ignored when type: tab)
@@ -1322,8 +1333,10 @@ layout:
                                 #   start: a = 1             end:   a = 1 AND
                                 #          AND b = 2                b = 2 OR
                                 #          OR  c = 3                c = 3
-    join_on_position: preserve    # preserve | inline | newline   (ON of a broken JOIN;
+    join_on_position: preserve    # preserve | inline | newline | auto   (ON of a broken JOIN;
                                 #   preserve: newline if the input starts a line with ON, inline otherwise)
+                                #   auto:    newline when the JOIN is too long for its line (engine: canonical only,
+                                #            the default there)
                                 #   inline:  JOIN t ON a = b       newline: JOIN t
                                 #            AND c = d                          ON a = b
                                 #                                               AND c = d
@@ -1445,8 +1458,9 @@ layout:
     create_extension:
       break: preserve          # preserve | never | always | auto   (WITH SCHEMA, VERSION, CASCADE each on a line)
   dollar_quote:
-    newline_after_open: preserve   # preserve | add | remove  (\n after opening $$)
-    newline_before_close: preserve # preserve | add | remove  (\n before closing $$)
+    newline_after_open: preserve   # preserve | add | remove | auto  (\n after opening $$; auto: unless the
+                                   # whole body is one short SQL statement; engine: canonical only, the default there)
+    newline_before_close: preserve # preserve | add | remove | auto  (\n before closing $$)
     sql:
       body_indent: preserve        # preserve | none | indent  (indentation of SQL body lines)
       blank_line_before: preserve  # preserve | add | remove  (blank line after opening $$)
@@ -1467,12 +1481,13 @@ layout:
       control_flow:
         if:
           body_indent: preserve        # preserve | none | indent
-          blank_line_before: preserve  # preserve | add | remove
-          blank_line_after: preserve   # preserve | add | remove
+          blank_line_before: preserve  # preserve | add | remove | remove_inside   (before IF, ELSIF, ELSE, END IF;
+                                       #   remove_inside: not before IF itself; engine: canonical only, the default there)
+          blank_line_after: preserve   # preserve | add | remove   (after THEN / ELSE)
         loop:
           body_indent: preserve
-          blank_line_before: preserve
-          blank_line_after: preserve
+          blank_line_before: preserve  # preserve | add | remove | remove_inside   (before FOR / WHILE / LOOP and END LOOP)
+          blank_line_after: preserve   # preserve | add | remove   (after LOOP)
         case:
           simple:                        # CASE expr WHEN val THEN ...
             when_indent: preserve        # preserve | none | indent  (WHEN/ELSE vs CASE level)
@@ -1507,7 +1522,9 @@ layout:
     close_first_on_line: before  # before | after
                                #   before: closing ) starts at the outer (N-1) indent level (default)
                                #   after:  closing ) stays at the inner (N) indent level
-    open: preserve             # preserve | own_line
+    open: preserve             # preserve | own_line | same_line
+                               #   same_line: at the end of the line it belongs to (engine: canonical only, the
+                               #              default there)
                                #   own_line: a "(" that ends its line moves onto a line of its own, in the
                                #             column of the matching ")" (when that starts its line):
                                #               from (            from

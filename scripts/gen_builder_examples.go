@@ -154,8 +154,18 @@ func main() {
 		res := map[string]result{}
 		for _, v := range vals {
 			kv := map[string]string{}
+			engine := config.LayoutEngine(base["layout.engine"])
+			if config.CheckEngineValue(engine, o.Key, v) != nil {
+				engine = config.EngineCanonical // (a value only this engine has)
+				kv["layout.engine"] = string(engine)
+			}
+			if o.Key == "layout.engine" {
+				engine = config.LayoutEngine(v)
+			}
 			for k, x := range base {
-				kv[k] = x
+				if config.CheckEngineValue(engine, k, x) == nil {
+					kv[k] = x
+				}
 			}
 			kv[o.Key] = v
 			res[v] = run(o.Sample.In, kv)

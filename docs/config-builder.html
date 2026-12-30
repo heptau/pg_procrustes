@@ -909,6 +909,26 @@ let currentOpt = null;
 
 function initState() { for (const o of ALL_OPTS) state[o.key] = ''; }
 
+// ── layout engine: canonical has defaults of its own and takes no "preserve" for most layout options ──
+const CANON = window.CB_CANONICAL || { defaults: {}, only: {} };
+function isCanonical() { return state['layout.engine'] === 'canonical'; }
+// default of an option with the given engine ('' when it follows another option)
+function defaultOf(o, canonical) { return String((canonical && CANON.defaults[o.key]) || o.def || ''); }
+function hasValue(o, v, canonical) {
+  if (!canonical) return CANON.only[o.key] !== v;
+  return v !== 'preserve' || !(o.key in CANON.defaults || (o.inherit && o.key.startsWith('layout.')));
+}
+// a value to keep from a file: one that is not the default with both engines (switching must not lose it)
+function isSetting(o, v, canonical) {
+  return hasValue(o, v, canonical) && (v !== defaultOf(o, false) || v !== defaultOf(o, true));
+}
+let renderedCanonical = null;   // engine the form was rendered for
+function syncEngine() {
+  const c = isCanonical();
+  for (const o of ALL_OPTS) if (!hasValue(o, state[o.key], c)) state[o.key] = '';
+  if (c !== renderedCanonical) renderForm();
+}
+
 function anySet() { return Object.values(state).some(v => v !== ''); }
 
 // ── templates (docs/config-builder-templates.js, generated from templates/*.yaml) ──
@@ -921,9 +941,11 @@ let useTemplateRef = true;   // write "template: name" + differences instead of 
 // key -> value of a template without the options that already have that value by default
 function presetSettings(id) {
   const out = {};
-  for (const [k, v] of Object.entries((PRESETS[id] || {}).settings || {})) {
+  const settings = (PRESETS[id] || {}).settings || {};
+  const canonical = settings['layout.engine'] === 'canonical';
+  for (const [k, v] of Object.entries(settings)) {
     const o = OPT_BY_KEY[k];
-    if (o && String(o.def) !== String(v)) out[k] = String(v);
+    if (o && isSetting(o, String(v), canonical)) out[k] = String(v);
   }
   return out;
 }
@@ -934,7 +956,8 @@ function templateEffective(id, key) {
   if (key in t) return String(t[key]);
   const o = OPT_BY_KEY[key];
   if (!o) return '';
-  if (o.def) return String(o.def);
+  const def = defaultOf(o, t['layout.engine'] === 'canonical');
+  if (def) return def;
   return o.inherit ? templateEffective(id, o.inherit) : '';
 }
 
@@ -1011,7 +1034,8 @@ function effective(key) {
   if (state[key] !== '') return state[key];
   const o = OPT_BY_KEY[key];
   if (!o) return '';
-  if (o.def) return o.def;
+  const def = defaultOf(o, isCanonical());
+  if (def) return def;
   return o.inherit ? effective(o.inherit) : '';
 }
 
@@ -1086,10 +1110,11 @@ function loadFromText(text) {
     Object.assign(acc, flat);
     let loaded = 0;
     const next = {};
+    const canonical = acc['layout.engine'] === 'canonical';
     for (const [k, v] of Object.entries(acc)) {
       if (!(k in state)) continue;
       loaded++;
-      if (String(OPT_BY_KEY[k].def) !== String(v)) next[k] = String(v);
+      if (isSetting(OPT_BY_KEY[k], String(v), canonical)) next[k] = String(v);
     }
     if (loaded > 0 || names.length) {
       for (const k in state) state[k] = '';
@@ -1237,7 +1262,8 @@ function renderYAML() {
 
 function defaultOptionText(o) {
   if (o.inherit) return `${effective(o.inherit) || '—'} — ${ui('cb_inherits_from', o.inherit)} (${ui('cb_default')})`;
-  if (o.def) return `${o.def} (${ui('cb_default')})`;
+  const def = defaultOf(o, isCanonical());
+  if (def) return `${def} (${ui('cb_default')})`;
   return `(${ui('cb_default')})`;
 }
 
@@ -1252,6 +1278,7 @@ function groupTitleHTML(g) {
 }
 
 function renderForm() {
+  renderedCanonical = isCanonical();
   const panel = document.getElementById('form-panel');
   const scroll = panel.scrollTop;
   panel.innerHTML = '';
@@ -1292,6 +1319,7 @@ function renderForm() {
         d0.dataset.default = '1';
         ctrl.appendChild(d0);
         for (const v of o.values) {
+          if (!hasValue(o, v[0], renderedCanonical)) continue;
           const opt = document.createElement('option');
           opt.value = v[0];
           opt.textContent = valueText(v);
@@ -1351,6 +1379,7 @@ function refreshDefaultLabels() {
 }
 
 function onStateChange(o) {
+  syncEngine();
   refreshPresetSelect();
   refreshDefaultLabels();
   renderYAML();
@@ -1366,6 +1395,7 @@ function updateAllInputs() {
 }
 
 function refreshAll() {
+  syncEngine();
   refreshPresetSelect();
   updateAllInputs();
   refreshDefaultLabels();
@@ -1536,14 +1566,15 @@ function showDetail(o) {
   const box = document.getElementById('detail-box');
   let html = `<h3>${escHtml(optLabel(o))}</h3><div class="detail-key">${escHtml(o.key)}</div>`;
   html += `<p>${escHtml(optDesc(o))}</p>`;
-  const defShown = o.def || (o.inherit ? ui('cb_inherits_from', o.inherit) : '');
+  const def = defaultOf(o, isCanonical());
+  const defShown = def || (o.inherit ? ui('cb_inherits_from', o.inherit) : '');
   if (defShown) html += `<p class="def-line">${ui('cb_default_is')}: <code>${escHtml(defShown)}</code></p>`;
 
   const textHtml = html;
   html = '';
   const ex = EXAMPLES[o.key];
   if (o.sample && ex) {
-    let sel = state[o.key];
+    let sel = state[o.key] || (o.type === 'number' ? '' : defaultOf(o, isCanonical()));
     let note = '';
     if (o.type === 'number') {
       const want = sel || o.def;
@@ -1551,7 +1582,7 @@ function showDetail(o) {
       if (sel !== String(want)) note = `<div class="ex-note">${escHtml(ui('cb_sample_num', sel))}</div>`;
     }
     const res = ex[sel === undefined ? '' : sel] || ex[''];
-    const shownVal = o.type === 'number' ? sel : (state[o.key] || (o.def || (o.inherit ? effective(o.inherit) : '')));
+    const shownVal = o.type === 'number' ? sel : (state[o.key] || (def || (o.inherit ? effective(o.inherit) : '')));
     html += `<div class="ex-label">${escHtml(ui('cb_sample_out'))}: <code>${escHtml(shownVal)}</code></div>`;
     if (res.e !== undefined && res.t === undefined) {
       html += `<pre class="code-out err">${escHtml(res.e)}</pre>`;

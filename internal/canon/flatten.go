@@ -39,6 +39,10 @@ func Flatten(text string, cfg *config.Config, midLine bool) string {
 		pos = t.start + len(t.text)
 		if i == 0 {
 			b.WriteString(leadGap(gap))
+		} else if t.text == "(" && isCall(toks, i) && (cfg.CallParenSpacing == config.ParenSpacingAdd || cfg.CallParenSpacing == config.ParenSpacingRemove || strings.Contains(gap, "\n")) {
+			if cfg.CallParenSpacing == config.ParenSpacingAdd {
+				b.WriteByte(' ')
+			} // (else no gap: f (a) and f ⏎ (a) read f(a))
 		} else {
 			b.WriteString(flatGap(&toks[i-1], &t, gap, cfg))
 		}
@@ -106,6 +110,30 @@ func settleText(text string, cfg *config.LayoutConfig, midLine bool) string {
 	return b.String()
 }
 
+// callContext are the words and signs after which `name (` is a call or the name of a function. After
+// others it may be a table with its columns: INSERT INTO t (a), REFERENCES t (a).
+var callContext = map[string]bool{
+	":=": true, "=": true, "(": true, ",": true, "+": true, "-": true, "*": true, "/": true, "||": true, "[": true,
+	"<": true, ">": true, "<=": true, ">=": true, "<>": true, "!=": true, "and": true, "or": true, "not": true,
+	"select": true, "from": true, "where": true, "having": true, "by": true, "case": true, "when": true, "then": true,
+	"else": true, "if": true, "elsif": true, "elseif": true, "while": true, "return": true, "next": true,
+	"perform": true, "call": true, "between": true, "lateral": true, "function": true, "procedure": true, "routine": true,
+}
+
+// isCall reports whether the "(" at i follows the name of a function.
+func isCall(toks []tok, i int) bool {
+	k := i - 1
+	if toks[k].kind != pg_query.KeywordKind_NO_KEYWORD || !isWordByte(toks[k].text[0]) && toks[k].text[0] != '"' || toks[k].text[0] >= '0' && toks[k].text[0] <= '9' || toks[k].text[0] == '$' {
+		return false
+	}
+	for k >= 2 && toks[k-1].text == "." {
+		k -= 2
+	}
+	for k--; k >= 0 && isComment(toks[k].text); k-- {
+	}
+	return k >= 0 && callContext[toks[k].low]
+}
+
 func flattenBody(body, lang string, cfg *config.Config) string {
 	if lang == "plpgsql" {
 		toks, err := scan(body, false, &cfg.Layout)
@@ -166,6 +194,8 @@ func lineGap(p, n *tok, gap string, parenAdd, commaCompact bool) string {
 		}
 		return " "
 	case p.text == ")" && n.text != "" && isWordByte(n.text[0]):
+		return " "
+	case p.text == "||" || n.text == "||": // (a long line is broken in front of it)
 		return " "
 	case gap == "":
 		return ""

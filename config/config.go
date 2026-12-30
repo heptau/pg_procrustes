@@ -508,6 +508,7 @@ const (
 	JoinOnPreserve JoinOnPosition = "preserve" // keep what the JOIN uses (default; inline when ON never starts a line)
 	JoinOnInline   JoinOnPosition = "inline"   // JOIN t ON a = b — ON stays after the table
 	JoinOnNewline  JoinOnPosition = "newline"  // ON a = b on its own indented line below JOIN t
+	JoinOnAuto     JoinOnPosition = "auto"     // like inline while the line is short enough, else newline (engine: canonical)
 )
 
 // ColumnAlignMode controls how column definitions of a broken CREATE TABLE are aligned.
@@ -646,6 +647,12 @@ const (
 	BlankLinePreserve BlankLineAction = "preserve"
 	BlankLineAdd      BlankLineAction = "add"
 	BlankLineRemove   BlankLineAction = "remove"
+	// BlankLineRemoveInside (control_flow.if / loop, blank_line_before; engine: canonical) removes the blank
+	// lines before ELSIF, ELSE, END IF and END LOOP and keeps those before the statement itself.
+	BlankLineRemoveInside BlankLineAction = "remove_inside"
+	// BlankLineAuto (newline_after_open, newline_before_close; engine: canonical) breaks the line unless the
+	// whole body is one short SQL statement.
+	BlankLineAuto BlankLineAction = "auto"
 )
 
 // BodyIndentMode controls indentation of content lines inside a dollar-quoted body.
@@ -776,6 +783,8 @@ const (
 	// ParenOpenOwnLine moves a "(" that ends its line onto a line of its own, in the column
 	// of the matching ")" (when that starts its line).
 	ParenOpenOwnLine ParenOpenMode = "own_line"
+	// ParenOpenSameLine leaves the "(" at the end of the line it belongs to (engine: canonical).
+	ParenOpenSameLine ParenOpenMode = "same_line"
 )
 
 // ParenIndentCfg configures indentation of content inside multi-line paren blocks.
@@ -1088,7 +1097,6 @@ func Load(path string) (*Config, error) {
 		return nil, err
 	}
 
-	cfg := defaultConfig()
 	sources := []string{path}
 	if hasTemplate(data) {
 		var files []string
@@ -1100,6 +1108,16 @@ func Load(path string) (*Config, error) {
 			return nil, err
 		}
 		sources = files
+	}
+	cfg := defaultConfig()
+	var engine struct {
+		Layout struct {
+			Engine LayoutEngine `yaml:"engine"`
+		} `yaml:"layout"`
+	}
+	// (an error in the file is reported by decodeStrict)
+	if yaml.Unmarshal(data, &engine) == nil && engine.Layout.Engine == EngineCanonical {
+		useCanonicalDefaults(cfg)
 	}
 	cfg.Sources = sources
 	if err := decodeStrict(data, cfg); err != nil {
@@ -1472,9 +1490,9 @@ func validate(cfg *Config) error {
 		return fmt.Errorf("layout.content.logical_operator_position must be preserve|start|end, got %q", cfg.Layout.Content.LogicalOperatorPosition)
 	}
 	switch cfg.Layout.Content.JoinOnPosition {
-	case JoinOnPreserve, JoinOnInline, JoinOnNewline, "":
+	case JoinOnPreserve, JoinOnInline, JoinOnNewline, JoinOnAuto, "":
 	default:
-		return fmt.Errorf("layout.content.join_on_position must be preserve|inline|newline, got %q", cfg.Layout.Content.JoinOnPosition)
+		return fmt.Errorf("layout.content.join_on_position must be preserve|inline|newline|auto, got %q", cfg.Layout.Content.JoinOnPosition)
 	}
 	for name, b := range cfg.Layout.DDL.DDLBreakModes() {
 		switch b {
@@ -1567,9 +1585,9 @@ func validate(cfg *Config) error {
 		return fmt.Errorf("layout.case.break must be preserve|never|always|auto, got %q", cfg.Layout.Case.Break)
 	}
 	switch cfg.Layout.ParenIndent.Open {
-	case ParenOpenPreserve, ParenOpenOwnLine, "":
+	case ParenOpenPreserve, ParenOpenOwnLine, ParenOpenSameLine, "":
 	default:
-		return fmt.Errorf("layout.paren_indent.open must be preserve|own_line, got %q", cfg.Layout.ParenIndent.Open)
+		return fmt.Errorf("layout.paren_indent.open must be preserve|own_line|same_line, got %q", cfg.Layout.ParenIndent.Open)
 	}
 	switch cfg.Layout.Subquery.Break {
 	case BreakPreserve, BreakNever, BreakAlways, BreakAuto, "":
@@ -1582,7 +1600,7 @@ func validate(cfg *Config) error {
 		return fmt.Errorf("layout.case.indent must be preserve|none|indent, got %q", cfg.Layout.Case.Indent)
 	}
 
-	return validateValues("", reflect.ValueOf(cfg).Elem())
+	return validateValues(cfg)
 }
 
 // enumValues lists what an option of a type may say (an empty value is always allowed). It
@@ -1600,26 +1618,18 @@ var enumValues = map[reflect.Type][]string{
 	reflect.TypeFor[ParenCloseMode]():     {"before", "after"},
 }
 
-func validateValues(path string, v reflect.Value) error {
-	for i := 0; i < v.NumField(); i++ {
-		f := v.Type().Field(i)
-		key, _, _ := strings.Cut(f.Tag.Get("yaml"), ",")
-		if !f.IsExported() || key == "-" || key == "" {
-			continue
+func validateValues(cfg *Config) error {
+	return eachOption("", reflect.ValueOf(cfg).Elem(), func(name string, v reflect.Value) error {
+		value := v.String()
+		allowed, ok := enumValues[v.Type()]
+		if more := canonicalOnly[name]; ok && more != "" && !slices.Contains(allowed, more) {
+			allowed = append(slices.Clone(allowed), more)
 		}
-		name := strings.TrimPrefix(path+"."+key, ".")
-		if f.Type.Kind() == reflect.Struct {
-			if err := validateValues(name, v.Field(i)); err != nil {
-				return err
-			}
-			continue
-		}
-		allowed, ok := enumValues[f.Type]
-		if value := v.Field(i).String(); ok && value != "" && !slices.Contains(allowed, value) {
+		if ok && value != "" && !slices.Contains(allowed, value) {
 			return fmt.Errorf("%s must be %s, got %q", name, strings.Join(allowed, "|"), value)
 		}
-	}
-	return nil
+		return CheckEngineValue(cfg.Layout.Engine, name, value)
+	})
 }
 
 func findConfig() (string, error) {

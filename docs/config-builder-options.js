@@ -1115,7 +1115,7 @@ window.CB_OPTIONS = {
      "label": "Layout engine",
      "type": "select",
      "def": "classic",
-     "desc": "How line breaks and indents are computed. classic edits the line breaks of the input, option by option; what no option touches (preserve) stays as written. canonical ignores the line breaks and indents of the input and computes the layout from the SQL and the options alone: the same statement always comes out the same, however it was typed. There is nothing to preserve then: break and align options set to preserve act as auto or as their usual value. The templates use canonical.",
+     "desc": "How line breaks and indents are computed. classic edits the line breaks of the input, option by option; what no option touches (preserve) stays as written. canonical ignores the line breaks and indents of the input and computes the layout from the SQL and the options alone: the same statement always comes out the same, however it was typed. There are no line breaks to preserve then, so the layout options have other defaults (auto, indent, none, …) and do not offer preserve. The templates use canonical.",
      "values": [
       [
        "classic",
@@ -2058,7 +2058,7 @@ window.CB_OPTIONS = {
      "label": "JOIN … ON position",
      "type": "select",
      "def": "preserve",
-     "desc": "Where ON goes when a JOIN is broken over several lines. preserve (default) keeps ON on its own line if the input already starts a line with it and inline otherwise. newline keeps the table on the JOIN line and puts ON (and the following AND / OR) on indented lines below it. Combine with clauses.join.align: indent to indent JOIN under FROM.",
+     "desc": "Where ON goes when a JOIN is broken over several lines. preserve (default) keeps ON on its own line if the input already starts a line with it and inline otherwise. newline keeps the table on the JOIN line and puts ON (and the following AND / OR) on indented lines below it. Combine with clauses.join.align: indent to indent JOIN under FROM. auto (layout.engine: canonical, the default there) keeps ON on the JOIN line while the JOIN fits and puts it on its own line when it is too long.",
      "values": [
       [
        "preserve",
@@ -2071,12 +2071,17 @@ window.CB_OPTIONS = {
       [
        "newline",
        "ON on its own line"
+      ],
+      [
+       "auto",
+       "ON on its own line when the JOIN is too long"
       ]
      ],
      "sample": {
-      "in": "select 1 from a\njoin b\n   on b.id = a.id\n   and b.ok;\n\nselect 1 from a join c on c.id = a.id and c.ok;",
+      "in": "select 1 from a\njoin b\n   on b.id = a.id\n   and b.ok;\n\nselect 1 from a join customers c on c.id = a.customer_id and c.ok;",
       "with": {
-       "layout.content.break": "always"
+       "layout.content.break": "always",
+       "layout.line_length": "40"
       }
      }
     },
@@ -3451,7 +3456,7 @@ window.CB_OPTIONS = {
      "label": "Opening parenthesis",
      "type": "select",
      "def": "preserve",
-     "desc": "Where the \"(\" of a parenthesised block that spans several lines goes. own_line moves a \"(\" that ends its line onto a line of its own, in the column of the matching \")\" (when that starts its line); parentheses that are already first on their line, follow a comma or AND / OR, or are followed by a comment are left alone.",
+     "desc": "Where the \"(\" of a parenthesised block that spans several lines goes. own_line moves a \"(\" that ends its line onto a line of its own, in the column of the matching \")\" (when that starts its line); parentheses that are already first on their line, follow a comma or AND / OR, or are followed by a comment are left alone. same_line (layout.engine: canonical, the default there) leaves the \"(\" at the end of the line it belongs to.",
      "values": [
       [
        "preserve",
@@ -3460,6 +3465,10 @@ window.CB_OPTIONS = {
       [
        "own_line",
        "own line, above the \")\""
+      ],
+      [
+       "same_line",
+       "at the end of the line before"
       ]
      ],
      "sample": {

@@ -1,6 +1,9 @@
 package formatter_test
 
 import (
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -46,6 +49,27 @@ func TestCanonicalLayout(t *testing.T) {
 		{"token types are no data types", "postgresql",
 			"alter text search configuration c.x alter mapping for asciiword, int with simple;",
 			"ALTER TEXT SEARCH CONFIGURATION c.x ALTER MAPPING FOR asciiword, int WITH SIMPLE;\n"},
+		{"names of several CTEs start their lines", "postgresql",
+			"with a as (select column_one, column_two from table_one where column_one > 100000), b as (select 1) select * from a, b;",
+			"WITH a AS (\n    SELECT column_one, column_two\n    FROM table_one\n    WHERE column_one > 100000\n),\nb AS (SELECT 1)\nSELECT *\nFROM a, b;\n"},
+		{"a single name in parentheses stays there, long constraints are broken into parts", "postgresql",
+			"create table some_schema.t (id int, constraint fk_some_long_constraint_name foreign key (id) references some_schema.other_table (id_other_table));",
+			"CREATE TABLE some_schema.t (\n    id integer,\n    CONSTRAINT fk_some_long_constraint_name\n        FOREIGN KEY (id)\n        REFERENCES some_schema.other_table (id_other_table)\n);\n"},
+		{"a long concatenation is broken in front of ||", "postgresql",
+			"do $$ begin raise exception using message = 'a rather long message that says what went wrong id=' || quote_nullable\n(_id_of_the_thing); end; $$;",
+			"DO $$\nBEGIN\n    RAISE EXCEPTION USING message = 'a rather long message that says what went wrong id='\n        || quote_nullable(_id_of_the_thing);\nEND;\n$$;\n"},
+		{"INTO at the end of a query", "ai",
+			"do $$ begin select a.b from t as a where a.b = 1 into x; end $$;",
+			"do $$\nbegin\n  select a.b\n  from t a\n  where a.b=1\n  into x;\nend\n$$;\n"},
+		{"token types behind IF EXISTS", "postgresql",
+			"alter text search configuration c.x drop mapping if exists for float, int;",
+			"ALTER TEXT SEARCH CONFIGURATION c.x DROP MAPPING IF EXISTS FOR float, int;\n"},
+		{"INSERT INTO t AS i keeps its AS behind a comment", "ai",
+			"insert into s.t /* c */ as i (a) values (1);",
+			"insert into s.t /* c */ as i (a)\nvalues (1);\n"},
+		{"option values keep their case", "modern",
+			"create user mapping for public server s options (\"user\" 'Bob');",
+			"create user mapping for public server s options (\"user\" 'Bob');\n"},
 	} {
 		if got := formatTwice(t, template(t, tc.tmpl), tc.in); strings.TrimRight(got, "\n") != strings.TrimRight(tc.want, "\n") {
 			t.Errorf("%s:\n--- got\n%s--- want\n%s", tc.name, got, tc.want)
@@ -93,8 +117,7 @@ func TestOutputCheckSkipFallsBackToTokenRules(t *testing.T) {
 
 // A statement no number of passes settles stays as written; the others are formatted as usual.
 func TestStatementWithoutStableResultStaysAsWritten(t *testing.T) {
-	c := template(t, "ai")
-	c.Layout.Engine = config.EngineClassic
+	c := loadYAML(t, "template: "+strconv.Quote(templatePath(t, "ai"))+"\nlayout:\n  engine: classic\n")
 	fn := `create function explain_sort() returns setof text
 language plpgsql as
 $$
@@ -124,8 +147,134 @@ $$;`
 	}
 	formatTwice(t, c, in)
 	// the canonical engine has no trouble with it
-	c.Layout.Engine = config.EngineCanonical
-	if _, diags, err := formatter.FormatWithDiagnostics(in, c); err != nil || len(diags) > 0 {
+	if _, diags, err := formatter.FormatWithDiagnostics(in, template(t, "ai")); err != nil || len(diags) > 0 {
 		t.Errorf("canonical: %v %v", diags, err)
+	}
+}
+
+func templatePath(t *testing.T, name string) string {
+	t.Helper()
+	p, err := filepath.Abs("../templates/" + name + ".yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func loadYAML(t *testing.T, text string) *config.Config {
+	t.Helper()
+	p := filepath.Join(t.TempDir(), "c.yaml")
+	if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := config.Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// ON goes to a line of its own when the JOIN is too long, also behind a derived table.
+func TestCanonicalJoinOn(t *testing.T) {
+	in := "select a from orders o join customers c on c.id = o.customer_id join (select id from items where kind = 1) items on items.identifier = o.item_identifier and items.active;"
+	for pos, want := range map[string]string{
+		"auto":    "from orders o\njoin customers c on c.id = o.customer_id\njoin (select id from items where kind = 1) items\n  on items.identifier = o.item_identifier and items.active;",
+		"inline":  "from orders o\njoin customers c on c.id = o.customer_id\njoin (select id from items where kind = 1) items on items.identifier = o.item_identifier\n  and items.active;",
+		"newline": "from orders o\njoin customers c on c.id = o.customer_id\njoin (select id from items where kind = 1) items\n  on items.identifier = o.item_identifier and items.active;",
+	} {
+		c := loadYAML(t, "layout:\n  engine: canonical\n  line_length: 90\n  content: {join_on_position: "+pos+"}\n")
+		if got := formatTwice(t, c, in); !strings.HasSuffix(got, want) {
+			t.Errorf("%s: got\n%s\nwant the end\n%s", pos, got, want)
+		}
+	}
+}
+
+// json_build_object: a key and its value on a line; an odd number of arguments is a plain list.
+func TestCanonicalKeyValuePairs(t *testing.T) {
+	c := loadYAML(t, "layout:\n  engine: canonical\n  line_length: 40\n")
+	for in, want := range map[string]string{
+		"select jsonb_build_object('id', o.id, 'items', json_build_object('count', count(i.id), 'total', sum(i.amount)), 'at', now());": "select jsonb_build_object(\n  'id', o.id,\n  'items', json_build_object(\n    'count', count(i.id),\n    'total', sum(i.amount)\n  ),\n  'at', now()\n);",
+		"select jsonb_build_object('identifier', o.id, 'something');":                                                                   "select jsonb_build_object(\n  'identifier',\n  o.id,\n  'something'\n);",
+		"select jsonb_build_object('a', 1, 'b', 2);":                                                                                    "select jsonb_build_object(\n  'a', 1,\n  'b', 2\n);",
+	} {
+		if got := formatTwice(t, c, in); got != want {
+			t.Errorf("got\n%s\nwant\n%s", got, want)
+		}
+	}
+}
+
+// Blank lines right inside a block go by default and stay with preserve; those between statements stay.
+func TestCanonicalBlankLinesInBlocks(t *testing.T) {
+	in := `do $$
+
+declare
+
+  a int;
+
+begin
+
+  a := 1;
+
+  if a = 1 then
+
+    a := 2;
+
+  else
+
+    a := 3;
+
+  end if;
+
+  loop
+
+    exit;
+
+  end loop;
+
+exception
+
+  when others then
+
+    raise;
+
+end;
+
+$$;`
+	tight := `do $$
+declare
+  a int;
+begin
+  a := 1;
+
+  if a = 1 then
+    a := 2;
+  else
+    a := 3;
+  end if;
+
+  loop
+    exit;
+  end loop;
+exception
+  when others then
+    raise;
+end;
+$$;`
+	if got := formatTwice(t, loadYAML(t, "layout:\n  engine: canonical\n"), in); got != tight {
+		t.Errorf("default: got\n%s", got)
+	}
+	keep := loadYAML(t, `layout:
+  engine: canonical
+  dollar_quote:
+    plpgsql:
+      declare: {blank_line_before: preserve, blank_line_after: preserve}
+      begin_body: {blank_line_before: preserve, blank_line_after: preserve}
+      control_flow:
+        if: {blank_line_before: preserve, blank_line_after: preserve}
+        loop: {blank_line_before: preserve, blank_line_after: preserve}
+`)
+	want := strings.Replace(strings.Replace(in, "$$\n\ndeclare", "$$\ndeclare", 1), "end;\n\n$$", "end;\n$$", 1)
+	if got := formatTwice(t, keep, in); got != want {
+		t.Errorf("preserve: got\n%s", got)
 	}
 }

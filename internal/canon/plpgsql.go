@@ -1,8 +1,6 @@
 package canon
 
 import (
-	"strings"
-
 	"github.com/heptau/pg_procrustes/config"
 )
 
@@ -317,13 +315,7 @@ func printBody(toks []tok, b *block, cfg *config.LayoutConfig) string {
 		ind = p.unit
 	}
 	p.keep = true
-	first := &toks[b.from]
-	if n := first.nl; len(first.lead) > 0 {
-		p.out.WriteString(strings.Repeat("\n", max(0, first.lead[0].nl-1)))
-	} else if n > 1 {
-		p.out.WriteString(strings.Repeat("\n", n-1))
-	}
-	p.nl(ind)
+	p.nl(ind) // (no blank lines behind the $$, as there are none before the closing one)
 	p.block(b, ind, true)
 	if last := &toks[len(toks)-1]; len(last.lead) > 0 {
 		p.keep = true
@@ -356,7 +348,7 @@ func (p bodyPrinter) lineBreak(i int, ind, lead string, action config.BlankLineA
 	switch action {
 	case config.BlankLineAdd:
 		p.blank(1)
-	case config.BlankLineRemove:
+	case config.BlankLineRemove, config.BlankLineRemoveInside:
 		p.blanks = 0
 	default:
 		p.blank(n - 1)
@@ -398,19 +390,32 @@ func (p bodyPrinter) block(b *block, ind string, outer bool) {
 	next := b.end
 	if b.exc >= 0 {
 		p.lineBreak(b.exc, ind, in, p.pl.BeginBody.BlankLineAfter)
+		before, after := removeOnly(p.pl.BeginBody.BlankLineBefore), removeOnly(p.pl.BeginBody.BlankLineAfter)
 		p.emit(b.exc)
 		// (the handlers stand a level below EXCEPTION, their statements a level below WHEN)
-		for _, br := range b.on {
-			p.lineBreak(br.from, ind+p.unit, ind+p.unit, "")
+		for k, br := range b.on {
+			action := config.BlankLineAction("")
+			if k == 0 {
+				action = before
+			}
+			p.lineBreak(br.from, ind+p.unit, ind+p.unit, action)
 			p.header(br, ind+p.unit)
-			p.stmts(br.body, ind+p.unit+p.unit, "")
+			p.stmts(br.body, ind+p.unit+p.unit, before)
 		}
 		in = ind + p.unit + p.unit
-		p.lineBreak(next, ind, in, "")
+		p.lineBreak(next, ind, in, after)
 	} else {
 		p.lineBreak(next, ind, in, p.pl.BeginBody.BlankLineAfter)
 	}
 	p.closing(b.end, b.to, outer)
+}
+
+// removeOnly is action where a blank line may be removed by it but not added.
+func removeOnly(action config.BlankLineAction) config.BlankLineAction {
+	if action == config.BlankLineRemove {
+		return action
+	}
+	return ""
 }
 
 // closing writes END [label] [;]
@@ -479,6 +484,9 @@ func (p bodyPrinter) stmts(list []stmt, ind string, first config.BlankLineAction
 			action = cf.If.BlankLineBefore
 		case sLoop:
 			action = cf.Loop.BlankLineBefore
+		}
+		if action == config.BlankLineRemoveInside {
+			action = ""
 		}
 		if k == 0 && first != "" && first != config.BlankLinePreserve {
 			action = first

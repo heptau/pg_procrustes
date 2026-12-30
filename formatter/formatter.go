@@ -645,7 +645,13 @@ func resolveOnConflictCols(tokens []rawToken, pos *astPositions) {
 // asciiword, int, float: names of the text search parser, no data types (int must not become integer).
 func resolveTokenTypes(tokens []rawToken, pos *astPositions) {
 	for i := 0; i+1 < len(tokens); i++ {
-		if !strings.EqualFold(tokens[i].text, "mapping") || !strings.EqualFold(tokens[i+1].text, "for") {
+		if !strings.EqualFold(tokens[i].text, "mapping") {
+			continue
+		}
+		if i+3 < len(tokens) && strings.EqualFold(tokens[i+1].text, "if") { // DROP MAPPING IF EXISTS FOR
+			i += 2
+		}
+		if !strings.EqualFold(tokens[i+1].text, "for") {
 			continue
 		}
 		for i += 2; i < len(tokens) && tokens[i].text != ";" && !strings.EqualFold(tokens[i].text, "with"); i++ {
@@ -1039,6 +1045,9 @@ func asciiLower(s string) string {
 // applyCaseEx is like applyCase but skips transformation when s (case-insensitively)
 // matches one of the exceptions, returning s unchanged in that case.
 func applyCaseEx(s string, rule config.CaseRule, exceptions []string) string {
+	if strings.ContainsRune(s, '\'') {
+		return s // (a string constant, whatever the token was taken for: OPTIONS ("user" 'Bob'))
+	}
 	lower := strings.ToLower(s)
 	for _, ex := range exceptions {
 		if strings.ToLower(ex) == lower {
@@ -2257,11 +2266,11 @@ func formatParsedVars(sql string, cfg *config.Config, parsed *pg_query.ParseResu
 			class = classColumn
 		default:
 			class = classify(tok.kind, tokenText)
-			// "trigger" is a pseudo-type only after RETURNS/::/etc.; after these
-			// DDL words it is the TRIGGER keyword (CREATE TRIGGER, DROP TRIGGER, ...).
 			if class == classDataType && lower == "text" && i+1 < len(tokens) && strings.EqualFold(tokens[i+1].text, "search") {
 				class = classKeyword // (ALTER TEXT SEARCH CONFIGURATION)
 			}
+			// "trigger" is a pseudo-type only after RETURNS/::/etc.; after these
+			// DDL words it is the TRIGGER keyword (CREATE TRIGGER, DROP TRIGGER, ...).
 			if class == classDataType && lower == "trigger" && isTriggerKeywordContext(prevTokenText) {
 				class = classKeyword
 			}
@@ -2599,7 +2608,28 @@ func collectBodyPositions(sql string, tokens []rawToken) *astPositions {
 			chunk = "select " + chunk[len("perform"):] // PERFORM q reads as SELECT q (same length)
 		}
 		if _, err := pg_query.Parse(chunk); err != nil {
-			continue
+			// SELECT … FROM t WHERE … INTO x: PL/pgSQL takes the target at the end as well, SQL does not
+			into, d := -1, 0
+			for k := first; k < last; k++ {
+				switch lw(k) {
+				case "(", "[":
+					d++
+				case ")", "]":
+					d--
+				case "into":
+					if d == 0 {
+						into = tokens[k].start - off
+					}
+				}
+			}
+			if into <= 0 || lw(first) == "insert" || lw(first) == "merge" {
+				continue
+			}
+			end = off + into
+			chunk = chunk[:into]
+			if _, err := pg_query.Parse(chunk); err != nil {
+				continue
+			}
 		}
 		pos.mergeShifted(collectASTPositions(chunk, nil), off)
 		covered = append(covered, [2]int{off, end})
@@ -5628,14 +5658,18 @@ func resolveFunctionAliases(tokens []rawToken, pos *astPositions) {
 // isInsertTargetAs reports whether the AS at tokens[i] follows the table of INSERT INTO name:
 // unlike UPDATE / DELETE / MERGE, INSERT INTO t AS alias needs its AS.
 func isInsertTargetAs(tokens []rawToken, i int) bool {
-	j := i - 1
-	if j < 0 {
-		return false
+	prev := func(j int) int { // the token of code before j
+		for j--; j >= 0 && isCommentText(tokens[j].text); j-- {
+		}
+		return j
 	}
-	for j >= 2 && tokens[j-1].text == "." { // schema.table
-		j -= 2
+	word := func(j int, w string) bool { return j >= 0 && strings.EqualFold(tokens[j].text, w) }
+	j := prev(i)
+	for d := prev(j); word(d, "."); d = prev(j) { // schema.table
+		j = prev(d)
 	}
-	return j >= 2 && strings.EqualFold(tokens[j-1].text, "into") && strings.EqualFold(tokens[j-2].text, "insert")
+	into := prev(j)
+	return word(into, "into") && word(prev(into), "insert")
 }
 
 // canOmitAs reports whether the alias token can follow an expression without AS.

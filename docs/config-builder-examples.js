@@ -844,16 +844,19 @@ window.CB_EXAMPLES = {
  },
  "layout.content.join_on_position": {
   "": {
-   "t": "select\n  1\nfrom\n  a\njoin b\n  on b.id = a.id\n  and b.ok;\n\nselect\n  1\nfrom\n  a\njoin c on c.id = a.id\n  and c.ok;"
+   "t": "select\n  1\nfrom\n  a\njoin b\n  on b.id = a.id\n  and b.ok;\n\nselect\n  1\nfrom\n  a\njoin customers c on c.id = a.customer_id\n  and c.ok;"
+  },
+  "auto": {
+   "t": "select\n  1\nfrom\n  a\njoin b on b.id = a.id\n  and b.ok;\n\nselect\n  1\nfrom\n  a\njoin customers c\n  on c.id = a.customer_id\n  and c.ok;"
   },
   "inline": {
-   "t": "select\n  1\nfrom\n  a\njoin b on b.id = a.id\n  and b.ok;\n\nselect\n  1\nfrom\n  a\njoin c on c.id = a.id\n  and c.ok;"
+   "t": "select\n  1\nfrom\n  a\njoin b on b.id = a.id\n  and b.ok;\n\nselect\n  1\nfrom\n  a\njoin customers c on c.id = a.customer_id\n  and c.ok;"
   },
   "newline": {
-   "t": "select\n  1\nfrom\n  a\njoin b\n  on b.id = a.id\n  and b.ok;\n\nselect\n  1\nfrom\n  a\njoin c\n  on c.id = a.id\n  and c.ok;"
+   "t": "select\n  1\nfrom\n  a\njoin b\n  on b.id = a.id\n  and b.ok;\n\nselect\n  1\nfrom\n  a\njoin customers c\n  on c.id = a.customer_id\n  and c.ok;"
   },
   "preserve": {
-   "t": "select\n  1\nfrom\n  a\njoin b\n  on b.id = a.id\n  and b.ok;\n\nselect\n  1\nfrom\n  a\njoin c on c.id = a.id\n  and c.ok;"
+   "t": "select\n  1\nfrom\n  a\njoin b\n  on b.id = a.id\n  and b.ok;\n\nselect\n  1\nfrom\n  a\njoin customers c on c.id = a.customer_id\n  and c.ok;"
   }
  },
  "layout.content.logical_operator_position": {
@@ -1638,6 +1641,9 @@ window.CB_EXAMPLES = {
    "t": "select *\nfrom\n(\n  select id\n  from users\n  where active\n) s\nwhere id in\n(\n  select user_id\n  from orders\n);"
   },
   "preserve": {
+   "t": "select *\nfrom (\n  select id\n  from users\n  where active\n) s\nwhere id in (\n  select user_id\n  from orders\n);"
+  },
+  "same_line": {
    "t": "select *\nfrom (\n  select id\n  from users\n  where active\n) s\nwhere id in (\n  select user_id\n  from orders\n);"
   }
  },

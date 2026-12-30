@@ -1,6 +1,9 @@
 package layout_test
 
 import (
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -878,7 +881,15 @@ func TestKeywordOfSeveralWordsIsJoined(t *testing.T) {
 
 // A VALUES row broken over lines: its other lines stand one level deeper than the row.
 func TestValuesRowContinuationIndented(t *testing.T) {
-	c, err := config.Load("../../templates/ai.yaml")
+	dir, err := filepath.Abs("../../templates/ai.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(t.TempDir(), "c.yaml")
+	if err := os.WriteFile(file, []byte("template: "+strconv.Quote(dir)+"\nlayout:\n  engine: classic\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := config.Load(file)
 	if err != nil {
 		t.Fatal(err)
 	}

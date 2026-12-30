@@ -111,10 +111,14 @@ type Assignment map[string]any
 
 // Nested turns the assignment into a config document. Besides the options it fixes the two
 // settings the sweep needs: the types keep their form (it would change the parse tree) and a
-// statement with a syntax error is copied as it is.
+// statement with a syntax error is copied as it is. A value the layout engine does not have is left out.
 func (a Assignment) Nested() map[string]any {
 	d := map[string]any{"data_types": map[string]any{"form": "preserve"}, "syntax_errors": "skip", "output_check": "fail"}
+	engine := config.LayoutEngine(fmt.Sprint(a["layout.engine"]))
 	for k, v := range a {
+		if config.CheckEngineValue(engine, k, fmt.Sprint(v)) != nil {
+			continue
+		}
 		parts := strings.Split(k, ".")
 		m := d
 		for _, p := range parts[:len(parts)-1] {
@@ -158,7 +162,11 @@ func (s *Space) OneFactor() []Assignment {
 	var out []Assignment
 	for _, k := range s.Keys {
 		for _, v := range s.Values[k] {
-			out = append(out, Assignment{k: v})
+			a := Assignment{k: v}
+			if config.CheckEngineValue(config.EngineClassic, k, fmt.Sprint(v)) != nil {
+				a["layout.engine"] = string(config.EngineCanonical)
+			}
+			out = append(out, a)
 		}
 	}
 	return out

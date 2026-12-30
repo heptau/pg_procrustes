@@ -469,6 +469,8 @@ func (p *printer) content(c clause, items [][2]int, hang string, logic bool) {
 	}
 	if first != config.FirstItemInline {
 		p.nl(hang)
+	} else if c.kind == kWith && hang == p.base+p.unit {
+		hang = p.base // (WITH a AS (…), ⏎ b AS (…): the names of the CTEs start their lines)
 	}
 	p.base = hang // (also for the first item on the line of the keyword)
 	if !logic {
@@ -544,8 +546,19 @@ func (p *printer) join(c clause, hang string) {
 	mode, _, first := p.contentRule(kJoin)
 	fits := p.fits(c.kw, c.to, 0)
 	conds := p.splitLogic(on+1, c.to)
-	p.exprTail(c.kw, on, 3)
-	if p.cfg.Content.JoinOnPosition == config.JoinOnNewline && (mode == config.BreakAlways || mode == config.BreakAuto && !fits) {
+	pos := p.cfg.Content.JoinOnPosition
+	if pos == config.JoinOnInline {
+		p.exprTail(c.kw, on, 3)
+	} else {
+		p.expr(c.kw, on)
+	}
+	switch {
+	case pos == config.JoinOnInline:
+	case pos == config.JoinOnNewline:
+		if mode == config.BreakAlways || mode == config.BreakAuto && !fits {
+			p.nl(hang)
+		}
+	case mode != config.BreakNever && !p.fits(on, c.to, 0): // (measured where the table ends)
 		p.nl(hang)
 	}
 	p.emit(on)

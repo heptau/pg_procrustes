@@ -359,6 +359,15 @@ func (p *printer) definitions(from, open, to int, ind string, mode config.BreakM
 	if align == config.ColumnAlignTypes || align == config.ColumnAlignAll {
 		p.alignColumns(p.splitCommas(open+1, end), align)
 	}
+	for _, it := range p.splitCommas(open+1, end) {
+		// a long table constraint is broken into its parts, as in ALTER TABLE … ADD
+		w, one := p.flat(it[0], it[1])
+		if one && p.indCols(ind+p.unit)+w+1 > p.limit {
+			for _, i := range p.constraintParts(it[0], it[1]) {
+				p.breaks[i] = ind + p.unit + p.unit
+			}
+		}
+	}
 	p.parenList(open, end, ind)
 	p.expr(end+1, to)
 }
@@ -472,11 +481,11 @@ func (p *printer) alter(from, to int, ind string) bool {
 	return true
 }
 
-// constraintParts returns where the parts of ADD [CONSTRAINT name] PRIMARY KEY | FOREIGN KEY | … begin.
+// constraintParts returns where the parts of [ADD] [CONSTRAINT name] PRIMARY KEY | FOREIGN KEY | … begin.
 func (p *printer) constraintParts(from, to int) []int {
-	i := from + 1
-	if p.low(from) != "add" {
-		return nil
+	i := from
+	if p.low(from) == "add" {
+		i++
 	}
 	named := p.low(i) == "constraint"
 	if named {
