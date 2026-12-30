@@ -349,7 +349,7 @@ func (p *printer) contentRule(k kind) (config.BreakMode, config.AlignMode, confi
 func (p *printer) query(from, to int, ind string) {
 	cs := p.clauses(from, to)
 	whole, one := p.flat(from, to)
-	long := !one || p.indCols(ind)+whole+p.semicolon(to) > p.limit
+	long := !one || p.indCols(ind)+whole+p.semicolon(to) > p.limit || p.breaksItems(cs)
 	broken := func(k kind) bool {
 		m, _ := p.clauseRule(k)
 		return m == config.BreakAlways || m == config.BreakAuto && long
@@ -407,6 +407,50 @@ func (p *printer) query(from, to int, ind string) {
 		p.clause(c, hang)
 		p.base = ind
 	}
+}
+
+// opensQuery reports whether the query [from, to) takes several lines however short it is.
+func (p *printer) opensQuery(from, to int) bool {
+	mode, _ := p.clauseRule(kFrom)
+	return mode == config.BreakAlways || mode != config.BreakNever && p.breaksItems(p.clauses(from, to))
+}
+
+// breaksItems reports whether an option breaks the items of a clause however short they are
+// (select_list: always): the query takes several lines then, and the clauses get lines of their own.
+func (p *printer) breaksItems(cs []clause) bool {
+	for _, c := range cs {
+		mode, _, first := p.contentRule(c.kind)
+		if mode != config.BreakAlways || c.kw >= c.to {
+			continue
+		}
+		switch c.kind {
+		case kOther, kInto, kLimit, kOffset, kFetch, kLocking, kUpdate, kDelete, kMerge, kConflict, kUnion, kWhen:
+			// (written as they come)
+		case kJoin:
+			for i := c.kw; i < c.to; i++ {
+				if j := p.match[i]; j > i {
+					i = j
+				} else if p.low(i) == "on" && len(p.splitLogic(i+1, c.to)) > 1 {
+					return true
+				}
+			}
+		case kInsert:
+			for i := c.kw; i < c.to; i++ {
+				if p.toks[i].text == "(" {
+					return true
+				}
+			}
+		case kWhere, kHaving, kMergeOn:
+			if first != config.FirstItemInline || len(p.splitLogic(c.kw, c.to)) > 1 {
+				return true
+			}
+		default:
+			if first != config.FirstItemInline || len(p.splitCommas(c.kw, c.to)) > 1 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // river returns the width of the river each clause stands on (clauses.align: right), 0 for the

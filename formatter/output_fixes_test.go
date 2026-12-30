@@ -265,3 +265,22 @@ func TestTableFunctionAlias(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+// Items that are always broken put the clauses on lines of their own, although the statement is short.
+func TestAlwaysBrokenItemsBreakClauses(t *testing.T) {
+	c := wsCfg(t, formatLayout)
+	c.Layout.Content.SelectList.Break = config.BreakAlways
+	c.Layout.Content.WhereConds.Break = config.BreakAlways
+	for in, want := range map[string]string{
+		"select a, b from t where x = 1 and y = 2;":                         "SELECT\n   a,\n   b\nFROM t\nWHERE\n   x = 1\n   AND y = 2;\n",
+		"update t set a = 1 where x = 1;":                                   "UPDATE t\nSET a = 1\nWHERE\n   x = 1;\n",
+		"values (1), (2);":                                                  "VALUES (1), (2);\n",
+		"create view v as select a from t;":                                 "CREATE VIEW v AS\nSELECT\n   a\nFROM t;\n",
+		"do $$ begin return query select a from t; end $$;":                 "   RETURN QUERY\n      SELECT\n         a\n      FROM t;\n",
+		"do $$ begin for r in select a from t loop null; end loop; end $$;": "   FOR r IN\n      SELECT\n         a\n      FROM t\n   LOOP\n",
+	} {
+		if got := formatTwice(t, c, in+"\n"); !strings.Contains(strings.ToLower(got), strings.ToLower(want)) {
+			t.Errorf("wanted\n%s\ngot\n%s", want, got)
+		}
+	}
+}

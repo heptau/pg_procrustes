@@ -594,35 +594,35 @@ window.CB_EXAMPLES = {
  },
  "layout.content.align": {
   "": {
-   "t": "select\n  id,\n  name from\n  t;\n\nselect\n  id,\n  name from\n  u;"
+   "t": "select\n  id,\n  name\nfrom\n  t;\n\nselect\n  id,\n  name\nfrom\n  u;"
   },
   "indent": {
-   "t": "select\n  id,\n  name from\n  t;\n\nselect\n  id,\n  name from\n  u;"
+   "t": "select\n  id,\n  name\nfrom\n  t;\n\nselect\n  id,\n  name\nfrom\n  u;"
   },
   "same": {
-   "t": "select\nid,\nname from\n  t;\n\nselect\nid,\nname from\n  u;"
+   "t": "select\nid,\nname\nfrom\nt;\n\nselect\nid,\nname\nfrom\nu;"
   }
  },
  "layout.content.align_aliases": {
   "": {
-   "t": "select\n  id,\n  long_column_name as x,\n  count(*) as c from\n  t;\n\nselect\n  id,\n  long_column_name as x,\n  count(*) as c from\n  u;"
+   "t": "select\n  id,\n  long_column_name as x,\n  count(*) as c\nfrom\n  t;\n\nselect\n  id,\n  long_column_name as x,\n  count(*) as c\nfrom\n  u;"
   },
   "align": {
-   "t": "select\n  id,\n  long_column_name as x,\n  count(*)         as c from\n  t;\n\nselect\n  id,\n  long_column_name as x,\n  count(*)         as c from\n  u;"
+   "t": "select\n  id,\n  long_column_name as x,\n  count(*)         as c\nfrom\n  t;\n\nselect\n  id,\n  long_column_name as x,\n  count(*)         as c\nfrom\n  u;"
   },
   "none": {
-   "t": "select\n  id,\n  long_column_name as x,\n  count(*) as c from\n  t;\n\nselect\n  id,\n  long_column_name as x,\n  count(*) as c from\n  u;"
+   "t": "select\n  id,\n  long_column_name as x,\n  count(*) as c\nfrom\n  t;\n\nselect\n  id,\n  long_column_name as x,\n  count(*) as c\nfrom\n  u;"
   }
  },
  "layout.content.align_set": {
   "": {
-   "t": "update t set\n  a = 1,\n  long_name = 2;\n\nupdate u set\n  a = 1,\n  long_name = 2;"
+   "t": "update t\nset\n  a = 1,\n  long_name = 2;\n\nupdate u\nset\n  a = 1,\n  long_name = 2;"
   },
   "align": {
-   "t": "update t set\n  a         = 1,\n  long_name = 2;\n\nupdate u set\n  a         = 1,\n  long_name = 2;"
+   "t": "update t\nset\n  a         = 1,\n  long_name = 2;\n\nupdate u\nset\n  a         = 1,\n  long_name = 2;"
   },
   "none": {
-   "t": "update t set\n  a = 1,\n  long_name = 2;\n\nupdate u set\n  a = 1,\n  long_name = 2;"
+   "t": "update t\nset\n  a = 1,\n  long_name = 2;\n\nupdate u\nset\n  a = 1,\n  long_name = 2;"
   }
  },
  "layout.content.break": {
@@ -630,7 +630,7 @@ window.CB_EXAMPLES = {
    "t": "select id, name, email from users;\n\nselect id, name, email from users;"
   },
   "always": {
-   "t": "select\n  id,\n  name,\n  email from\n  users;\n\nselect\n  id,\n  name,\n  email from\n  users;"
+   "t": "select\n  id,\n  name,\n  email\nfrom\n  users;\n\nselect\n  id,\n  name,\n  email\nfrom\n  users;"
   },
   "auto": {
    "t": "select id, name, email from users;\n\nselect id, name, email from users;"
@@ -641,24 +641,24 @@ window.CB_EXAMPLES = {
  },
  "layout.content.comma_position": {
   "": {
-   "t": "select\n  a,\n  b,\n  c from\n  t;\n\nselect\n  x,\n  y,\n  z from\n  u;"
+   "t": "select\n  a,\n  b,\n  c\nfrom\n  t;\n\nselect\n  x,\n  y,\n  z\nfrom\n  u;"
   },
   "end": {
-   "t": "select\n  a,\n  b,\n  c from\n  t;\n\nselect\n  x,\n  y,\n  z from\n  u;"
+   "t": "select\n  a,\n  b,\n  c\nfrom\n  t;\n\nselect\n  x,\n  y,\n  z\nfrom\n  u;"
   },
   "start": {
-   "t": "select\n  a\n, b\n, c from\n  t;\n\nselect\n  x\n, y\n, z from\n  u;"
+   "t": "select\n  a\n, b\n, c\nfrom\n  t;\n\nselect\n  x\n, y\n, z\nfrom\n  u;"
   }
  },
  "layout.content.first_item": {
   "": {
-   "t": "select\n  id,\n  name,\n  email from\n  users where\n  active = true\n  and role = 'admin';"
+   "t": "select\n  id,\n  name,\n  email\nfrom\n  users\nwhere\n  active = true\n  and role = 'admin';"
   },
   "break": {
-   "t": "select\n  id,\n  name,\n  email from\n  users where\n  active = true\n  and role = 'admin';"
+   "t": "select\n  id,\n  name,\n  email\nfrom\n  users\nwhere\n  active = true\n  and role = 'admin';"
   },
   "inline": {
-   "t": "select id,\n  name,\n  email from users where active = true\n  and role = 'admin';"
+   "t": "select id,\n  name,\n  email\nfrom users\nwhere active = true\n  and role = 'admin';"
   }
  },
  "layout.content.group_list.break": {
@@ -666,7 +666,7 @@ window.CB_EXAMPLES = {
    "t": "select 1 from t group by department, year, quarter;\n\nselect 1 from t group by department, year, quarter;"
   },
   "always": {
-   "t": "select 1 from t group by\n  department,\n  year,\n  quarter;\n\nselect 1 from t group by\n  department,\n  year,\n  quarter;"
+   "t": "select 1\nfrom t\ngroup by\n  department,\n  year,\n  quarter;\n\nselect 1\nfrom t\ngroup by\n  department,\n  year,\n  quarter;"
   },
   "auto": {
    "t": "select 1 from t group by department, year, quarter;\n\nselect 1 from t group by department, year, quarter;"
@@ -677,13 +677,13 @@ window.CB_EXAMPLES = {
  },
  "layout.content.group_list.first_item": {
   "": {
-   "t": "select 1 from t group by\n  department,\n  year,\n  quarter;"
+   "t": "select 1\nfrom t\ngroup by\n  department,\n  year,\n  quarter;"
   },
   "break": {
-   "t": "select 1 from t group by\n  department,\n  year,\n  quarter;"
+   "t": "select 1\nfrom t\ngroup by\n  department,\n  year,\n  quarter;"
   },
   "inline": {
-   "t": "select 1 from t group by department,\n  year,\n  quarter;"
+   "t": "select 1\nfrom t\ngroup by department,\n  year,\n  quarter;"
   }
  },
  "layout.content.having_conds.break": {
@@ -691,7 +691,7 @@ window.CB_EXAMPLES = {
    "t": "select dept from t group by dept having count(*) \u003e 5 and avg(salary) \u003e 50000;\n\nselect dept from t group by dept having count(*) \u003e 5 and avg(salary) \u003e 50000;"
   },
   "always": {
-   "t": "select dept from t group by dept having\n  count(*) \u003e 5\n  and avg(salary) \u003e 50000;\n\nselect dept from t group by dept having\n  count(*) \u003e 5\n  and avg(salary) \u003e 50000;"
+   "t": "select dept\nfrom t\ngroup by dept\nhaving\n  count(*) \u003e 5\n  and avg(salary) \u003e 50000;\n\nselect dept\nfrom t\ngroup by dept\nhaving\n  count(*) \u003e 5\n  and avg(salary) \u003e 50000;"
   },
   "auto": {
    "t": "select dept from t group by dept having count(*) \u003e 5 and avg(salary) \u003e 50000;\n\nselect dept from t group by dept having count(*) \u003e 5 and avg(salary) \u003e 50000;"
@@ -702,13 +702,13 @@ window.CB_EXAMPLES = {
  },
  "layout.content.having_conds.first_item": {
   "": {
-   "t": "select dept from t group by dept having\n  count(*) \u003e 5\n  and avg(salary) \u003e 50000;"
+   "t": "select dept\nfrom t\ngroup by dept\nhaving\n  count(*) \u003e 5\n  and avg(salary) \u003e 50000;"
   },
   "break": {
-   "t": "select dept from t group by dept having\n  count(*) \u003e 5\n  and avg(salary) \u003e 50000;"
+   "t": "select dept\nfrom t\ngroup by dept\nhaving\n  count(*) \u003e 5\n  and avg(salary) \u003e 50000;"
   },
   "inline": {
-   "t": "select dept from t group by dept having count(*) \u003e 5\n  and avg(salary) \u003e 50000;"
+   "t": "select dept\nfrom t\ngroup by dept\nhaving count(*) \u003e 5\n  and avg(salary) \u003e 50000;"
   }
  },
  "layout.content.insert_columns.break": {
@@ -716,7 +716,7 @@ window.CB_EXAMPLES = {
    "t": "insert into users (id, name, email) values (1, 'a', 'b');\n\ninsert into users (id, name, email) values (1, 'a', 'b');"
   },
   "always": {
-   "t": "insert into users (\n  id,\n  name,\n  email\n) values (1, 'a', 'b');\n\ninsert into users (\n  id,\n  name,\n  email\n) values (1, 'a', 'b');"
+   "t": "insert into users (\n  id,\n  name,\n  email\n)\nvalues (1, 'a', 'b');\n\ninsert into users (\n  id,\n  name,\n  email\n)\nvalues (1, 'a', 'b');"
   },
   "auto": {
    "t": "insert into users (id, name, email) values (1, 'a', 'b');\n\ninsert into users (id, name, email) values (1, 'a', 'b');"
@@ -727,13 +727,13 @@ window.CB_EXAMPLES = {
  },
  "layout.content.insert_columns.first_item": {
   "": {
-   "t": "insert into users (\n  id,\n  name,\n  email\n) values (1, 'a', 'b');"
+   "t": "insert into users (\n  id,\n  name,\n  email\n)\nvalues (1, 'a', 'b');"
   },
   "break": {
-   "t": "insert into users (\n  id,\n  name,\n  email\n) values (1, 'a', 'b');"
+   "t": "insert into users (\n  id,\n  name,\n  email\n)\nvalues (1, 'a', 'b');"
   },
   "inline": {
-   "t": "insert into users (id,\n  name,\n  email) values (1, 'a', 'b');"
+   "t": "insert into users (id,\n  name,\n  email)\nvalues (1, 'a', 'b');"
   }
  },
  "layout.content.join_on.break": {
@@ -741,7 +741,7 @@ window.CB_EXAMPLES = {
    "t": "select 1 from users u join orders o on o.user_id = u.id and o.status = 'active';\n\nselect 1 from users u join orders o on o.user_id = u.id and o.status = 'active';"
   },
   "always": {
-   "t": "select 1 from users u join orders o on o.user_id = u.id\n  and o.status = 'active';\n\nselect 1 from users u join orders o on o.user_id = u.id\n  and o.status = 'active';"
+   "t": "select 1\nfrom users u\njoin orders o on o.user_id = u.id\n  and o.status = 'active';\n\nselect 1\nfrom users u\njoin orders o on o.user_id = u.id\n  and o.status = 'active';"
   },
   "auto": {
    "t": "select 1 from users u join orders o on o.user_id = u.id and o.status = 'active';\n\nselect 1 from users u join orders o on o.user_id = u.id and o.status = 'active';"
@@ -766,13 +766,13 @@ window.CB_EXAMPLES = {
  },
  "layout.content.logical_operator_position": {
   "": {
-   "t": "select\n  1 from\n  t where\n  a = 1\n  and b = 2\n  or c = 3;\n\nselect\n  1 from\n  t where\n  x = 1\n  and y = 2;"
+   "t": "select\n  1\nfrom\n  t\nwhere\n  a = 1\n  and b = 2\n  or c = 3;\n\nselect\n  1\nfrom\n  t\nwhere\n  x = 1\n  and y = 2;"
   },
   "end": {
-   "t": "select\n  1 from\n  t where\n  a = 1 and\n  b = 2 or\n  c = 3;\n\nselect\n  1 from\n  t where\n  x = 1 and\n  y = 2;"
+   "t": "select\n  1\nfrom\n  t\nwhere\n  a = 1 and\n  b = 2 or\n  c = 3;\n\nselect\n  1\nfrom\n  t\nwhere\n  x = 1 and\n  y = 2;"
   },
   "start": {
-   "t": "select\n  1 from\n  t where\n  a = 1\n  and b = 2\n  or c = 3;\n\nselect\n  1 from\n  t where\n  x = 1\n  and y = 2;"
+   "t": "select\n  1\nfrom\n  t\nwhere\n  a = 1\n  and b = 2\n  or c = 3;\n\nselect\n  1\nfrom\n  t\nwhere\n  x = 1\n  and y = 2;"
   }
  },
  "layout.content.merge_on.break": {
@@ -780,7 +780,7 @@ window.CB_EXAMPLES = {
    "t": "merge into t using s\non tgt.id = src.id and tgt.active when matched then delete;\n\nmerge into t using s\non tgt.id = src.id and tgt.active when matched then delete;"
   },
   "always": {
-   "t": "merge into t using s\non\n  tgt.id = src.id\n  and tgt.active when matched then delete;\n\nmerge into t using s\non\n  tgt.id = src.id\n  and tgt.active when matched then delete;"
+   "t": "merge into t\nusing s\non\n  tgt.id = src.id\n  and tgt.active\nwhen matched then delete;\n\nmerge into t\nusing s\non\n  tgt.id = src.id\n  and tgt.active\nwhen matched then delete;"
   },
   "auto": {
    "t": "merge into t using s\non tgt.id = src.id and tgt.active when matched then delete;\n\nmerge into t using s\non tgt.id = src.id and tgt.active when matched then delete;"
@@ -791,13 +791,13 @@ window.CB_EXAMPLES = {
  },
  "layout.content.merge_on.first_item": {
   "": {
-   "t": "merge into t using s\non\n  tgt.id = src.id\n  and tgt.active when matched then delete;"
+   "t": "merge into t\nusing s\non\n  tgt.id = src.id\n  and tgt.active\nwhen matched then delete;"
   },
   "break": {
-   "t": "merge into t using s\non\n  tgt.id = src.id\n  and tgt.active when matched then delete;"
+   "t": "merge into t\nusing s\non\n  tgt.id = src.id\n  and tgt.active\nwhen matched then delete;"
   },
   "inline": {
-   "t": "merge into t using s\non tgt.id = src.id\n  and tgt.active when matched then delete;"
+   "t": "merge into t\nusing s\non tgt.id = src.id\n  and tgt.active\nwhen matched then delete;"
   }
  },
  "layout.content.order_list.break": {
@@ -805,7 +805,7 @@ window.CB_EXAMPLES = {
    "t": "select 1 from t order by name asc, created_at desc;\n\nselect 1 from t order by name asc, created_at desc;"
   },
   "always": {
-   "t": "select 1 from t order by\n  name asc,\n  created_at desc;\n\nselect 1 from t order by\n  name asc,\n  created_at desc;"
+   "t": "select 1\nfrom t\norder by\n  name asc,\n  created_at desc;\n\nselect 1\nfrom t\norder by\n  name asc,\n  created_at desc;"
   },
   "auto": {
    "t": "select 1 from t order by name asc, created_at desc;\n\nselect 1 from t order by name asc, created_at desc;"
@@ -816,13 +816,13 @@ window.CB_EXAMPLES = {
  },
  "layout.content.order_list.first_item": {
   "": {
-   "t": "select 1 from t order by\n  name asc,\n  created_at desc;"
+   "t": "select 1\nfrom t\norder by\n  name asc,\n  created_at desc;"
   },
   "break": {
-   "t": "select 1 from t order by\n  name asc,\n  created_at desc;"
+   "t": "select 1\nfrom t\norder by\n  name asc,\n  created_at desc;"
   },
   "inline": {
-   "t": "select 1 from t order by name asc,\n  created_at desc;"
+   "t": "select 1\nfrom t\norder by name asc,\n  created_at desc;"
   }
  },
  "layout.content.returning_list.break": {
@@ -830,7 +830,7 @@ window.CB_EXAMPLES = {
    "t": "insert into t (a) values (1) returning id, name, created_at;\n\ninsert into t (a) values (1) returning id, name, created_at;"
   },
   "always": {
-   "t": "insert into t (a) values (1) returning\n  id,\n  name,\n  created_at;\n\ninsert into t (a) values (1) returning\n  id,\n  name,\n  created_at;"
+   "t": "insert into t (a)\nvalues (1)\nreturning\n  id,\n  name,\n  created_at;\n\ninsert into t (a)\nvalues (1)\nreturning\n  id,\n  name,\n  created_at;"
   },
   "auto": {
    "t": "insert into t (a) values (1) returning id, name, created_at;\n\ninsert into t (a) values (1) returning id, name, created_at;"
@@ -841,13 +841,13 @@ window.CB_EXAMPLES = {
  },
  "layout.content.returning_list.first_item": {
   "": {
-   "t": "insert into t (a) values (1) returning\n  id,\n  name,\n  created_at;"
+   "t": "insert into t (a)\nvalues (1)\nreturning\n  id,\n  name,\n  created_at;"
   },
   "break": {
-   "t": "insert into t (a) values (1) returning\n  id,\n  name,\n  created_at;"
+   "t": "insert into t (a)\nvalues (1)\nreturning\n  id,\n  name,\n  created_at;"
   },
   "inline": {
-   "t": "insert into t (a) values (1) returning id,\n  name,\n  created_at;"
+   "t": "insert into t (a)\nvalues (1)\nreturning id,\n  name,\n  created_at;"
   }
  },
  "layout.content.select_list.break": {
@@ -855,7 +855,7 @@ window.CB_EXAMPLES = {
    "t": "select id, name, email from users;\n\nselect id, name, email from users;"
   },
   "always": {
-   "t": "select\n  id,\n  name,\n  email from users;\n\nselect\n  id,\n  name,\n  email from users;"
+   "t": "select\n  id,\n  name,\n  email\nfrom users;\n\nselect\n  id,\n  name,\n  email\nfrom users;"
   },
   "auto": {
    "t": "select id, name, email from users;\n\nselect id, name, email from users;"
@@ -866,13 +866,13 @@ window.CB_EXAMPLES = {
  },
  "layout.content.select_list.first_item": {
   "": {
-   "t": "select\n  id,\n  name,\n  email from users;"
+   "t": "select\n  id,\n  name,\n  email\nfrom users;"
   },
   "break": {
-   "t": "select\n  id,\n  name,\n  email from users;"
+   "t": "select\n  id,\n  name,\n  email\nfrom users;"
   },
   "inline": {
-   "t": "select id,\n  name,\n  email from users;"
+   "t": "select id,\n  name,\n  email\nfrom users;"
   }
  },
  "layout.content.set_list.break": {
@@ -880,7 +880,7 @@ window.CB_EXAMPLES = {
    "t": "update users set name = 'Bob', email = 'bob@example.com' where id = 1;\n\nupdate users set name = 'Bob', email = 'bob@example.com' where id = 1;"
   },
   "always": {
-   "t": "update users set\n  name = 'Bob',\n  email = 'bob@example.com' where id = 1;\n\nupdate users set\n  name = 'Bob',\n  email = 'bob@example.com' where id = 1;"
+   "t": "update users\nset\n  name = 'Bob',\n  email = 'bob@example.com'\nwhere id = 1;\n\nupdate users\nset\n  name = 'Bob',\n  email = 'bob@example.com'\nwhere id = 1;"
   },
   "auto": {
    "t": "update users set name = 'Bob', email = 'bob@example.com' where id = 1;\n\nupdate users set name = 'Bob', email = 'bob@example.com' where id = 1;"
@@ -891,13 +891,13 @@ window.CB_EXAMPLES = {
  },
  "layout.content.set_list.first_item": {
   "": {
-   "t": "update users set\n  name = 'Bob',\n  email = 'bob@example.com' where id = 1;"
+   "t": "update users\nset\n  name = 'Bob',\n  email = 'bob@example.com'\nwhere id = 1;"
   },
   "break": {
-   "t": "update users set\n  name = 'Bob',\n  email = 'bob@example.com' where id = 1;"
+   "t": "update users\nset\n  name = 'Bob',\n  email = 'bob@example.com'\nwhere id = 1;"
   },
   "inline": {
-   "t": "update users set name = 'Bob',\n  email = 'bob@example.com' where id = 1;"
+   "t": "update users\nset name = 'Bob',\n  email = 'bob@example.com'\nwhere id = 1;"
   }
  },
  "layout.content.values_list.break": {
@@ -905,7 +905,7 @@ window.CB_EXAMPLES = {
    "t": "insert into t (a, b) values (1, 'Alice'), (2, 'Bob');\n\ninsert into t (a, b) values (1, 'Alice'), (2, 'Bob');"
   },
   "always": {
-   "t": "insert into t (a, b) values\n  (1, 'Alice'),\n  (2, 'Bob');\n\ninsert into t (a, b) values\n  (1, 'Alice'),\n  (2, 'Bob');"
+   "t": "insert into t (a, b)\nvalues\n  (1, 'Alice'),\n  (2, 'Bob');\n\ninsert into t (a, b)\nvalues\n  (1, 'Alice'),\n  (2, 'Bob');"
   },
   "auto": {
    "t": "insert into t (a, b) values (1, 'Alice'), (2, 'Bob');\n\ninsert into t (a, b) values (1, 'Alice'), (2, 'Bob');"
@@ -916,13 +916,13 @@ window.CB_EXAMPLES = {
  },
  "layout.content.values_list.first_item": {
   "": {
-   "t": "insert into t (a, b) values\n  (1, 'Alice'),\n  (2, 'Bob');"
+   "t": "insert into t (a, b)\nvalues\n  (1, 'Alice'),\n  (2, 'Bob');"
   },
   "break": {
-   "t": "insert into t (a, b) values\n  (1, 'Alice'),\n  (2, 'Bob');"
+   "t": "insert into t (a, b)\nvalues\n  (1, 'Alice'),\n  (2, 'Bob');"
   },
   "inline": {
-   "t": "insert into t (a, b) values (1, 'Alice'),\n  (2, 'Bob');"
+   "t": "insert into t (a, b)\nvalues (1, 'Alice'),\n  (2, 'Bob');"
   }
  },
  "layout.content.when_actions.break": {
@@ -944,7 +944,7 @@ window.CB_EXAMPLES = {
    "t": "select id from users where active = true and role = 'admin';\n\nselect id from users where active = true and role = 'admin';"
   },
   "always": {
-   "t": "select id from users where\n  active = true\n  and role = 'admin';\n\nselect id from users where\n  active = true\n  and role = 'admin';"
+   "t": "select id\nfrom users\nwhere\n  active = true\n  and role = 'admin';\n\nselect id\nfrom users\nwhere\n  active = true\n  and role = 'admin';"
   },
   "auto": {
    "t": "select id from users where active = true and role = 'admin';\n\nselect id from users where active = true and role = 'admin';"
@@ -955,13 +955,13 @@ window.CB_EXAMPLES = {
  },
  "layout.content.where_conds.first_item": {
   "": {
-   "t": "select id from users where\n  active = true\n  and role = 'admin';"
+   "t": "select id\nfrom users\nwhere\n  active = true\n  and role = 'admin';"
   },
   "break": {
-   "t": "select id from users where\n  active = true\n  and role = 'admin';"
+   "t": "select id\nfrom users\nwhere\n  active = true\n  and role = 'admin';"
   },
   "inline": {
-   "t": "select id from users where active = true\n  and role = 'admin';"
+   "t": "select id\nfrom users\nwhere active = true\n  and role = 'admin';"
   }
  },
  "layout.content.window_list.break": {
@@ -983,7 +983,7 @@ window.CB_EXAMPLES = {
    "t": "with active as (select id from users), recent as (select user_id from orders) select * from active;\n\nwith active as (select id from users), recent as (select user_id from orders) select * from active;"
   },
   "always": {
-   "t": "with\n  active as (select id from users),\n  recent as (select user_id from orders) select * from active;\n\nwith\n  active as (select id from users),\n  recent as (select user_id from orders) select * from active;"
+   "t": "with\n  active as (select id from users),\n  recent as (select user_id from orders)\nselect *\nfrom active;\n\nwith\n  active as (select id from users),\n  recent as (select user_id from orders)\nselect *\nfrom active;"
   },
   "auto": {
    "t": "with active as (select id from users), recent as (select user_id from orders) select * from active;\n\nwith active as (select id from users), recent as (select user_id from orders) select * from active;"
@@ -994,13 +994,13 @@ window.CB_EXAMPLES = {
  },
  "layout.content.with_list.first_item": {
   "": {
-   "t": "with\n  active as (select id from users),\n  recent as (select user_id from orders) select * from active;"
+   "t": "with\n  active as (select id from users),\n  recent as (select user_id from orders)\nselect *\nfrom active;"
   },
   "break": {
-   "t": "with\n  active as (select id from users),\n  recent as (select user_id from orders) select * from active;"
+   "t": "with\n  active as (select id from users),\n  recent as (select user_id from orders)\nselect *\nfrom active;"
   },
   "inline": {
-   "t": "with active as (select id from users),\nrecent as (select user_id from orders) select * from active;"
+   "t": "with active as (select id from users),\nrecent as (select user_id from orders)\nselect *\nfrom active;"
   }
  },
  "layout.ddl.alter_table.break": {
@@ -1328,36 +1328,36 @@ window.CB_EXAMPLES = {
  },
  "layout.indent.size": {
   "": {
-   "t": "select\n  id,\n  name from\n  users where\n  active = true;"
+   "t": "select\n  id,\n  name\nfrom\n  users\nwhere\n  active = true;"
   },
   "1": {
-   "t": "select\n id,\n name from\n users where\n active = true;"
+   "t": "select\n id,\n name\nfrom\n users\nwhere\n active = true;"
   },
   "2": {
-   "t": "select\n  id,\n  name from\n  users where\n  active = true;"
+   "t": "select\n  id,\n  name\nfrom\n  users\nwhere\n  active = true;"
   },
   "3": {
-   "t": "select\n   id,\n   name from\n   users where\n   active = true;"
+   "t": "select\n   id,\n   name\nfrom\n   users\nwhere\n   active = true;"
   },
   "4": {
-   "t": "select\n    id,\n    name from\n    users where\n    active = true;"
+   "t": "select\n    id,\n    name\nfrom\n    users\nwhere\n    active = true;"
   },
   "6": {
-   "t": "select\n      id,\n      name from\n      users where\n      active = true;"
+   "t": "select\n      id,\n      name\nfrom\n      users\nwhere\n      active = true;"
   },
   "8": {
-   "t": "select\n        id,\n        name from\n        users where\n        active = true;"
+   "t": "select\n        id,\n        name\nfrom\n        users\nwhere\n        active = true;"
   }
  },
  "layout.indent.type": {
   "": {
-   "t": "select\n  id,\n  name from\n  users where\n  active = true;"
+   "t": "select\n  id,\n  name\nfrom\n  users\nwhere\n  active = true;"
   },
   "spaces": {
-   "t": "select\n  id,\n  name from\n  users where\n  active = true;"
+   "t": "select\n  id,\n  name\nfrom\n  users\nwhere\n  active = true;"
   },
   "tab": {
-   "t": "select\n\tid,\n\tname from\n\tusers where\n\tactive = true;"
+   "t": "select\n\tid,\n\tname\nfrom\n\tusers\nwhere\n\tactive = true;"
   }
  },
  "layout.line_length": {

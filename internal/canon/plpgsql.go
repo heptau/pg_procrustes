@@ -440,7 +440,7 @@ func (p bodyPrinter) header(br branch, ind string) {
 	}
 	key := br.head - 1
 	q := p.loopQuery(br)
-	if p.fits(br.from, br.head, 0) && !(q > 0 && p.breaksClauses()) {
+	if p.fits(br.from, br.head, 0) && !(q > 0 && p.opensQuery(q, br.head-1)) {
 		p.run(br.from, br.head)
 		return
 	}
@@ -596,7 +596,7 @@ func (p bodyPrinter) simple(from, to int, ind string) {
 	}
 	if q := p.hangingQuery(from, end); q > 0 {
 		p.base = ind
-		if p.fits(from, to, 0) && !p.breaksClauses() {
+		if p.fits(from, to, 0) && !p.opensQuery(q, end) {
 			p.run(from, to)
 			return
 		}
@@ -647,11 +647,6 @@ func (p bodyPrinter) phrases(from, end int, ind string) bool {
 		p.looseExpr(s, to)
 	}
 	return true
-}
-
-func (p bodyPrinter) breaksClauses() bool {
-	mode, _ := p.clauseRule(kFrom)
-	return mode == config.BreakAlways
 }
 
 // hangingQuery returns the start of the query in RETURN QUERY query, OPEN c FOR query and a cursor

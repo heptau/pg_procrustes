@@ -334,12 +334,14 @@ func (p *printer) innerQuery(from, to int) int {
 func (p *printer) prefixed(from, q, to int, ind string) {
 	p.expr(from, q)
 	w, one := p.flat(from, to)
-	if mode, _ := p.clauseRule(kFrom); mode == config.BreakAlways || mode != config.BreakNever && !(one && p.indCols(ind)+w+p.semicolon(to) <= p.limit) {
+	end := p.viewOption(q, to)
+	opened := p.opensQuery(q, end)
+	if mode, _ := p.clauseRule(kFrom); opened || mode != config.BreakNever && !(one && p.indCols(ind)+w+p.semicolon(to) <= p.limit) {
 		p.nl(ind)
 	}
-	if end := p.viewOption(q, to); end < to {
+	if end < to {
 		p.query(q, end, ind)
-		if mode, _ := p.clauseRule(kFrom); mode == config.BreakAlways {
+		if opened {
 			p.nl(ind)
 		}
 		p.expr(end, to)

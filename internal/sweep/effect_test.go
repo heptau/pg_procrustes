@@ -36,6 +36,7 @@ func TestEveryLayoutValueHasAnEffect(t *testing.T) {
 	bases := []sweep.Assignment{
 		{"layout.clauses.break": "always", "layout.content.break": "always", "layout.subquery.break": "always"},
 		{"layout.line_length": 60},
+		{"layout.line_length": 100},
 		{"layout.clauses.break": "never", "layout.content.break": "always"},
 	}
 	extra := strings.Split(effectStatements, "\n\n")
@@ -101,7 +102,15 @@ func TestEveryLayoutValueHasAnEffect(t *testing.T) {
 }
 
 // Statements with what the options are about, so that the corpus is searched for the rest only.
-const effectStatements = `with a as (select 1), b as (select 2) select a, b as c, sum(d) over w as e from t join u on t.a = u.a and t.b = u.b and t.cccccccccccccc = u.ccccccccccccccc where a = 1 and b = 2 group by a, b having c > 1 and d > 2 window w as (partition by a), w2 as (order by b) order by a, b limit 1 offset 2
+const effectStatements = `select a from t join u on a = b group by a order by a
+
+select a from t window w as (order by a) limit 1 offset 2
+
+update t set a = 1 returning a
+
+with a as (select 1) merge into t using a on b = c when matched then delete;
+
+with a as (select 1), b as (select 2) select a, b as c, sum(d) over w as e from t join u on t.a = u.a and t.b = u.b and t.cccccccccccccc = u.ccccccccccccccc where a = 1 and b = 2 group by a, b having c > 1 and d > 2 window w as (partition by a), w2 as (order by b) order by a, b limit 1 offset 2
 
 insert into t (a, b) values (1, 2), (3, 4) on conflict (a) do update set a = 1, bb = 2 where t.b = 1 returning a, b
 
