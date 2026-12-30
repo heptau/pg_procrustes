@@ -11,7 +11,7 @@ BEGIN
          AND (p_schema IS NULL OR c.table_schema = p_schema)
       ORDER BY c.table_schema, c.table_name
    LOOP
-      v_sql := FORMAT('ALTER TABLE %I.%I RENAME COLUMN %I TO %I', r.table_schema, r.table_name, 'old', 'new');
+      v_sql := format('ALTER TABLE %I.%I RENAME COLUMN %I TO %I', r.table_schema, r.table_name, 'old', 'new');
       IF NOT p_dry_run THEN
          EXECUTE v_sql;
       END IF;

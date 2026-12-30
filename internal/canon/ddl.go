@@ -1,6 +1,8 @@
 package canon
 
 import (
+	"strings"
+
 	"github.com/heptau/pg_procrustes/config"
 )
 
@@ -47,12 +49,37 @@ func (p *printer) statementBody(from, to int, ind string) {
 		p.segments(from, to, ind, p.cfg.DDL.Grant.Break, p.starts(from+1, to, grantPart()))
 		return
 	}
+	if p.operatorClass(from, to, ind) {
+		return
+	}
 	// EXPLAIN …, DECLARE c CURSOR FOR …, PREPARE q AS …, a DO block, …
 	if q := p.innerQuery(from, to); q > 0 {
+		if p.low(from) == "create" && p.low(q-1) != "as" {
+			ind += p.unit // (CREATE RULE … DO UPDATE: the action is no statement of its own)
+		}
 		p.prefixed(from, q, to, ind)
 		return
 	}
-	p.expr(from, to)
+	p.looseExpr(from, to)
+}
+
+// operatorClass writes CREATE OPERATOR CLASS … AS items and ALTER OPERATOR FAMILY … ADD / DROP items that
+// are too long for a line with an item per line.
+func (p *printer) operatorClass(from, to int, ind string) bool {
+	if w := p.low(from + 2); p.low(from+1) != "operator" || w != "class" && w != "family" || p.fits(from, to, 0) {
+		return false
+	}
+	for i := from + 3; i+1 < to; i++ {
+		if w := p.low(i); w != "as" && w != "add" && w != "drop" || p.low(i+1) != "operator" && p.low(i+1) != "function" && p.low(i+1) != "storage" {
+			continue
+		}
+		p.expr(from, i+1)
+		p.nl(ind + p.unit)
+		p.list(p.splitCommas(i+1, to), ind+p.unit, false)
+		p.base = ind
+		return true
+	}
+	return false
 }
 
 // innerQuery returns the start of the query a statement such as EXPLAIN or CREATE VIEW ends in, 0 if
@@ -74,7 +101,7 @@ func (p *printer) innerQuery(from, to int) int {
 		switch p.low(i) {
 		case "select", "with", "insert", "update", "delete", "merge", "values":
 			prev := p.low(i - 1)
-			if prev == "as" || prev == "for" && p.low(from) == "declare" || p.low(from) == "explain" {
+			if prev == "as" || p.low(from) == "create" && (prev == "do" || prev == "also" || prev == "instead") || prev == "for" && p.low(from) == "declare" || p.low(from) == "explain" {
 				if p.low(i) != "with" || p.low(i+1) == "recursive" || p.low(i+2) == "as" || p.low(i+2) == "(" {
 					return i
 				}
@@ -89,7 +116,7 @@ func (p *printer) innerQuery(from, to int) int {
 func (p *printer) prefixed(from, q, to int, ind string) {
 	p.expr(from, q)
 	w, one := p.flat(from, to)
-	if mode, _ := p.clauseRule(kFrom); mode == config.BreakAlways || mode != config.BreakNever && !(one && p.indCols(ind)+w <= p.limit) {
+	if mode, _ := p.clauseRule(kFrom); mode == config.BreakAlways || mode != config.BreakNever && !(one && p.indCols(ind)+w+p.semicolon(to) <= p.limit) {
 		p.nl(ind)
 	}
 	if end := p.viewOption(q, to); end < to {
@@ -143,18 +170,22 @@ func (p *printer) segments(from, to int, ind string, mode config.BreakMode, star
 	for len(starts) > 0 && starts[0] <= from {
 		starts = starts[1:]
 	}
-	if len(starts) == 0 || !should(mode, p.fits(from, to, 1)) {
-		p.expr(from, to)
+	if mode == config.BreakNever {
+		p.oneLine(from, to)
 		return
 	}
-	p.expr(from, starts[0])
+	if len(starts) == 0 || !should(mode, p.fits(from, to, 1)) {
+		p.looseExpr(from, to)
+		return
+	}
+	p.looseExpr(from, starts[0])
 	for k, s := range starts {
 		end := to
 		if k+1 < len(starts) {
 			end = starts[k+1]
 		}
 		p.nl(ind + p.unit)
-		p.expr(s, end)
+		p.looseExpr(s, end)
 	}
 	p.base = ind
 }
@@ -353,7 +384,7 @@ func (p *printer) definitions(from, open, to int, ind string, mode config.BreakM
 	end := p.match[open]
 	if mode == config.BreakNever {
 		p.run(from, end+1)
-		p.expr(end+1, to)
+		p.oneLine(end+1, to)
 		return
 	}
 	if end == open+1 || !should(mode, p.fits(from, to, 1)) {
@@ -368,13 +399,62 @@ func (p *printer) definitions(from, open, to int, ind string, mode config.BreakM
 		// a long table constraint is broken into its parts, as in ALTER TABLE … ADD
 		w, one := p.flat(it[0], it[1])
 		if one && p.indCols(ind+p.unit)+w+1 > p.limit {
-			for _, i := range p.constraintParts(it[0], it[1]) {
+			parts := p.constraintParts(it[0], it[1])
+			for _, i := range parts {
 				p.breaks[i] = ind + p.unit + p.unit
+			}
+			if len(parts) == 0 {
+				p.columnBreaks(it[0], it[1], ind+p.unit)
 			}
 		}
 	}
 	p.parenList(open, end, ind)
 	p.expr(end+1, to)
+}
+
+// columnBreaks plans the line breaks of a column definition that is too long for a line: the constraints
+// that do not fit any more go to the next line, one level deeper.
+func (p *printer) columnBreaks(from, to int, ind string) {
+	parts := p.starts(from+2, to, func(w func(int) string, k int) bool {
+		if w(k-2) == "constraint" {
+			return false
+		}
+		switch w(k) {
+		case "constraint", "generated", "check", "references", "primary", "unique", "match", "default":
+			return w(k-1) != "set" && w(k-1) != "by"
+		case "not":
+			return w(k+1) == "null" || w(k+1) == "deferrable"
+		case "null":
+			return w(k-1) != "not" && w(k-1) != "set" && w(k-1) != "default"
+		case "on":
+			return w(k+1) == "delete" || w(k+1) == "update"
+		case "deferrable":
+			return w(k-1) != "not"
+		}
+		return false
+	})
+	if len(parts) == 0 {
+		return
+	}
+	col, _ := p.flat(from, parts[0])
+	col += p.indCols(ind)
+	for i := from; i < parts[0]; i++ {
+		col += p.pad[i]
+	}
+	for k, s := range parts {
+		end, more := to, 1
+		if k+1 < len(parts) {
+			end, more = parts[k+1], 0
+		}
+		w, _ := p.flat(s, end)
+		if col+1+p.pad[s]+w+more > p.limit {
+			delete(p.pad, s)
+			p.breaks[s] = ind + p.unit
+			col = p.indCols(ind+p.unit) + w
+		} else {
+			col += 1 + p.pad[s] + w
+		}
+	}
 }
 
 // alignColumns pads the names (and types) of column definitions so that they stand in columns.
@@ -421,6 +501,15 @@ func (p *printer) alter(from, to int, ind string) bool {
 		p.sequence(from, from+1, to, ind)
 		return true
 	}
+	if p.low(from+1) == "default" && p.low(from+2) == "privileges" {
+		for i := from + 3; i < to; i++ {
+			if w := p.low(i); (w == "grant" || w == "revoke") && p.low(i-1) != "role" && p.low(i-1) != "schema" && p.low(i-1) != "," {
+				starts := append([]int{i}, p.starts(i+1, to, grantPart())...)
+				p.segments(from, to, ind, p.cfg.DDL.Grant.Break, starts)
+				return true
+			}
+		}
+	}
 	if p.low(from+1) != "table" || p.low(from+2) == "all" {
 		return false
 	}
@@ -451,7 +540,7 @@ func (p *printer) alter(from, to int, ind string) bool {
 		}
 	}
 	if mode := p.cfg.DDL.AlterTable.Break; !constraints && !should(mode, fits) && !(mode == config.BreakAuto && len(items) > 1) {
-		p.expr(from, to)
+		p.oneLine(from, to)
 		return true
 	}
 	p.run(from, i)
@@ -539,6 +628,10 @@ func (p *printer) drop(from, to int, ind string) bool {
 	if l := p.low(to - 1); to-1 > i && (l == "cascade" || l == "restrict") {
 		end--
 	}
+	if p.cfg.DDL.Drop.Break == config.BreakNever {
+		p.oneLine(from, to)
+		return true
+	}
 	items := p.splitCommas(i, end)
 	if len(items) < 2 || !should(p.cfg.DDL.Drop.Break, p.fits(from, to, 1)) {
 		return false
@@ -577,7 +670,7 @@ func (p *printer) function(from, open, to int, ind string) bool {
 	}
 	body := stop
 	for i := end + 1; i < stop; i++ {
-		if c := p.toks[i].text[0]; c == '$' || c == '\'' && p.low(i-1) == "as" {
+		if c := p.toks[i].text[0]; c == '$' || c == '\'' && p.low(i-1) == "as" && strings.Contains(p.toks[i].text, "\n") {
 			body = i
 			break
 		}
@@ -585,7 +678,9 @@ func (p *printer) function(from, open, to int, ind string) bool {
 	w, one := p.flat(from, body)
 	fits := one && p.indCols(ind)+w+3 <= p.limit
 	cf := p.cfg.DDL.CreateFunction
-	if end > open+1 && should(cf.Params, fits) {
+	// a single parameter gains nothing from a line of its own: the options are broken instead
+	single := cf.Params != config.BreakAlways && len(p.splitCommas(open+1, end)) == 1 && p.fits(from, end+1, 0)
+	if end > open+1 && should(cf.Params, fits) && !single {
 		p.run(from, open)
 		p.parenList(open, end, ind)
 	} else if cf.Params == config.BreakNever {
@@ -608,7 +703,7 @@ func (p *printer) function(from, open, to int, ind string) bool {
 		return false
 	})
 	// (the end of a broken parameter list is a line the options can go on)
-	each := should(cf.Options, fits || p.fits(end+1, body, 3))
+	each := should(cf.Options, fits || !single && p.fits(end+1, body, 3))
 	if len(starts) == 0 || starts[0] != end+1 {
 		p.expr(end+1, stop)
 	}

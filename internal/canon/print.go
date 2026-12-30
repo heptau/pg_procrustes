@@ -28,6 +28,8 @@ type printer struct {
 	next    string // its indent
 	leadInd string // indent of the comment lines above the next token
 	blanks  int    // blank lines to write with it
+	loose   bool   // the text at hand is a statement (or a part of one) without a layout for its lists: they are broken at commas
+	never   bool   // the text at hand is to stay on one line: only strings joined with || are broken
 	keep    bool   // keep the blank lines around the comments above the next token (between statements)
 	must    bool   // the last thing written was a -- comment
 	started bool
@@ -74,7 +76,7 @@ func newBodyPrinter(toks []tok, own map[int]bool, cfg *config.LayoutConfig) *pri
 		if t.hard {
 			f = 1
 		}
-		if t.text != "" && t.text[0] == '$' && strings.Contains(t.text, "\n") || p.match[i] >= 0 &&
+		if t.text != "" && t.text[0] == '$' && strings.ContainsAny(t.text, "\r\n") || p.match[i] >= 0 &&
 			(t.low == "case" && cfg.Case.Break == config.BreakAlways || t.text == "(" && p.isQuery(i+1) && cfg.Subquery.Break == config.BreakAlways) {
 			w = 1
 		}
@@ -122,6 +124,14 @@ func (p *printer) indCols(ind string) int {
 	return columns(ind, tab)
 }
 
+// semicolon is the width of the semicolon that has to go on the line of a text ending before to.
+func (p *printer) semicolon(to int) int {
+	if to < len(p.toks) && p.toks[to].text == ";" {
+		return 1
+	}
+	return 0
+}
+
 // fits reports whether [from, to) and after more columns fit on the current line.
 func (p *printer) fits(from, to, after int) bool {
 	w, ok := p.flat(from, to)
@@ -133,6 +143,9 @@ func (p *printer) fits(from, to, after int) bool {
 		at = p.indCols(p.next)
 	} else if from < len(p.toks) && p.toks[from].sp {
 		at++
+	}
+	if after == 0 && to > from {
+		after = p.semicolon(to)
 	}
 	return at+w+after <= p.limit
 }
@@ -171,7 +184,7 @@ func (p *printer) line(ind string) {
 
 func (p *printer) write(s string) {
 	p.out.WriteString(s)
-	if i := strings.LastIndexByte(s, '\n'); i >= 0 {
+	if i := strings.LastIndexAny(s, "\r\n"); i >= 0 {
 		p.col = width(s[i+1:])
 	} else {
 		p.col += width(s)
@@ -297,7 +310,7 @@ func (p *printer) exprTail(from, to, after int) {
 	for i := from; i < to && len(p.pad) > 0; i++ {
 		delete(p.pad, i) // (nothing to align in an item over several lines)
 	}
-	if p.concat(from, to, after) {
+	if p.wrap(from, to, after) {
 		return
 	}
 	for i := from; i < to; {
@@ -324,39 +337,115 @@ func (p *printer) tiny(open, end int) bool {
 		return false
 	}
 	name := end == open+2 || end == open+4 && p.toks[open+2].text == "."
-	return w <= 12 || name && !strings.Contains(p.toks[open+1].text, "\n")
+	return w <= 12 || name && !strings.ContainsAny(p.toks[open+1].text, "\r\n")
 }
 
-// concat writes an expression too long for the line that joins strings with ||: the operands that do
-// not fit any more go to the next line, one level deeper, with their operator.
-func (p *printer) concat(from, to, after int) bool {
-	var ops []int
-	for i := from; i < to; i++ {
-		if j := p.match[i]; j > i && j < to {
-			i = j
-		} else if p.toks[i].text == "||" && i > from {
-			ops = append(ops, i)
-		}
-	}
+// wrap writes text too long for the line that has operands of its own outside parentheses: a list
+// without a layout (RAISE … a, b), conditions, sums, strings joined with ||. The operands that do not
+// fit any more go to the next line, one level deeper; the loosest separator there is counts.
+func (p *printer) wrap(from, to, after int) bool {
+	ops, atEnd := p.separators(from, to)
 	if len(ops) == 0 {
 		return false
 	}
 	base := p.base
+	next := base + p.unit
+	comma := p.toks[ops[0]].text == ","
 	p.exprTail(from, ops[0], 0)
 	for k, op := range ops {
 		end, more := to, after
 		if k+1 < len(ops) {
 			end, more = ops[k+1], 0
+			if atEnd {
+				more = 1 + len(p.toks[end].text)
+			}
 		}
 		p.base = base
-		if !p.fits(op, end, more) {
-			p.nl(base + p.unit)
+		if atEnd {
+			p.emit(op)
+			if !p.fits(op+1, end, more) {
+				p.nl(next)
+			}
+		} else {
+			if !p.fits(op, end, more) && !p.opened(op+1, end) {
+				if comma {
+					p.nl(leadComma(next))
+				} else {
+					p.nl(next)
+				}
+			}
+			p.emit(op)
 		}
-		p.emit(op)
 		p.exprTail(op+1, end, more)
 	}
 	p.base = base
 	return true
+}
+
+// opened reports whether [from, to) is a group that takes several lines wherever it starts (a subquery
+// whose clauses are always broken): a line break in front of it would gain nothing.
+func (p *printer) opened(from, to int) bool {
+	_, one := p.flat(from, to)
+	return !one && p.match[from] == to-1 && len(p.toks[from].lead) == 0
+}
+
+// separators returns the tokens [from, to) can be broken at, all of one kind: commas, else AND / OR,
+// else + and -, else ||. atEnd says that they stay at the end of the line.
+func (p *printer) separators(from, to int) (ops []int, atEnd bool) {
+	var commas, sums, strs []int
+	for i := from; i < to; i++ {
+		if j := p.match[i]; j > i && j < to {
+			i = j
+			continue
+		}
+		if i == from || i+1 == to {
+			continue
+		}
+		switch p.toks[i].text {
+		case ",":
+			commas = append(commas, i)
+		case "+", "-":
+			// (a blank on both sides: no sign, and the place reads the same when the line was broken there)
+			if p.toks[i].sp && p.toks[i+1].sp {
+				sums = append(sums, i)
+			}
+		case "||":
+			strs = append(strs, i)
+		}
+	}
+	if !p.never {
+		if p.loose && len(commas) > 0 {
+			return commas, p.cfg.Content.CommaPosition != config.CommaStart
+		}
+		for _, it := range p.splitLogic(from, to)[1:] {
+			if p.low(it[0]-1) != "create" { // (CREATE OR REPLACE)
+				ops = append(ops, it[0])
+			}
+		}
+		if len(ops) > 0 {
+			return ops, p.cfg.Content.LogicalOperatorPosition == config.LogicalOperatorEnd
+		}
+		if len(sums) > 0 {
+			return sums, false
+		}
+	}
+	return strs, false
+}
+
+// looseExpr is expr for a part of a statement whose lists have no layout of their own (RAISE … a, b).
+func (p *printer) looseExpr(from, to int) {
+	loose := p.loose
+	p.loose = true
+	p.expr(from, to)
+	p.loose = loose
+}
+
+// oneLine is expr for a list or conditions that an option keeps on one line (never).
+func (p *printer) oneLine(from, to int) {
+	never := p.never
+	p.never = true
+	p.expr(from, to)
+	p.never = never
 }
 
 // tail is the width of what has to stay on the line of a group that ends before from: the text up
@@ -394,6 +483,8 @@ func (p *printer) isQuery(i int) bool {
 
 // group opens the group of the tokens open … end over several lines.
 func (p *printer) group(open, end int) {
+	defer func(loose, never bool) { p.loose, p.never = loose, never }(p.loose, p.never)
+	p.loose, p.never = false, false
 	if p.toks[open].low == "case" {
 		p.caseExpr(open, end)
 		return

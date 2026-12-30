@@ -54,6 +54,9 @@ func binaryArithmetic(tokens []rawToken) (starts, ends map[int]bool) {
 		if !canEndOperand(tokens[i-1]) || !canStartOperand(tokens[i+1]) {
 			continue
 		}
+		if isFetchCount(tokens, i) {
+			continue
+		}
 		if tokens[i].text == "%" {
 			switch strings.ToLower(tokens[i+1].text) {
 			case "type", "rowtype":
@@ -64,6 +67,30 @@ func binaryArithmetic(tokens []rawToken) (starts, ends map[int]bool) {
 		ends[tokens[i].end] = true
 	}
 	return starts, ends
+}
+
+// isFetchCount reports whether the sign at tokens[i] belongs to the count of FETCH / MOVE [direction] -1
+// (PL/pgSQL has its own form of these statements, which no parse tree covers).
+func isFetchCount(tokens []rawToken, i int) bool {
+	k := i - 1
+	switch strings.ToLower(tokens[k].text) {
+	case "absolute", "relative", "forward", "backward":
+		k--
+	}
+	if k < 0 {
+		return false
+	}
+	switch strings.ToLower(tokens[k].text) {
+	case "fetch", "move":
+		if k == 0 {
+			return true
+		}
+		switch strings.ToLower(tokens[k-1].text) {
+		case ";", "begin", "then", "else", "loop", ">>":
+			return true // (where a statement starts)
+		}
+	}
+	return false
 }
 
 // reservedValueWords are reserved keywords that nevertheless form a complete operand.

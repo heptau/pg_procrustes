@@ -7,6 +7,8 @@ package sweep
 
 import (
 	"errors"
+	"slices"
+	"sort"
 	"strings"
 
 	pg_query "github.com/pganalyze/pg_query_go/v6"
@@ -21,6 +23,7 @@ const (
 	NotIdempotent = "not-idempotent" // the second run gives another text
 	DataChanged   = "data-changed"   // a string constant changed
 	TreeChanged   = "tree-changed"   // the parse tree changed (output_check, which Format does itself)
+	CommentLost   = "comment-lost"   // a comment is missing, has another text or was joined with its neighbour
 	Skip          = "skip"           // the input is not a case (does not parse, Format refuses it)
 )
 
@@ -47,6 +50,9 @@ func Check(cfg *config.Config, fp bool, in string) string {
 	}
 	if !SameConstants(in, out) {
 		return DataChanged
+	}
+	if !sameComments(in, out) {
+		return CommentLost
 	}
 	if fp && !strings.Contains(in, "$") {
 		a, e1 := pg_query.Fingerprint(in)
@@ -151,6 +157,37 @@ func Constants(sql string) []string {
 			}
 		case strings.HasPrefix(text, "'") || len(text) > 1 && strings.ContainsRune("eEbBxXnN", rune(text[0])) && text[1] == '\'' || strings.HasPrefix(text, "U&'") || strings.HasPrefix(text, "u&'"):
 			out = append(out, text)
+		}
+	}
+	return out
+}
+
+// sameComments reports whether a and b hold the same comments, in any order (some options move them)
+// and whatever their white space is.
+func sameComments(a, b string) bool {
+	x, y := comments(a), comments(b)
+	sort.Strings(x)
+	sort.Strings(y)
+	return slices.Equal(x, y)
+}
+
+// comments lists the comments of sql, those inside dollar-quoted texts included.
+func comments(sql string) []string {
+	res, err := pg_query.Scan(sql)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, t := range res.Tokens {
+		switch s := sql[t.Start:t.End]; {
+		case strings.HasPrefix(s, "--"):
+			out = append(out, "--"+strings.Join(strings.Fields(s[2:]), " "))
+		case strings.HasPrefix(s, "/*"):
+			out = append(out, strings.Join(strings.Fields(s), " "))
+		case strings.HasPrefix(s, "$"):
+			if i := strings.IndexByte(s[1:], '$'); i >= 0 && len(s) >= 2*(i+2) {
+				out = append(out, comments(s[i+2:len(s)-i-2])...)
+			}
 		}
 	}
 	return out

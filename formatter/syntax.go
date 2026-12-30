@@ -395,7 +395,7 @@ func formatChunks(sql string, chunks []chunk, valid []bool, cfg *config.Config) 
 	var warns []SyntaxError
 	lastValid := true
 	for i, ch := range chunks {
-		lastValid = valid[i]
+		lastValid = valid[i] && (lastValid || !blankOrComment(ch.text)) // (what follows the last statement is a chunk too)
 		if !valid[i] || ch.meta {
 			b.WriteString(ch.text)
 			continue
@@ -428,20 +428,28 @@ func rescueChunk(sql string, ch chunk, cfg *config.Config, changed *OutputChange
 	return out, outputWarning(sql, ch, changed, out == ch.text)
 }
 
+// blankOrComment reports whether text holds no code.
+func blankOrComment(text string) bool {
+	res, err := pg_query.Scan(text)
+	if err != nil {
+		return false
+	}
+	for _, t := range res.Tokens {
+		if !isCommentText(text[t.Start:t.End]) {
+			return false
+		}
+	}
+	return true
+}
+
 // endsInMetaCommand reports whether the last chunk with code is a psql meta-command.
 func endsInMetaCommand(chunks []chunk) bool {
 	for i := len(chunks) - 1; i >= 0; i-- {
 		if chunks[i].meta {
 			return true
 		}
-		res, err := pg_query.Scan(chunks[i].text)
-		if err != nil {
+		if !blankOrComment(chunks[i].text) {
 			return false
-		}
-		for _, t := range res.Tokens {
-			if text := chunks[i].text[t.Start:t.End]; !strings.HasPrefix(text, "--") && !strings.HasPrefix(text, "/*") {
-				return false
-			}
 		}
 	}
 	return false

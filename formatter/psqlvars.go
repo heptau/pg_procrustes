@@ -144,7 +144,7 @@ func isNameByte(c byte) bool {
 }
 
 // startsPsqlVar reports whether the ":" at i can open a variable: not a part of "::" or ":=",
-// and not glued to what stands before it (a[lo:hi], 'key':value).
+// and not glued to what stands before it (a[lo:hi], 'key':value). psql replaces the n of a[:n] too.
 func startsPsqlVar(sql string, i int) bool {
 	if i+1 < len(sql) && (sql[i+1] == ':' || sql[i+1] == '=') {
 		return false
@@ -152,10 +152,10 @@ func startsPsqlVar(sql string, i int) bool {
 	if i == 0 {
 		return true
 	}
-	if sql[i-1] == '[' {
-		return strings.HasSuffix(strings.ToLower(strings.TrimRight(sql[:i-1], " \t\r\n")), "array")
+	if strings.HasSuffix(sql[:i], "::") {
+		return true // (x:::type, a cast to what the variable holds)
 	}
-	return strings.IndexByte(" \t\r\n(,=<>+-*/.|!~;@^&#%?", sql[i-1]) >= 0
+	return strings.IndexByte(" \t\r\n([,=<>+-*/.|!~;@^&#%?", sql[i-1]) >= 0
 }
 
 var psqlStandInRE = regexp.MustCompile(`['"]?[ǂǁǀǃ][A-Za-z0-9_\x80-\x{10FFFF}]*['"]?`)

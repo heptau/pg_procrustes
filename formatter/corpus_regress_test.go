@@ -22,7 +22,7 @@ func TestCompactOperatorsKeepOperatorsApart(t *testing.T) {
 	if err != nil {
 		t.Fatalf("output does not parse: %v\n%s", err, got)
 	}
-	for _, want := range []string{"commutator= ===", "a= ~b", "a=-1", "x - -1", "y=+2"} {
+	for _, want := range []string{"COMMUTATOR= ===", "a= ~b", "a=-1", "x - -1", "y=+2"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in\n%s", want, got)
 		}

@@ -22,8 +22,10 @@ CREATE FUNCTION g(_d date) RETURNS real LANGUAGE plpgsql AS $$
 DECLARE
    _rate real;
 BEGIN
-   _rate := (SELECT rate FROM r WHERE "date" = _d AND "text" = 'x');
+   _rate := (SELECT rate FROM r WHERE date = _d AND text = 'x');
    RETURN _rate;
 END;
 $$;
-CREATE OPERATOR CLASS c FOR TYPE g USING gist AS OPERATOR 13 <-> FOR ORDER BY pg_catalog.float_ops, OPERATOR 14 <#> FOR ORDER BY pg_catalog.float_ops;
+CREATE OPERATOR CLASS c FOR TYPE g USING gist AS
+   OPERATOR 13 <-> FOR ORDER BY pg_catalog.float_ops,
+   OPERATOR 14 <#> FOR ORDER BY pg_catalog.float_ops;

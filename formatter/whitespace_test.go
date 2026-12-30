@@ -722,7 +722,7 @@ func TestRuleAndTriggerInBodyAreNotBrokenUp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"CREATE RULE r AS ON UPDATE TO w.s DO DELETE FROM w.s WHERE oid = 1;\n", "CREATE TRIGGER tr BEFORE UPDATE ON t FOR EACH ROW EXECUTE FUNCTION f();\n"} {
+	for _, want := range []string{"CREATE RULE r AS ON UPDATE TO w.s DO\n      DELETE FROM w.s\n      WHERE", "CREATE TRIGGER tr BEFORE UPDATE ON t FOR EACH ROW EXECUTE FUNCTION f();\n"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("statement broken up (missing %q) in:\n%s", want, got)
 		}

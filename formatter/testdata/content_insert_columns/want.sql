@@ -5,8 +5,7 @@ INSERT INTO users(id,
    name,
    email,
    role,
-   created_at
-)
+   created_at)
 VALUES
    (1, 'Alice', 'alice@example.com', 'admin', now());
 
@@ -15,8 +14,7 @@ INSERT INTO orders(user_id,
    product_id,
    quantity,
    price,
-   created_at
-)
+   created_at)
 VALUES
    (1, 10, 2, 29.99, now()),
    (2, 11, 1, 49.99, now()),
@@ -31,8 +29,7 @@ VALUES
 INSERT INTO public.audit_log(entity,
    action,
    performed_by,
-   performed_at
-)
+   performed_at)
 VALUES
    ('user', 'create', 42, now());
 
@@ -46,8 +43,7 @@ WHERE created_at < '2023-01-01';
 INSERT INTO products(id,
    name,
    price,
-   stock
-)
+   stock)
 VALUES
    (1, 'Widget', 9.99, 100)
 ON CONFLICT (id) DO UPDATE

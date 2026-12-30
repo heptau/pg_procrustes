@@ -4,7 +4,8 @@ CREATE TABLE IF NOT EXISTS public.accounts (
    tenant_id  integer                  NOT NULL,
    code       character varying(64)    NOT NULL DEFAULT 'x',
    balance    numeric(18, 4)           NOT NULL DEFAULT 0, -- money
-   created_at timestamp with time zone NOT NULL DEFAULT now(),
+   created_at timestamp with time zone NOT NULL
+      DEFAULT now(),
    CONSTRAINT accounts_pkey PRIMARY KEY (id),
    CONSTRAINT accounts_tenant_fk
       FOREIGN KEY (tenant_id)

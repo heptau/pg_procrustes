@@ -18,6 +18,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Breaking: a config with `layout` options needs `layout.mode: format`**; without a mode it is refused with an error that says so. The layout is computed by a new engine, the old one is gone: files are reformatted once, also with the templates `ai`, `modern` and `postgresql`. A config without a `layout` section works as before
 - **Breaking: single `layout` options have no `preserve` any more**, so formatting only a part of the layout (only `CASE`, only PL/pgSQL blocks, only the indentation) is not possible; leave an option out for its default. `trailing_whitespace`, `statement_break`, `inline_spacing`, `paren_spacing`, `comma_spacing`, `cast_spacing` and `comments.align_trailing` refuse `preserve` with `mode: format`
 - Blank lines right inside a PL/pgSQL block are removed by default
+- Long lines are also broken in expressions (`a OR b`, `a + b`), lists without options of their own (`RAISE … a, b`, `CREATE PUBLICATION`), the options of `CREATE FUNCTION … AS 'library'`, `CREATE RULE`, `ALTER DEFAULT PRIVILEGES` and operator classes, column definitions of `CREATE TABLE` (at their constraints), `RAISE` / `EXECUTE` (at `INTO` and `USING`) and the items of `FROM` behind a `JOIN`
+- `insert_columns.first_item: inline` puts the closing parenthesis behind the last column; the `postgresql` template writes each column on a line of its own
 - A formatting pass whose result would change again on the next run is repeated until it settles, so the output is always stable (not with `output_check: off` or `syntax_errors: ignore`)
 - `output_check: skip`: a statement whose layout would change its meaning now still gets the token rules (casing, spacing); it stays as written only when those fail as well
 - VS Code extension: `vscode-languageclient` 12.0.0, TypeScript 7.1; GitHub Actions `checkout`, `setup-node`, `upload-artifact`, `download-artifact` and `golangci-lint-action` updated
@@ -25,10 +27,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Removed
 
-- `layout.indent.normalize`, `layout.indent.remainder` (the indentation is always written anew), `layout.content.wrap_expressions` (what is longer than `line_length` is always broken), `layout.clauses.exception` and `layout.content.join_on.first_item` (no effect), `declare_when_empty: add`. A config that uses them is refused with an explanation
+- `layout.indent.normalize`, `layout.indent.remainder` (the indentation is always written anew), `layout.content.wrap_expressions` (long lines are always broken where possible), `layout.clauses.exception` and `layout.content.join_on.first_item` (no effect), `declare_when_empty: add`. A config that uses them is refused with an explanation
 
 ### Fixed
 
+- Names spelled like keywords (`DROP TABLE location`, `GRANT … TO admin`, `COMMENT ON TYPE cube`, `x::cube`, `COPY t (value)`) were written in the case of the keywords; words that are keywords only where they stand (`EXPLAIN (BUFFERS)`, `PARALLEL SAFE`, `PARTITION BY HASH (…)`, `%ROWTYPE`) were not
+- PL/pgSQL: names, calls and aliases in expressions outside SQL statements (`v := (SELECT max(name) n …)`, `EXECUTE format(…)`) are written as in queries
+- `ON CONFLICT (…) WHERE … DO UPDATE SET`, `INSERT … DEFAULT VALUES`, `ROWS FROM (…)` and `INSERT … SELECT … RETURNING … INTO` were broken in the wrong places
+- A line could be one column longer than `line_length`: the semicolon was not counted
+- `semicolons: remove` took away the semicolon in front of an `-- pg_procrustes: off` region, which joined two statements, and the one of a last statement that does not parse (`syntax_errors: skip`)
+- Identifier casing also changed the text of comments inside column lists (`t(a, -- note`)
+- PL/pgSQL: `FETCH ABSOLUTE -1`, `MOVE -1` and `SET LOCAL TIME ZONE -8` were spaced like a subtraction (`arithmetic_spacing`); `SET`, `CALL`, `ANALYZE` and `NOTIFY` in a body get the same casing as outside
+- `off/on` regions: a valid script was refused when a region ended on a line where a `/* */` comment over several lines starts
+- `--lines` moved the lines of a multi-line comment behind a semicolon by a column on every run
+- psql variables as a type (`x:::type`, which `cast_style: operator` writes for `CAST(x AS :type)`) were a syntax error; `a[:n]` was cased
 - Layout bugs that came from editing the line breaks of the input are gone with the old engine: output that changed on the second run, wrong indentation in nested PL/pgSQL blocks and below comments, code taken for a clause (a table called `set`), quadratic time on long PL/pgSQL bodies
 - A string constant could be cased like the name in front of it (`OPTIONS ("user" 'Bob')`), and `aliases.as: remove` dropped the mandatory `AS` of `INSERT INTO t /* c */ AS i`: both refused by the output check
 - PL/pgSQL: a query with its `INTO` at the end was not understood, so options such as `aliases.as` did not apply to it

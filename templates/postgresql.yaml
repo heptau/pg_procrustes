@@ -69,6 +69,8 @@ layout:
     break: auto
     align: indent
     first_item: inline
+    insert_columns:
+      first_item: break
   ddl:
     create_table:
       break: always

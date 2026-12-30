@@ -47,7 +47,7 @@ func Flatten(text string, cfg *config.Config, midLine bool) string {
 			b.WriteString(flatGap(&toks[i-1], &t, gap, cfg))
 		}
 		if isComment(t.text) {
-			b.WriteString(hangComment(text, t))
+			b.WriteString(hangComment(text, t, midLine))
 			continue
 		}
 		ci++
@@ -197,6 +197,8 @@ func lineGap(p, n *tok, gap string, parenAdd, commaCompact bool) string {
 		return " "
 	case p.text == "||" || n.text == "||": // (a long line is broken in front of it)
 		return " "
+	case n.low == "as" && p.text != "." && p.text != "": // ('x'AS y: aligned aliases put blanks in front of it)
+		return " "
 	case gap == "":
 		return ""
 	case p.text == "." && p.start > 0, n.text == "." && !endsInDigit(p.text), n.text == "[", p.text == "::", n.text == "::":
@@ -209,13 +211,13 @@ func endsInDigit(s string) bool { c := s[len(s)-1]; return c >= '0' && c <= '9' 
 
 // hangComment is the text of the comment t. The lines of a comment that spans several and starts a
 // line are written relative to its first one, so that it can move as a whole.
-func hangComment(text string, t tok) string {
+func hangComment(text string, t tok, midLine bool) string {
 	if !strings.Contains(t.text, "\n") {
 		return t.text
 	}
 	ls := strings.LastIndexByte(text[:t.start], '\n') + 1
 	lead := text[ls:t.start]
-	if strings.Trim(lead, " \t") != "" {
+	if strings.Trim(lead, " \t") != "" || ls == 0 && midLine {
 		return t.text
 	}
 	lines := strings.Split(t.text, "\n")

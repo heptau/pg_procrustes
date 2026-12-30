@@ -1,8 +1,9 @@
 -- FOR r IN SELECT...LOOP: implicit table aliases,
 -- multi-line SELECT list with CASE expression (case.break=auto), WHERE indentation.
-CREATE OR REPLACE FUNCTION complex_for_loop_test(
-	p_schema text DEFAULT NULL
-) RETURNS void LANGUAGE plpgsql AS $$
+CREATE OR REPLACE FUNCTION complex_for_loop_test(p_schema text DEFAULT NULL)
+RETURNS void
+LANGUAGE plpgsql
+AS $$
 DECLARE
 	r record;
 	c_system_schemas CONSTANT text[] := ARRAY['pg_catalog', 'information_schema'];

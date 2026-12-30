@@ -17,6 +17,6 @@ END
 $BODY$ LANGUAGE plpgsql;
 CREATE FUNCTION h(sql text) RETURNS text LANGUAGE plpgsql AS $$
 BEGIN
-	RETURN LEFT(sql, 1) || FORMAT('%s', sql) || REPLACE(sql, 'a', 'b');
+	RETURN left(sql, 1) || format('%s', sql) || replace(sql, 'a', 'b');
 END
 $$;

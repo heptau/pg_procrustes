@@ -344,6 +344,8 @@ type astPositions struct {
 	systemFunctions      map[int]bool
 	aliases              map[int]bool
 	columns              map[int]bool
+	names                map[int]bool // names spelled like keywords, written as they came (markKeywordNames, user types)
+	words                map[int]bool // words that are keywords only where they stand (markContextWords)
 	pendingAliases       []pendingAlias
 	subselectAliases     map[string]bool // lower-cased aliases of derived tables (FROM (SELECT …) x)
 	functionAliases      map[string]bool // lower-cased aliases of table functions (FROM unnest(…) AS a(x, y))
@@ -367,6 +369,8 @@ func newASTPositions() *astPositions {
 		systemFunctions:      make(map[int]bool),
 		aliases:              make(map[int]bool),
 		columns:              make(map[int]bool),
+		names:                make(map[int]bool),
+		words:                make(map[int]bool),
 		subselectAliases:     make(map[string]bool),
 		functionAliases:      make(map[string]bool),
 	}
@@ -1471,7 +1475,10 @@ func removeFinalSemicolon(s string) string {
 	for k := len(res.Tokens) - 1; k >= 0; k-- {
 		t := res.Tokens[k]
 		text := s[t.Start:t.End]
-		if strings.HasPrefix(text, "--") || strings.HasPrefix(text, "/*") {
+		if strings.HasPrefix(text, verbatimPrefix) {
+			return s // (an off…on region may hold statements: this is not the end of the script)
+		}
+		if isCommentText(text) {
 			continue
 		}
 		if text != ";" {
@@ -1493,7 +1500,10 @@ func semicolonInsertPos(s string) int {
 		for k := len(res.Tokens) - 1; k >= 0; k-- {
 			t := res.Tokens[k]
 			text := s[t.Start:t.End]
-			if strings.HasPrefix(text, "--") || strings.HasPrefix(text, "/*") {
+			if strings.HasPrefix(text, verbatimPrefix) {
+				return -1 // (as in removeFinalSemicolon)
+			}
+			if isCommentText(text) {
 				continue
 			}
 			if text == ";" {
@@ -1617,27 +1627,36 @@ func formatParsedVars(sql string, cfg *config.Config, parsed *pg_query.ParseResu
 		// a PL/pgSQL body is no SQL text as a whole: its statements are parsed one by one
 		pos = collectBodyPositions(sql, tokens)
 	}
-	pos.resolveAliases(tokens)
-	resolveSubselectAliases(tokens, pos)
-	resolveFunctionAliases(tokens, pos)
-	resolveOnConflictCols(tokens, pos)
-	resolveTokenTypes(tokens, pos)
-	markXMLJSONLabels(tokens, pos)
-	unmarkPsqlFragments(tokens, pos)
-	pos.resolveTypes(tokens)
+	// The names are looked up in the code without its comments: a comment between two tokens must not
+	// hide what follows it, nor be taken for a name itself (and be cased like one).
+	code := make([]rawToken, 0, len(tokens))
+	for _, t := range tokens {
+		if !isCommentText(t.text) {
+			code = append(code, t)
+		}
+	}
+	pos.resolveAliases(code)
+	resolveSubselectAliases(code, pos)
+	resolveFunctionAliases(code, pos)
+	resolveOnConflictCols(code, pos)
+	resolveTokenTypes(code, pos)
+	markXMLJSONLabels(code, pos)
+	unmarkPsqlFragments(code, pos)
+	pos.resolveTypes(code)
 	if parsed == nil {
-		resolveDeclareTypes(tokens, pos) // (a PL/pgSQL body: its DECLARE section is no SQL the tree has seen)
+		resolveDeclareTypes(code, pos) // (a PL/pgSQL body: its DECLARE section is no SQL the tree has seen)
 	}
-	resolveAliasColumns(tokens, pos)
-	resolveRoutineNames(tokens, pos)
-	resolveIndexCols(tokens, pos)
-	resolveFunctionParams(tokens, pos)
-	resolveDDLColumns(tokens, pos)
-	resolvePLpgSQLVars(tokens, pos, vars)
-	resolveXMLNames(tokens, pos)
+	resolveAliasColumns(code, pos)
+	resolveRoutineNames(code, pos)
+	resolveIndexCols(code, pos)
+	resolveFunctionParams(code, pos)
+	resolveDDLColumns(code, pos)
+	resolvePLpgSQLVars(code, pos, vars)
+	resolveXMLNames(code, pos)
 	if cfg.Nested {
-		resolveBodyAliases(tokens, pos)
+		resolveBodyAliases(code, pos)
 	}
+	markContextWords(code, pos, cfg.Nested)
 
 	var labels map[int]bool
 	if cfg.Nested {
@@ -2234,6 +2253,8 @@ func formatParsedVars(sql string, cfg *config.Config, parsed *pg_query.ParseResu
 			class = classFunction
 		case prevTokenText == ".":
 			class = classColumn
+		case pos.names[tok.start]:
+			class = classOther
 		default:
 			class = classify(tok.kind, tokenText)
 			if class == classDataType && lower == "text" && i+1 < len(tokens) && strings.EqualFold(tokens[i+1].text, "search") {
@@ -2280,6 +2301,9 @@ func formatParsedVars(sql string, cfg *config.Config, parsed *pg_query.ParseResu
 		// GET [STACKED] DIAGNOSTICS: keywords only in that sequence (get, stacked, diagnostics are names elsewhere)
 		if cfg.PLpgSQLKeywords.Case != "" && prevTokenText != "." && isGetDiagnosticsWord(tokens, i) {
 			class = classPlpgSQLKeyword
+		}
+		if pos.words[tok.start] {
+			class = classKeyword
 		}
 		if labels[tok.start] {
 			class = classOther // a block or loop label is a name, however it is spelled
@@ -2485,6 +2509,7 @@ func collectASTPositions(sql string, result *pg_query.ParseResult) *astPositions
 	pos.arithOps = map[int]bool{}
 	astBinaryArithmetic(result.ProtoReflect(), pos.arithOps)
 	pos.arithCovered = [][2]int{{0, len(sql)}}
+	markKeywordNames(sql, result, pos)
 	return pos
 }
 
@@ -2493,6 +2518,7 @@ var bodyStatementStarters = map[string]bool{
 	"select": true, "insert": true, "update": true, "delete": true, "with": true, "merge": true,
 	"create": true, "alter": true, "drop": true, "grant": true, "revoke": true, "truncate": true,
 	"comment": true, "lock": true, "refresh": true, "reindex": true, "explain": true, "copy": true, "prepare": true, "perform": true,
+	"set": true, "reset": true, "call": true, "analyze": true, "notify": true,
 }
 
 // collectBodyPositions is collectASTPositions for the text of a PL/pgSQL body, which PostgreSQL
@@ -2593,6 +2619,7 @@ func collectBodyPositions(sql string, tokens []rawToken) *astPositions {
 		pos.mergeShifted(collectASTPositions(chunk, nil), off)
 		covered = append(covered, [2]int{off, end})
 	}
+	covered = append(covered, collectBodyExpressions(sql, tokens, pos, covered)...)
 	resolveBodyCalls(tokens, pos, covered)
 	return pos
 }
@@ -2691,6 +2718,7 @@ func (p *astPositions) mergeShifted(src *astPositions, off int) {
 	shift(p.systemFunctions, src.systemFunctions)
 	shift(p.aliases, src.aliases)
 	shift(p.columns, src.columns)
+	shift(p.names, src.names)
 	for _, pa := range src.pendingAliases {
 		p.pendingAliases = append(p.pendingAliases, pendingAlias{exprStart: pa.exprStart + off, name: pa.name, table: pa.table})
 	}

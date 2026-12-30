@@ -178,6 +178,7 @@ window.CB_PRESETS = {
       "layout.content.align": "indent",
       "layout.content.break": "auto",
       "layout.content.first_item": "inline",
+      "layout.content.insert_columns.first_item": "break",
       "layout.ddl.create_table.align": "none",
       "layout.ddl.create_table.break": "always",
       "layout.indent.size": "4",

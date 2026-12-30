@@ -449,6 +449,10 @@ func (p bodyPrinter) header(br branch, ind string) {
 		p.expr(br.from+1, q)
 		p.nl(ind + p.unit)
 		p.query(q, key, ind+p.unit)
+	} else if using := p.starts(br.from+1, key, func(w func(int) string, i int) bool { return w(i) == "using" }); p.low(br.from) == "for" && len(using) > 0 {
+		p.expr(br.from+1, using[0])
+		p.nl(ind + p.unit)
+		p.looseExpr(using[0], key)
 	} else {
 		p.condition(br.from+1, key, ind+p.unit, 5)
 	}
@@ -603,7 +607,46 @@ func (p bodyPrinter) simple(from, to int, ind string) {
 		p.run(end, to)
 		return
 	}
+	if p.phrases(from, end, ind) {
+		p.pending = false
+		p.run(end, to)
+		p.base = ind
+		return
+	}
 	p.statement(from, to, ind)
+}
+
+// phrases writes EXECUTE … INTO … USING … and RAISE … USING … that are too long for a line with INTO
+// and USING on lines of their own. It does nothing when the line can be broken well without.
+func (p bodyPrinter) phrases(from, end int, ind string) bool {
+	raise := p.low(from) == "raise"
+	if !raise && p.low(from) != "execute" && p.low(from+2) != "execute" && p.low(from) != "open" || p.fits(from, end, 1) {
+		return false
+	}
+	cuts := p.starts(from+2, end, func(w func(int) string, i int) bool {
+		return w(i) == "using" && (!raise || i > from+2) || w(i) == "into" && !raise
+	})
+	if len(cuts) == 0 {
+		return false
+	}
+	if !raise {
+		_, one := p.flat(from, cuts[0])
+		ops, _ := p.separators(from+1, cuts[0])
+		if !one || !p.fits(from, cuts[0], 0) && len(ops) == 0 && p.toks[cuts[0]-1].text == ")" {
+			return false // EXECUTE format( ⏎ … ⏎ ) INTO v
+		}
+	}
+	p.base = ind
+	p.looseExpr(from, cuts[0])
+	for k, s := range cuts {
+		to := end
+		if k+1 < len(cuts) {
+			to = cuts[k+1]
+		}
+		p.nl(ind + p.unit)
+		p.looseExpr(s, to)
+	}
+	return true
 }
 
 func (p bodyPrinter) breaksClauses() bool {

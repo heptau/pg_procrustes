@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -19,6 +20,9 @@ import (
 	"github.com/heptau/pg_procrustes/config"
 	"github.com/heptau/pg_procrustes/formatter"
 )
+
+// The deeper indent of a body breaks other lists: the blanks at parentheses and commas do not count.
+var tight = regexp.MustCompile(`\s*([(),\[\]])\s*`)
 
 func squash(s string) string { return strings.Join(strings.Fields(s), " ") }
 
@@ -78,7 +82,7 @@ func main() {
 			inner := wrapped[i+5 : j]
 			total++
 			a, c := squash(strings.TrimSuffix(strings.TrimSpace(top), ";")), squash(strings.TrimSuffix(strings.TrimSpace(inner), ";"))
-			if a != c {
+			if tight.ReplaceAllString(a, "$1") != tight.ReplaceAllString(c, "$1") {
 				bad++
 				if bad <= max {
 					fmt.Printf("--- %s\nTOP : %s\nBODY: %s\n", f, a, c)

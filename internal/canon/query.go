@@ -115,16 +115,22 @@ func (p *printer) clauses(from, to int) []clause {
 				return kMerge, 2
 			}
 		case "values":
-			if opens || last() == kInsert || last() == kUnion {
+			if prev != "default" && (opens || last() == kInsert || last() == kUnion) { // (INSERT INTO t DEFAULT VALUES)
 				return kValues, 1
 			}
 		case "into":
-			if has(kSelect) && !has(kInto) {
+			if has(kSelect) && !has(kInto) && last() != kReturning {
 				return kInto, 1
 			}
 		case "from":
 			if prev == "distinct" && low(i-2) != "select" {
 				return kOther, 0 // IS [NOT] DISTINCT FROM
+			}
+			if prev == "rows" && low(i+1) == "(" {
+				switch last() {
+				case kFrom, kJoin, kUsing:
+					return kOther, 0 // FROM ROWS FROM (f(), g())
+				}
 			}
 			if last() != kWith {
 				return kFrom, 1
@@ -143,6 +149,9 @@ func (p *printer) clauses(from, to int) []clause {
 				return kJoin, k + 1 - i
 			}
 		case "where":
+			if last() == kConflict && !p.conflictAction(out[len(out)-1].kw, i) {
+				return kOther, 0 // ON CONFLICT (a) WHERE predicate DO …
+			}
 			return kWhere, 1
 		case "group":
 			if low(i+1) == "by" {
@@ -228,6 +237,18 @@ func (p *printer) clauses(from, to int) []clause {
 		out[len(out)-1].to = i
 	}
 	return out
+}
+
+// conflictAction reports whether the DO of ON CONFLICT … DO stands in [from, to).
+func (p *printer) conflictAction(from, to int) bool {
+	for i := from; i < to; i++ {
+		if j := p.match[i]; j > i {
+			i = j
+		} else if p.low(i) == "do" {
+			return true
+		}
+	}
+	return false
 }
 
 func pick[T ~string](own, parent, def T) T {
@@ -324,7 +345,7 @@ func (p *printer) contentRule(k kind) (config.BreakMode, config.AlignMode, confi
 func (p *printer) query(from, to int, ind string) {
 	cs := p.clauses(from, to)
 	whole, one := p.flat(from, to)
-	long := !one || p.indCols(ind)+whole > p.limit
+	long := !one || p.indCols(ind)+whole+p.semicolon(to) > p.limit
 	broken := func(k kind) bool {
 		m, _ := p.clauseRule(k)
 		return m == config.BreakAlways || m == config.BreakAuto && long
@@ -462,6 +483,8 @@ func (p *printer) content(c clause, items [][2]int, hang string, logic bool) {
 	if !brk {
 		if logic && mode != config.BreakNever {
 			p.condition(c.kw, c.to, hang, 0)
+		} else if mode == config.BreakNever {
+			p.oneLine(c.kw, c.to)
 		} else {
 			p.expr(c.kw, c.to)
 		}
@@ -528,6 +551,10 @@ func (p *printer) align(c clause, items [][2]int, hang string) {
 
 // join writes the table of a JOIN and its condition.
 func (p *printer) join(c clause, hang string) {
+	if items := p.splitCommas(c.kw, c.to); len(items) > 1 {
+		p.joinList(c, items, hang)
+		return
+	}
 	on := -1
 	for i := c.kw; i < c.to; i++ {
 		if j := p.match[i]; j > i {
@@ -569,6 +596,31 @@ func (p *printer) join(c clause, hang string) {
 	p.expr(on+1, c.to)
 }
 
+// joinList writes a JOIN with more items of the FROM list behind it: JOIN b ON …, c, d.
+func (p *printer) joinList(c clause, items [][2]int, hang string) {
+	mode, _, _ := p.contentRule(kFrom)
+	brk := mode == config.BreakAlways || mode == config.BreakAuto && !p.fits(c.kw, c.to, 0)
+	comma := items[0][1]
+	base := p.base
+	c.to = comma
+	p.join(c, hang)
+	if brk && p.cfg.Content.CommaPosition == config.CommaStart {
+		p.nl(leadComma(hang))
+		p.leadInd = hang
+	}
+	p.emit(comma)
+	if !brk {
+		p.base = base
+		p.oneLine(items[1][0], items[len(items)-1][1])
+		return
+	}
+	if p.cfg.Content.CommaPosition != config.CommaStart {
+		p.nl(hang)
+	}
+	p.base = hang
+	p.list(items[1:], hang, false)
+}
+
 // insert writes INSERT INTO table (columns).
 func (p *printer) insert(c clause) {
 	open := c.kw
@@ -586,7 +638,6 @@ func (p *printer) insert(c clause) {
 		p.emit(open)
 		if items := p.splitCommas(open+1, p.match[open]); len(items) > 1 {
 			p.list(items, ind+p.unit, false)
-			p.nlLead(ind, ind+p.unit)
 		} else {
 			p.expr(open+1, p.match[open])
 		}

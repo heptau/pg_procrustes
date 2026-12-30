@@ -123,7 +123,8 @@ func layoutBody(body, lang string, cfg *config.LayoutConfig, finish func(string)
 			out += "\n"
 		}
 	}
-	if dq.NewlineAfterOpen != config.BlankLineRemove || strings.HasPrefix(out, "\n") {
+	if dq.NewlineAfterOpen != config.BlankLineRemove || strings.HasPrefix(out, "\n") || strings.HasPrefix(strings.TrimLeft(out, " \t"), "--") {
+		// (a comment keeps its line: behind the $$ a `pg_procrustes: off` would be none any more)
 		out = "\n" + out
 	}
 	if last := out[strings.LastIndexByte(out, '\n')+1:]; dq.NewlineBeforeClose != config.BlankLineRemove || strings.Contains(last, "--") {

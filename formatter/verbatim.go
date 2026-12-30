@@ -374,7 +374,7 @@ func brokenByRegions(cfg *config.Config, in, out string, diags []SyntaxError, er
 }
 
 // widenRegions masks in again with every region that cuts into a statement extended to the
-// lines of the whole statement. ok is false when no region cuts into one.
+// lines of the whole statement (and of a comment that starts on them). ok is false when no region cuts into one.
 func widenRegions(in string, regions []verbatimRegion) (masked string, wider []verbatimRegion, ok bool) {
 	chunks, err := splitStatements(in)
 	if err != nil {
@@ -390,7 +390,10 @@ func widenRegions(in string, regions []verbatimRegion) (masked string, wider []v
 		}
 		start, end := -1, 0
 		for _, t := range res.Tokens {
-			if text := ch.text[t.Start:t.End]; strings.HasPrefix(text, "--") || strings.HasPrefix(text, "/*") {
+			if text := ch.text[t.Start:t.End]; isCommentText(text) {
+				if strings.Contains(text, "\n") { // (nor may a region end inside a comment)
+					stmts = append(stmts, span{lineOf(ch.start + int(t.Start)), lineOf(ch.start + int(t.End) - 1)})
+				}
 				continue
 			}
 			if start < 0 {

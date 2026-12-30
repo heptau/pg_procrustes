@@ -106,7 +106,8 @@ func scan(text string, midLine bool, cfg *config.LayoutConfig) ([]tok, error) {
 
 // settle moves the comments around separators to the side where they are written: with the
 // separator at the end of the line `a -- c ⏎ , b` reads `a, -- c ⏎ b`, with the separator at the start
-// `a, -- c ⏎ b` reads `a -- c ⏎ , b`. Only comments move, over a comma, a semicolon, AND or OR.
+// `a, -- c ⏎ b` reads `a -- c ⏎ , b`. Only comments move, over a comma, a semicolon, AND or OR,
+// and they keep their order.
 // It reports whether it moved any.
 func settle(toks []tok, cfg *config.LayoutConfig) bool {
 	commaStart := cfg.Content.CommaPosition == config.CommaStart
@@ -126,6 +127,11 @@ func settle(toks []tok, cfg *config.LayoutConfig) bool {
 			continue
 		}
 		if toEnd {
+			was := len(next.lead)
+			var rest []comment
+			if len(t.trail) > 0 && (endsLine(prev.trail) || len(t.lead) > 0) {
+				rest, t.trail = ownLines(t.trail), nil
+			}
 			if endsLine(prev.trail) {
 				t.trail = append(prev.trail, t.trail...)
 				prev.trail = nil
@@ -139,9 +145,17 @@ func settle(toks []tok, cfg *config.LayoutConfig) bool {
 				t.lead = nil
 				t.nl, moved = 0, true
 			}
+			if len(rest) > 0 {
+				next.lead = append(next.lead[:len(next.lead)-was:len(next.lead)-was], append(rest, next.lead[len(next.lead)-was:]...)...)
+				next.nl, moved = max(next.nl, 1), true
+			}
 			continue
 		}
-		if endsLine(t.trail) {
+		if endsLine(t.trail) && (endsLine(prev.trail) || len(t.lead) > 0) {
+			t.lead = append(t.lead, ownLines(t.trail)...)
+			t.trail = nil
+			t.nl, moved = max(t.nl, 1), true
+		} else if endsLine(t.trail) {
 			prev.trail = append(prev.trail, t.trail...)
 			t.trail = nil
 			t.nl, moved = max(t.nl, 1), true
@@ -153,6 +167,15 @@ func settle(toks []tok, cfg *config.LayoutConfig) bool {
 		}
 	}
 	return moved
+}
+
+// ownLines gives the comments that cannot stay behind the code, where others stand already, a line of
+// their own: two -- comments on one line would be a single one.
+func ownLines(cs []comment) []comment {
+	for i := range cs {
+		cs[i].own, cs[i].nl = true, max(cs[i].nl, 1)
+	}
+	return cs
 }
 
 // endsLine reports whether the comments hold a -- comment, after which a line has to end.
@@ -167,7 +190,7 @@ func endsLine(cs []comment) bool {
 
 // width is the number of columns text takes up to its first line break.
 func width(text string) int {
-	if i := strings.IndexByte(text, '\n'); i >= 0 {
+	if i := strings.IndexAny(text, "\r\n"); i >= 0 {
 		text = text[:i]
 	}
 	return utf8.RuneCountInString(text)

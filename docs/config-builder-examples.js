@@ -733,7 +733,7 @@ window.CB_EXAMPLES = {
    "t": "insert into users (\n  id,\n  name,\n  email\n) values (1, 'a', 'b');"
   },
   "inline": {
-   "t": "insert into users (id,\n  name,\n  email\n) values (1, 'a', 'b');"
+   "t": "insert into users (id,\n  name,\n  email) values (1, 'a', 'b');"
   }
  },
  "layout.content.join_on.break": {
@@ -1385,7 +1385,7 @@ window.CB_EXAMPLES = {
    "t": "select a,\n b from\n   t where a = 1\n  and b = 2;"
   },
   "format": {
-   "t": "select a, b from t where a = 1 and b = 2;"
+   "t": "select a, b\nfrom t\nwhere a = 1 and b = 2;"
   },
   "preserve": {
    "t": "select a,\n b from\n   t where a = 1\n  and b = 2;"

@@ -62,6 +62,12 @@ func collectTypeNames(m protoreflect.Message, pos *astPositions) {
 	})
 }
 
+// isOptionValue reports whether tokens[i] is the value of an option (name = value), which the grammar
+// reads as a type name whatever it is: WITH (fastupdate = off).
+func isOptionValue(tokens []rawToken, i int) bool {
+	return i >= 2 && tokens[i-1].text == "=" && !nameOptions[strings.ToLower(tokens[i-2].text)]
+}
+
 // resolveTypes turns the TypeName locations into the tokens that name a built-in type.
 func (p *astPositions) resolveTypes(tokens []rawToken) {
 	if len(p.typeLocs) == 0 {
@@ -86,7 +92,14 @@ func (p *astPositions) resolveTypes(tokens []rawToken) {
 			}
 		}
 		low := strings.ToLower(tokens[i].text)
+		if low == "setof" && i+1 < len(tokens) {
+			i++
+			low = strings.ToLower(tokens[i].text)
+		}
 		if !builtinTypeNames[low] && !dataTypeNames[low] {
+			if tokens[i].kind == pg_query.KeywordKind_UNRESERVED_KEYWORD && low != "double" && !isOptionValue(tokens, i) {
+				p.names[tokens[i].start] = true // (a type of the user that is spelled like a keyword: cube)
+			}
 			continue
 		}
 		if p.types == nil {
@@ -148,6 +161,9 @@ func resolveDeclareTypes(tokens []rawToken, pos *astPositions) {
 				pos.types = map[int]bool{}
 			}
 			pos.types[tokens[j].start] = true
+		} else if tokens[j].kind == pg_query.KeywordKind_UNRESERVED_KEYWORD && low != "double" && low != "alias" && low != "cursor" &&
+			low != "no" && low != "scroll" && low != "insensitive" {
+			pos.names[tokens[j].start] = true
 		}
 	}
 }

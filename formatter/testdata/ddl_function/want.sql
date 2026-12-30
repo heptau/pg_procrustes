@@ -8,7 +8,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_temp
 STABLE
-PARALLEL safe
+PARALLEL SAFE
 COST 100
 AS $$
 BEGIN
