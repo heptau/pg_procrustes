@@ -36,5 +36,9 @@ func walkMessageValue(m protoreflect.Message, pos *astPositions) {
 		walkNode(n, pos)
 		return
 	}
+	if rv, ok := m.Interface().(*pg_query.RangeVar); ok { // (the table of VACUUM, CREATE PUBLICATION …)
+		walkNode(&pg_query.Node{Node: &pg_query.Node_RangeVar{RangeVar: rv}}, pos)
+		return
+	}
 	walkMessage(m, pos)
 }

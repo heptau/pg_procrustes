@@ -24,6 +24,7 @@ type printer struct {
 	out     strings.Builder
 	col     int
 	base    string // indent of the line the current expression started on
+	cont    string // indent of the current line when a comment forced it (it is deeper than base), or ""
 	pending bool   // a line break is due before the next token
 	next    string // its indent
 	leadInd string // indent of the comment lines above the next token
@@ -179,7 +180,7 @@ func (p *printer) line(ind string) {
 	p.blanks = 0
 	p.out.WriteString(ind)
 	p.col = p.indCols(ind)
-	p.started, p.must = true, false
+	p.started, p.must, p.cont = true, false, ""
 }
 
 func (p *printer) write(s string) {
@@ -195,18 +196,21 @@ func (p *printer) write(s string) {
 // emit writes the token at i with its comments. This is the only place code is written.
 func (p *printer) emit(i int) {
 	t := &p.toks[i]
+	cont := ""
 	if ind, ok := p.breaks[i]; ok && !p.pending {
 		p.nl(ind)
 	}
 	if (p.must || t.hard) && !p.pending {
 		// a break nobody planned: the line goes on one level deeper
 		b := p.base
-		p.nl(b + p.unit)
+		cont = b + p.unit
+		p.nl(cont)
 		p.base = b
 	}
 	if len(t.lead) > 0 && t.lead[0].own && !p.pending && p.started {
 		b := p.base
-		p.nl(b + p.unit)
+		cont = b + p.unit
+		p.nl(cont)
 		p.base = b
 	}
 	fresh := false // at the start of a line
@@ -267,6 +271,9 @@ func (p *printer) emit(i int) {
 	}
 	p.write(t.text)
 	p.must = false
+	if cont != "" {
+		p.cont = cont
+	}
 	for _, c := range t.trail {
 		p.write(" " + c.text)
 		p.must = c.line
@@ -498,6 +505,9 @@ func (p *printer) group(open, end int) {
 	if p.toks[open].text == "(" && p.statements(open, end) {
 		return
 	}
+	if p.toks[open].text == "(" && p.joins(open, end) {
+		return
+	}
 	query := p.toks[open].text == "(" && p.isQuery(open+1)
 	if end == open+1 || query && p.cfg.Subquery.Break == config.BreakNever {
 		p.run(open, end+1)
@@ -507,10 +517,10 @@ func (p *printer) group(open, end int) {
 	if p.cfg.ParenIndent.Open == config.ParenOpenOwnLine && !p.pending && p.toks[open].text == "(" && open > 0 && ownLineParen(p.toks[open-1].low) {
 		p.nl(base)
 	}
-	p.emit(open)
-	inner := base + p.unit
+	at := p.openAt(open, base)
+	inner := at + p.unit
 	if p.cfg.ParenIndent.Mode == config.ParenIndentNone {
-		inner = base
+		inner = at
 	}
 	p.nl(inner)
 	if query {
@@ -518,13 +528,27 @@ func (p *printer) group(open, end int) {
 	} else {
 		p.groupContent(open+1, end, inner)
 	}
-	closing := base
+	closing := at
 	if p.cfg.ParenIndent.CloseFirst == config.ParenCloseAfter {
 		closing = inner
 	}
 	p.nlLead(closing, inner)
 	p.emit(end)
 	p.base = base
+}
+
+// openAt writes an opening parenthesis and returns the indent of the closing one: ind, or the one of the
+// line when a comment made it start deeper. Behind a -- comment the parenthesis stands on a line of its own.
+func (p *printer) openAt(open int, ind string) string {
+	t := &p.toks[open]
+	if !p.pending && p.started && (p.must || len(t.lead) > 0 && t.lead[0].own) {
+		p.nl(ind)
+	}
+	p.emit(open)
+	if p.cont != "" {
+		return p.cont
+	}
+	return ind
 }
 
 // statements writes the statements of CREATE RULE … DO ( …; … ), each on lines of its own. It does nothing
@@ -559,6 +583,52 @@ func (p *printer) statements(open, end int) bool {
 	return true
 }
 
+// joins writes the tables of FROM (a JOIN b ON … JOIN c ON …), a join per line. It does nothing for other
+// parentheses.
+func (p *printer) joins(open, end int) bool {
+	switch p.low(open + 1) {
+	case "select", "with", "values", "insert", "update", "delete", "merge":
+		return false
+	}
+	var starts []clause
+	for i := open + 1; i < end; i++ {
+		if j := p.match[i]; j > i {
+			i = j
+			continue
+		}
+		k := i
+		for k < end && k < i+3 && (p.low(k) == "natural" || p.low(k) == "inner" || p.low(k) == "left" || p.low(k) == "right" ||
+			p.low(k) == "full" || p.low(k) == "cross" || p.low(k) == "outer") {
+			k++
+		}
+		if i > open+1 && p.low(k) == "join" && k+1 < end && p.toks[k+1].text != "=" && !isName(p.toks, k) && !isName(p.toks, i) {
+			starts = append(starts, clause{kJoin, i, k + 1, end})
+			i = k
+		}
+	}
+	if len(starts) == 0 {
+		return false
+	}
+	base := p.base
+	inner := base + p.unit
+	p.emit(open)
+	p.nl(inner)
+	p.expr(open+1, starts[0].from)
+	for k, c := range starts {
+		if k+1 < len(starts) {
+			c.to = starts[k+1].from
+		}
+		p.nl(inner)
+		p.run(c.from, c.kw)
+		p.join(c, inner+p.unit)
+		p.base = inner
+	}
+	p.nlLead(base, inner)
+	p.emit(end)
+	p.base = base
+	return true
+}
+
 func ownLineParen(prev string) bool {
 	return prev != "," && prev != "and" && prev != "or" && prev != "(" && prev != "["
 }
@@ -566,6 +636,11 @@ func ownLineParen(prev string) bool {
 // groupContent writes what stands in opened parentheses: conditions broken at AND / OR, the parts of
 // a window or an aggregate (PARTITION BY, ORDER BY, the frame), or a list with an item per line.
 func (p *printer) groupContent(from, to int, ind string) {
+	if fn := p.low(from - 2); fn == "xmltable" && p.tableColumns(from, to, ind) {
+		return
+	} else if strings.HasPrefix(fn, "json_") || strings.HasPrefix(fn, "xml") {
+		p.jsonBreaks(from, to, ind)
+	}
 	parts := []int{from}
 	for i := from + 1; i < to; i++ {
 		switch p.low(i) {
@@ -590,6 +665,9 @@ func (p *printer) groupContent(from, to int, ind string) {
 		if k > 0 {
 			p.nl(ind)
 		}
+		if p.frame(s, end, ind) {
+			continue
+		}
 		if items := p.splitCommas(s, end); len(items) > 1 && len(parts) == 1 {
 			if p.keyValues(from-1) && len(items)%2 == 0 {
 				for j := range len(items) / 2 {
@@ -601,10 +679,71 @@ func (p *printer) groupContent(from, to int, ind string) {
 			p.list(items, ind, p.shortConstants(items))
 		} else if conds := p.splitLogic(s, end); len(conds) > 1 && len(items) == 1 {
 			p.conds(conds, ind)
+		} else if len(parts) > 1 {
+			p.looseExpr(s, end) // (PARTITION BY a, b)
+			p.base = ind
 		} else {
 			p.expr(s, end)
 		}
 	}
+}
+
+// tableColumns writes the arguments of XMLTABLE with a line per column.
+func (p *printer) tableColumns(from, to int, ind string) bool {
+	for i := from + 1; i < to; i++ {
+		if j := p.match[i]; j > i {
+			i = j
+			continue
+		}
+		if p.low(i) != "columns" || isName(p.toks, i) {
+			continue
+		}
+		p.jsonBreaks(from, i, ind)
+		p.list(p.splitCommas(from, i), ind, false)
+		p.nl(ind)
+		p.emit(i)
+		p.nl(ind + p.unit)
+		p.list(p.splitCommas(i+1, to), ind+p.unit, false)
+		p.base = ind
+		return true
+	}
+	return false
+}
+
+// jsonBreaks plans the line breaks of the arguments of JSON_VALUE(…), XMLEXISTS(…), … that are too long
+// for a line: at PASSING and RETURNING.
+func (p *printer) jsonBreaks(from, to int, ind string) {
+	for _, it := range p.splitCommas(from, to) {
+		if w, _ := p.flat(it[0], it[1]); p.indCols(ind)+w+1 <= p.limit {
+			continue
+		}
+		for i := it[0] + 1; i < it[1]; i++ {
+			if j := p.match[i]; j > i {
+				i = j
+			} else if w := p.low(i); w == "passing" || w == "returning" {
+				p.breaks[i] = ind + p.unit
+			}
+		}
+	}
+}
+
+// frame writes the frame of a window (ROWS BETWEEN x AND y) that is too long for a line with AND on the next.
+func (p *printer) frame(from, to int, ind string) bool {
+	if w := p.low(from); w != "rows" && w != "range" && w != "groups" || p.low(from+1) != "between" || p.fits(from, to, 0) {
+		return false
+	}
+	for i := from + 2; i < to; i++ {
+		if j := p.match[i]; j > i {
+			i = j
+		} else if p.low(i) == "and" {
+			p.expr(from, i)
+			p.nl(ind + p.unit)
+			p.expr(i, to)
+			p.base = ind
+			return true
+		}
+	}
+	return false
 }
 
 // keyValues reports whether the "(" at open holds the arguments of a function that takes keys and

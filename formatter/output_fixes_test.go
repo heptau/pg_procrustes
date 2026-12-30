@@ -166,3 +166,102 @@ func TestUtilityStatementLayout(t *testing.T) {
 		t.Errorf("operator class: %s", got)
 	}
 }
+
+// The alias of JOIN … USING (…) AS x needs its AS, also when a join in parentheses has the same alias.
+func TestJoinUsingAlias(t *testing.T) {
+	c := wsCfg(t, func(c *config.Config) { c.Aliases.As = config.AliasAsRemove })
+	got := formatTwice(t, c, "select * from (a join b using (i)) as x; select * from a join b using (i) as x;\nselect * from (a join b using (i)) as x join (c join d using (i) as x) on true;\n")
+	if !strings.Contains(got, "(i)) x;") || strings.Count(strings.ToLower(got), "(i) as x") != 2 {
+		t.Error(got)
+	}
+}
+
+// Statements that ran over the line although they have places to break at.
+func TestLongStatementsAreBroken(t *testing.T) {
+	for _, tc := range []struct{ name, in, want string }{
+		{"add column", "alter table orders add column customer_reference_number text not null default 'unknown' references customers (reference_number) on delete cascade;",
+			"    ADD COLUMN customer_reference_number text NOT NULL DEFAULT 'unknown'\n        REFERENCES customers (reference_number) ON DELETE CASCADE;"},
+		{"commented column", "create table t (a int not null -- first\ndefault 5, b text);", "    a integer NOT NULL -- first\n        DEFAULT 5,\n"},
+		{"foreign table", "alter foreign table ft add column a int, drop column b;", "ft\n    ADD COLUMN a integer,\n    DROP COLUMN b;"},
+		{"merge", "merge into m using n on m.a = n.a when matched then update set peaktemp = greatest(m.peaktemp, n.peaktemp), unitsales_total = 100 when not matched then insert (city_id, logdate, peaktemp, unitsales) values (city_id, logdate, peaktemp, unitsales);",
+			"    UPDATE SET\n        peaktemp = GREATEST(m.peaktemp, n.peaktemp),\n        unitsales_total = 100\nWHEN NOT MATCHED THEN\n    INSERT (city_id, logdate, peaktemp, unitsales)\n    VALUES (city_id, logdate, peaktemp, unitsales);"},
+		{"joins in parentheses", "select * from (int8_tbl t1 join int8_tbl t2 on t1.q1 = t2.q1 left join int8_tbl t3 on t2.q2 = t3.q2) j;",
+			"FROM (\n    int8_tbl AS t1\n    JOIN int8_tbl AS t2 ON t1.q1 = t2.q1\n    LEFT JOIN int8_tbl AS t3 ON t2.q2 = t3.q2\n) AS j;"},
+		{"nested alias", "select * from ((select a from b) s join t on s.a = t.a);", "((SELECT a FROM b) AS s JOIN"},
+		{"JOIN of an operator", "create operator <= (procedure = isnle, leftarg = ismn13, rightarg = ismn, restrict = scalarlesel, join = scalarlejoinsel);",
+			"    LEFTARG = ismn13,\n    RIGHTARG = ismn,\n    RESTRICT = scalarlesel,\n    JOIN = scalarlejoinsel\n"},
+		{"comment", "comment on column some_schema.some_table_name.some_column_name is 'some comment text';", "some_column_name\n    IS 'some comment text';"},
+		{"partition by", "select sum(x) over (partition by aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb order by c) from t;",
+			"PARTITION BY aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n        bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n    ORDER BY c"},
+		{"frame", "select count(*) over (order by x range between '1 year 2 months'::interval preceding and '1 year 2 months'::interval following) from t;",
+			"RANGE BETWEEN '1 year 2 months'::interval PRECEDING\n        AND '1 year"},
+		{"one-line body", "create function f(a int) returns boolean language internal strict immutable parallel safe as $$int4eq_long_name$$;", "f(a integer)\nRETURNS boolean\nLANGUAGE internal\n"},
+		{"rule", "create rule rules_foorule_with_long_name as on insert to rules_foo where f1 < 100 and f2 > 5 do instead nothing;",
+			"rules_foo\n    WHERE f1 < 100 AND f2 > 5\n    DO INSTEAD NOTHING;"},
+		{"drop trigger", "drop trigger if exists tr_tabconfigvalues_lastchange_with_long_name on some_schema.tab_config_values;", "long_name\n    ON some_schema"},
+		{"alter owner", "alter sequence some_schema.a_sequence_with_a_long_name_id_seq owner to some_application_owner_role;", "id_seq\n    OWNER TO"},
+		{"subscription", "alter subscription regress_testsub6 set publication some_publication_name, another_publication with (refresh = false);",
+			"sub6\n    SET PUBLICATION some_publication_name, another_publication\n    WITH (refresh = FALSE);"},
+		{"xmltable", "select * from xmltable('/rows/row' passing data_with_long_name columns id int path '@id', name text path 'name' not null);",
+			"XMLTABLE(\n    '/rows/row' PASSING data_with_long_name\n    COLUMNS\n        id integer PATH '@id',\n        name text PATH 'name' NOT NULL\n);"},
+		{"in a schema", "create schema s create table t (a int) partition by list (a);", ") PARTITION BY LIST (a);"},
+		{"format json", "explain (format json) select json_array(x format json);", "EXPLAIN (FORMAT JSON)\nSELECT JSON_ARRAY(x FORMAT JSON);"},
+	} {
+		if got := formatTwice(t, postgresTemplate(t), tc.in+"\n"); !strings.Contains(got, tc.want) {
+			t.Errorf("%s: wanted\n%s\ngot\n%s", tc.name, tc.want, got)
+		}
+	}
+}
+
+// A parenthesis behind a comment stands at the indent of its closing one, its content one level deeper.
+func TestParenthesisBehindComment(t *testing.T) {
+	for in, want := range map[string]string{
+		"create temporary table t -- why\n(a text, b int);": "t -- why\n(\n    a text,\n    b integer\n);",
+		"insert -- why\ninto some_table_name (aaaaaaaaaaaaaaaaaaaaaaa, bbbbbbbbbbbbbbbbbbbbbbbbbbbb, cccccccccccccccc) values (1, 2, 3);":                                   "INSERT -- why\n    INTO some_table_name (\n        aaaaaaaaaaaaaaaaaaaaaaa,\n        bbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n        cccccccccccccccc\n    )",
+		"select 1 from a where a = 1 and not exists -- no duplicates\n(select from b where b.x = a.x and b.yyyyyyyyyyyyyyyyyyyyy = a.yyyyyyyyyyyyyyyyyyyyy and b.z = a.z);": "duplicates\n    (\n        SELECT\n        FROM b\n        WHERE b.x = a.x\n            AND b.yyyyyyyyyyyyyyyyyyyyy = a.yyyyyyyyyyyyyyyyyyyyy\n            AND b.z = a.z\n    );",
+	} {
+		if got := formatTwice(t, postgresTemplate(t), in+"\n"); !strings.Contains(got, want) {
+			t.Errorf("wanted\n%s\ngot\n%s", want, got)
+		}
+	}
+}
+
+// The tables of VACUUM, ANALYZE and publications are tables, not function calls.
+func TestTablesOfUtilityStatements(t *testing.T) {
+	c := wsCfg(t, func(c *config.Config) { c.Tables.Case = config.CaseUpper })
+	for in, want := range map[string]string{
+		"analyze a (x), b (y), s.c (z);":                    "A (x), B (y), s.C (z)",
+		"create publication p for table a (x), only b (y);": "A (x), ONLY B (y)",
+	} {
+		if got := formatTwice(t, c, in+"\n"); !strings.Contains(got, want) {
+			t.Errorf("wanted %s, got %s", want, got)
+		}
+	}
+}
+
+func TestColumnListIsNoCall(t *testing.T) {
+	for in, want := range map[string]string{
+		"analyze a (x), b (y);":                          "ANALYZE a (x), b (y);",
+		"create publication p for table a (x), s.b (y);": "a (x), s.b (y);",
+		"with a (x) as (select 1), b (y) as not materialized (select 2) select f (x), g (y) from a, b;": "b (y) AS NOT",
+		"select f (x), g (y) from h (1) as i(j int), k (2) as l(m int);":                                "k(2) AS l(m integer)",
+	} {
+		if got := formatTwice(t, postgresTemplate(t), in+"\n"); !strings.Contains(got, want) {
+			t.Errorf("wanted %s, got %s", want, got)
+		}
+	}
+}
+
+func TestTableFunctionAlias(t *testing.T) {
+	in := "select * from json_table(jsonb '{}', '$' columns (a int path '$.a')) sub, xmltable('/a' passing x columns id int) xt;\n"
+	got := formatTwice(t, postgresTemplate(t), in)
+	if !strings.Contains(got, ") AS sub") || !strings.Contains(got, ") AS xt") {
+		t.Error(got)
+	}
+	c := wsCfg(t, func(c *config.Config) { c.Aliases.As = config.AliasAsRemove })
+	got = formatTwice(t, c, "select * from json_table(j, '$' passing (1) as jt, 2 as x columns (a int)) as jt, xmltable(xmlnamespaces(('a') as x), '/a' passing y columns id int) as x;\n")
+	got = strings.ToLower(got)
+	if !strings.Contains(got, "(1) as jt, 2 as x") || !strings.Contains(got, "('a') as x") || !strings.Contains(got, ")) jt") || !strings.HasSuffix(got, ") x;\n") {
+		t.Error(got)
+	}
+}

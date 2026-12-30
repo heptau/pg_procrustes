@@ -34,12 +34,19 @@ func Flatten(text string, cfg *config.Config, midLine bool) string {
 	var b strings.Builder
 	b.Grow(len(text))
 	pos, ci := 0, -1
+	first, tables := true, false // at the start of a statement; in one that lists tables with columns
 	for i, t := range toks {
+		if !isComment(t.text) {
+			if first {
+				tables = listsTables(code[ci+1:])
+			}
+			first = t.text == ";" || blockOpeners[t.low]
+		}
 		gap := text[pos:t.start]
 		pos = t.start + len(t.text)
 		if i == 0 {
 			b.WriteString(leadGap(gap))
-		} else if t.text == "(" && isCall(toks, i) && (cfg.CallParenSpacing == config.ParenSpacingAdd || cfg.CallParenSpacing == config.ParenSpacingRemove || strings.Contains(gap, "\n")) {
+		} else if t.text == "(" && isCall(toks, i, tables) && (cfg.CallParenSpacing == config.ParenSpacingAdd || cfg.CallParenSpacing == config.ParenSpacingRemove || strings.Contains(gap, "\n")) {
 			if cfg.CallParenSpacing == config.ParenSpacingAdd {
 				b.WriteByte(' ')
 			} // (else no gap: f (a) and f ⏎ (a) read f(a))
@@ -120,8 +127,58 @@ var callContext = map[string]bool{
 	"perform": true, "call": true, "between": true, "lateral": true, "function": true, "procedure": true, "routine": true,
 }
 
-// isCall reports whether the "(" at i follows the name of a function.
-func isCall(toks []tok, i int) bool {
+// listsTables reports whether the statement at the start of toks lists tables with their columns
+// (ANALYZE a (x), b (y)): there a name after a comma is no function.
+func listsTables(toks []tok) bool {
+	switch toks[0].low {
+	case "vacuum", "analyze", "analyse":
+		return true
+	case "create", "alter":
+		return len(toks) > 1 && toks[1].low == "publication"
+	}
+	return false
+}
+
+// namesQuery reports whether the "(" at i opens the columns of a query of WITH: b (x) AS (SELECT …).
+func namesQuery(toks []tok, i int) bool {
+	next := func(k int) int {
+		for k++; k < len(toks) && isComment(toks[k].text); k++ {
+		}
+		return k
+	}
+	low := func(k int) string {
+		if k < len(toks) {
+			return toks[k].low
+		}
+		return ""
+	}
+	for i < len(toks) && toks[i].text != ")" {
+		if i = next(i); low(i) == "(" {
+			return false // (a list of columns has no parentheses)
+		}
+	}
+	if i = next(i); low(i) != "as" {
+		return false
+	}
+	if i = next(i); low(i) == "not" {
+		i = next(i)
+	}
+	if low(i) == "materialized" {
+		i = next(i)
+	}
+	if low(i) != "(" {
+		return false
+	}
+	switch low(next(i)) {
+	case "select", "with", "values", "insert", "update", "delete", "merge", "table":
+		return true
+	}
+	return false
+}
+
+// isCall reports whether the "(" at i follows the name of a function. tables: see listsTables.
+func isCall(toks []tok, i int, tables bool) bool {
+	open := i
 	k := i - 1
 	if toks[k].kind != pg_query.KeywordKind_NO_KEYWORD || !isWordByte(toks[k].text[0]) && toks[k].text[0] != '"' || toks[k].text[0] >= '0' && toks[k].text[0] <= '9' || toks[k].text[0] == '$' {
 		return false
@@ -131,7 +188,7 @@ func isCall(toks []tok, i int) bool {
 	}
 	for k--; k >= 0 && isComment(toks[k].text); k-- {
 	}
-	return k >= 0 && callContext[toks[k].low]
+	return k >= 0 && callContext[toks[k].low] && (toks[k].text != "," || !tables && !namesQuery(toks, open))
 }
 
 func flattenBody(body, lang string, cfg *config.Config) string {

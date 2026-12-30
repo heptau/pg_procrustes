@@ -552,16 +552,16 @@ window.CB_EXAMPLES = {
  },
  "layout.clauses.when.break": {
   "": {
-   "t": "merge into t\nusing s\non t.id = s.id\nwhen matched then\n  update set a = s.a\nwhen not matched then\n  insert (id) values (s.id);"
+   "t": "merge into t\nusing s\non t.id = s.id\nwhen matched then\n  update set a = s.a\nwhen not matched then\n  insert (id)\n  values (s.id);"
   },
   "always": {
-   "t": "merge into t\nusing s\non t.id = s.id\nwhen matched then\n  update set a = s.a\nwhen not matched then\n  insert (id) values (s.id);"
+   "t": "merge into t\nusing s\non t.id = s.id\nwhen matched then\n  update set a = s.a\nwhen not matched then\n  insert (id)\n  values (s.id);"
   },
   "auto": {
-   "t": "merge into t\nusing s\non t.id = s.id\nwhen matched then\n  update set a = s.a\nwhen not matched then\n  insert (id) values (s.id);"
+   "t": "merge into t\nusing s\non t.id = s.id\nwhen matched then\n  update set a = s.a\nwhen not matched then\n  insert (id)\n  values (s.id);"
   },
   "never": {
-   "t": "merge into t\nusing s\non t.id = s.id when matched then\n  update set a = s.a when not matched then\n  insert (id) values (s.id);"
+   "t": "merge into t\nusing s\non t.id = s.id when matched then\n  update set a = s.a when not matched then\n  insert (id)\n  values (s.id);"
   }
  },
  "layout.clauses.where.break": {
@@ -1072,16 +1072,16 @@ window.CB_EXAMPLES = {
  },
  "layout.ddl.create_function.params": {
   "": {
-   "t": "create function f(a integer, b text) returns text language sql as $$ select b $$;\n\ncreate function add_user(\n  p_name text,\n  p_age integer default 18\n) returns bigint language sql immutable as $$ select 1::bigint $$;"
+   "t": "create function f(a integer, b text)\nreturns text\nlanguage sql\nas $$ select b $$;\n\ncreate function add_user(\n  p_name text,\n  p_age integer default 18\n) returns bigint language sql immutable as $$ select 1::bigint $$;"
   },
   "always": {
    "t": "create function f(\n  a integer,\n  b text\n) returns text language sql as $$ select b $$;\n\ncreate function add_user(\n  p_name text,\n  p_age integer default 18\n) returns bigint language sql immutable as $$ select 1::bigint $$;"
   },
   "auto": {
-   "t": "create function f(a integer, b text) returns text language sql as $$ select b $$;\n\ncreate function add_user(\n  p_name text,\n  p_age integer default 18\n) returns bigint language sql immutable as $$ select 1::bigint $$;"
+   "t": "create function f(a integer, b text)\nreturns text\nlanguage sql\nas $$ select b $$;\n\ncreate function add_user(\n  p_name text,\n  p_age integer default 18\n) returns bigint language sql immutable as $$ select 1::bigint $$;"
   },
   "never": {
-   "t": "create function f(a integer, b text) returns text language sql as $$ select b $$;\n\ncreate function add_user(p_name text, p_age integer default 18)\nreturns bigint\nlanguage sql\nimmutable\nas $$ select 1::bigint $$;"
+   "t": "create function f(a integer, b text)\nreturns text\nlanguage sql\nas $$ select b $$;\n\ncreate function add_user(p_name text, p_age integer default 18)\nreturns bigint\nlanguage sql\nimmutable\nas $$ select 1::bigint $$;"
   }
  },
  "layout.ddl.create_index.break": {

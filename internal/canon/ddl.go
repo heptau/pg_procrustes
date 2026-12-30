@@ -49,7 +49,8 @@ func (p *printer) statementBody(from, to int, ind string) {
 		p.segments(from, to, ind, p.cfg.DDL.Grant.Break, p.starts(from+1, to, grantPart()))
 		return
 	}
-	if p.operatorClass(from, to, ind) || p.attributes(from, to, ind) || p.utility(from, to, ind) {
+	p.rule(from, to, ind)
+	if p.comment(from, to, ind) || p.operatorClass(from, to, ind) || p.attributes(from, to, ind) || p.utility(from, to, ind) {
 		return
 	}
 	// EXPLAIN …, DECLARE c CURSOR FOR …, PREPARE q AS …, a DO block, …
@@ -73,6 +74,17 @@ func (p *printer) operatorClass(from, to int, ind string) bool {
 		if w := p.low(i); w != "as" && w != "add" && w != "drop" || p.low(i+1) != "operator" && p.low(i+1) != "function" && p.low(i+1) != "storage" {
 			continue
 		}
+		if w, _ := p.flat(from, i+1); p.indCols(ind)+w > p.limit {
+			for k := from + 3; k < i; k++ {
+				if p.low(k) == "for" && p.low(k+1) == "type" {
+					if p.low(k-1) == "default" {
+						k--
+					}
+					p.breaks[k] = ind + p.unit
+					break
+				}
+			}
+		}
 		p.expr(from, i+1)
 		p.nl(ind + p.unit)
 		p.list(p.splitCommas(i+1, to), ind+p.unit, false)
@@ -80,6 +92,55 @@ func (p *printer) operatorClass(from, to int, ind string) bool {
 		return true
 	}
 	return false
+}
+
+// comment writes COMMENT ON … IS '…' and SECURITY LABEL … IS '…' with IS on the next line if both parts fit then.
+func (p *printer) comment(from, to int, ind string) bool {
+	if w := p.low(from); w != "comment" && w != "security" || p.low(to-2) != "is" || p.fits(from, to, 0) || p.cfg.Content.Break == config.BreakNever {
+		return false
+	}
+	w, one := p.flat(to-2, to)
+	if !one || !p.fits(from, to-2, 0) || p.indCols(ind+p.unit)+w+p.semicolon(to) > p.limit {
+		return false
+	}
+	p.run(from, to-2)
+	p.nl(ind + p.unit)
+	p.run(to-2, to)
+	return true
+}
+
+// rule plans the line break in front of the DO of CREATE RULE when the text up to its action is too long.
+func (p *printer) rule(from, to int, ind string) {
+	if p.low(from) != "create" || p.low(from+1) != "rule" && p.low(from+3) != "rule" {
+		return
+	}
+	where := 0
+	for i := from + 2; i < to; i++ {
+		if j := p.match[i]; j > i {
+			i = j
+			continue
+		}
+		if where == 0 && p.low(i) == "where" {
+			where = i
+		}
+		if p.low(i) != "do" {
+			continue
+		}
+		k := i + 1
+		for p.low(k) == "also" || p.low(k) == "instead" {
+			k++
+		}
+		if k < to && p.toks[k].text == "(" || p.low(k) == "nothing" {
+			k++
+		}
+		if w, _ := p.flat(from, min(k, to)); p.indCols(ind)+w+p.semicolon(k) > p.limit {
+			p.breaks[i] = ind + p.unit
+			if where > 0 {
+				p.breaks[where] = ind + p.unit
+			}
+		}
+		return
+	}
 }
 
 // attributes writes ALTER TYPE t ADD ATTRIBUTE …, … that is too long for a line with an action per line.
@@ -106,30 +167,80 @@ var utilityParts = map[string][]string{
 		"role", "admin", "sysid"},
 	"database": {"owner", "template", "encoding", "strategy", "locale", "lc_collate", "lc_ctype", "builtin_locale", "icu_locale",
 		"icu_rules", "locale_provider", "collation_version", "tablespace", "allow_connections", "connection", "is_template", "oid"},
-	"subscription": {"connection", "publication", "with"},
-	"publication":  {"for", "with"},
+	"subscription": {"connection", "publication", "set", "add", "drop", "owner", "rename", "with"},
+	"publication":  {"for", "set", "add", "drop", "owner", "rename", "with"},
+	"cast":         {"with", "without", "as"},
+	"conversion":   {"for", "from"},
+	"language":     {"handler", "inline", "validator"},
+	"statistics":   {"on", "from"},
+	"trigger":      {"on"},
+	"policy":       {"on"},
+	"rule":         {"on"},
 	"server":       {"type", "version", "foreign", "options"},
 	"mapping":      {"for", "server", "options", "with"},
 	"import":       {"limit", "except", "from", "into", "options"},
 	"tablespace":   {"owner", "location", "with"},
 }
 
+// alterActions are the words an action of ALTER … name begins with.
+var alterActions = map[string]bool{"owner": true, "rename": true, "set": true, "reset": true, "attach": true, "add": true,
+	"drop": true, "alter": true, "depends": true, "no": true, "refresh": true}
+
+// alterAction writes ALTER … name action that is too long for a line with the action on the next one.
+func (p *printer) alterAction(from, to int, ind string) bool {
+	first := true
+	starts := p.starts(from+3, to, func(w func(int) string, k int) bool {
+		if !first || !alterActions[w(k)] || w(k-1) == "exists" {
+			return false
+		}
+		first = false
+		return true
+	})
+	if len(starts) == 0 {
+		return false
+	}
+	p.segments(from, to, ind, config.BreakAuto, starts)
+	return true
+}
+
 // utility writes CREATE ROLE, CREATE DATABASE, CREATE SUBSCRIPTION, … that are too long for a line with a
 // part per line.
 func (p *printer) utility(from, to int, ind string) bool {
-	if w := p.low(from); w != "create" && w != "alter" && w != "import" || p.fits(from, to, 0) {
+	verb := p.low(from)
+	if verb != "create" && verb != "alter" && verb != "import" && (verb != "drop" || p.cfg.DDL.Drop.Break == config.BreakNever) || p.fits(from, to, 0) {
 		return false
 	}
 	i := from + 1
+	if verb == "create" {
+		if p.low(i) == "or" && p.low(i+1) == "replace" {
+			i += 2
+		}
+		if w := p.low(i); w == "trusted" || w == "default" {
+			i++
+		}
+		if p.low(i) == "procedural" {
+			i++
+		}
+	}
 	what := p.low(i)
+	switch what {
+	case "trigger", "policy", "rule":
+		if verb == "create" {
+			return false
+		}
+	default:
+		if verb == "drop" {
+			return false
+		}
+	}
 	switch what {
 	case "user", "group":
 		if what = "role"; p.low(i+1) == "mapping" {
 			i, what = i+1, "mapping"
 		}
 	case "text":
-		if p.low(from) != "alter" || p.low(i+1) != "search" || p.low(i+2) != "configuration" {
-			return false
+		if verb != "alter" || p.low(i+1) != "search" || p.low(i+2) != "configuration" {
+			return verb == "alter" && p.alterAction(from, to, ind)
 		}
 		i, what = i+2, "mapping"
 	case "foreign":
@@ -140,16 +251,20 @@ func (p *printer) utility(from, to int, ind string) bool {
 	}
 	words := utilityParts[what]
 	if words == nil {
-		return false
+		return verb == "alter" && p.alterAction(from, to, ind)
 	}
 	first := once(words...)
 	n := i + 1
 	if p.low(i) != "mapping" {
 		n = p.name(n, to)
 	}
+	if n = min(n, to); p.toks[i+1].text == "(" { // CREATE CAST (a AS b)
+		n = p.match[i+1] + 1
+	}
 	value := -1 // the value of the option before, which may be spelled like an option
 	starts := p.starts(n, to, func(w func(int) string, k int) bool {
-		if k == value || w(k-1) == "," || w(k-1) == "=" || w(k-1) == "encrypted" || w(k-1) == "in" && what == "role" || !first(w(k)) {
+		if k == value || w(k-1) == "," || w(k-1) == "=" || w(k-1) == "encrypted" || w(k-1) == "in" && what == "role" ||
+			w(k) == "publication" && (w(k-1) == "set" || w(k-1) == "add" || w(k-1) == "drop") || !first(w(k)) {
 			return false
 		}
 		if what == "database" && w(k) != "connection" {
@@ -339,6 +454,11 @@ func (p *printer) create(from, to int, ind string) bool {
 	}
 	for {
 		switch p.low(i) {
+		case "foreign":
+			if p.low(i+1) == "table" {
+				i++
+				continue
+			}
 		case "constraint", "event", "temp", "temporary", "unlogged", "global", "local", "recursive", "materialized", "unique":
 			i++
 			continue
@@ -354,7 +474,7 @@ func (p *printer) create(from, to int, ind string) bool {
 	case "table":
 		n := p.name(i+1, to)
 		if p.low(n) == "partition" && p.low(n+1) == "of" {
-			first, by := once("for", "default", "tablespace", "using"), false
+			first, by := once("for", "default", "tablespace", "using", "server", "options"), false
 			p.segments(from, to, ind, ddl.CreatePartition.Break, p.starts(n, to, func(w func(int) string, i int) bool {
 				if w(i) == "partition" {
 					was := by
@@ -469,7 +589,7 @@ func (p *printer) create(from, to int, ind string) bool {
 func (p *printer) sequence(from, kw, to int, ind string) {
 	p.segments(from, to, ind, p.cfg.DDL.CreateSequence.Break, p.starts(p.name(kw+1, to), to, func(w func(int) string, i int) bool {
 		switch w(i) {
-		case "as", "increment", "start", "restart", "cache", "owned", "logged", "unlogged", "no":
+		case "as", "increment", "start", "restart", "cache", "owned", "logged", "unlogged", "no", "owner", "rename":
 			return true
 		case "minvalue", "maxvalue", "cycle":
 			return w(i-1) != "no"
@@ -503,7 +623,9 @@ func (p *printer) definitions(from, open, to int, ind string, mode config.BreakM
 	for _, it := range p.splitCommas(open+1, end) {
 		// a long table constraint is broken into its parts, as in ALTER TABLE … ADD
 		w, one := p.flat(it[0], it[1])
-		if one && p.indCols(ind+p.unit)+w+1 > p.limit {
+		if !one && len(p.constraintParts(it[0], it[1])) == 0 {
+			p.columnBreaks(it[0], it[1], ind+p.unit) // (a comment inside)
+		} else if one && p.indCols(ind+p.unit)+w+1 > p.limit {
 			parts := p.constraintParts(it[0], it[1])
 			for _, i := range parts {
 				p.breaks[i] = ind + p.unit + p.unit
@@ -552,7 +674,8 @@ func (p *printer) columnBreaks(from, to int, ind string) {
 			end, more = parts[k+1], 0
 		}
 		w, _ := p.flat(s, end)
-		if col+1+p.pad[s]+w+more > p.limit {
+		t := p.toks[s-1].trail
+		if col+1+p.pad[s]+w+more > p.limit || len(t) > 0 && t[len(t)-1].line {
 			delete(p.pad, s)
 			p.breaks[s] = ind + p.unit
 			col = p.indCols(ind+p.unit) + w
@@ -615,10 +738,12 @@ func (p *printer) alter(from, to int, ind string) bool {
 			}
 		}
 	}
-	if p.low(from+1) != "table" || p.low(from+2) == "all" {
+	i := from + 2
+	if p.low(from+1) == "foreign" && p.low(i) == "table" {
+		i++
+	} else if p.low(from+1) != "table" || p.low(i) == "all" {
 		return false
 	}
-	i := from + 2
 	if p.low(i) == "if" && p.low(i+1) == "exists" {
 		i += 2
 	}
@@ -664,6 +789,18 @@ func (p *printer) alter(from, to int, ind string) bool {
 		w, one := p.flat(it[0], it[1])
 		if p.cfg.DDL.AlterTable.Constraints != config.BreakAlways && one && p.indCols(inner)+w+1 <= p.limit {
 			parts[k] = nil // (it fits on a line of its own)
+		}
+		if len(parts[k]) == 0 && (!one || p.indCols(inner)+w+1 > p.limit) {
+			switch p.low(s) {
+			case "add":
+				p.columnBreaks(s, it[1], inner)
+			case "attach":
+				for q := s; q < it[1]; q++ {
+					if p.low(q) == "for" && p.low(q+1) == "values" {
+						p.breaks[q] = inner + p.unit
+					}
+				}
+			}
 		}
 		for _, q := range parts[k] {
 			p.expr(s, q)
@@ -808,7 +945,8 @@ func (p *printer) function(from, open, to int, ind string) bool {
 		return false
 	})
 	// (the end of a broken parameter list is a line the options can go on)
-	each := should(cf.Options, fits || !single && p.fits(end+1, body, 3))
+	short := body == stop || strings.ContainsAny(p.toks[body].text, "\r\n") || p.fits(end+1, stop, 1) // (AS $$ SELECT 1 $$)
+	each := should(cf.Options, short && (fits || !single && p.fits(end+1, body, 3)))
 	if len(starts) == 0 || starts[0] != end+1 {
 		p.expr(end+1, stop)
 	}

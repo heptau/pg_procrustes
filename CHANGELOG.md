@@ -35,6 +35,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `CREATE USER MAPPING FOR u SERVER s OPTIONS (…)` was not cased at all
 - `MERGE_ACTION()`, `XMLNAMESPACES(…)`, `OPERATOR(schema.+)` and `SECOND(3)` got a blank before the parenthesis; `operator_spacing: compact` glued the operators of `CREATE OPERATOR CLASS` to the words beside them
 - `CREATE RULE … DO (…; …)`, the objects in `CREATE SCHEMA`, `CONSTRAINT c NOT NULL` of a domain and `FOR READ ONLY` were broken in the wrong places; long `CREATE` / `ALTER` of roles, databases, servers, user mappings, publications, subscriptions, tablespaces and composite types get a part per line
+- More statements ran over `line_length` although they can be broken: `ALTER TABLE … ADD COLUMN` (at its constraints), `ALTER FOREIGN TABLE`, `MERGE` (an assignment per line, `VALUES` on its own), joins in parentheses, window frames and `PARTITION BY` lists, functions whose body stands on the line of the options, `COMMENT ON … IS`, `CREATE RULE`, `CREATE CAST`, `CREATE STATISTICS`, `DROP TRIGGER … ON` and single actions of `ALTER`
+- `aliases.as: add` missed the alias of a join in parentheses (`FROM (a JOIN b …) j`), of a subquery that opens one, of `JSON_TABLE` and of `XMLTABLE`
+- `aliases.as: remove` took the mandatory `AS` of `JOIN … USING (…) AS x` when a join in parentheses had the same alias
+- `ANALYZE a (x), b (y)`, publications and `WITH a (x) AS …, b (y) AS …` lost the blank before the second column list (it was taken for a function call), and `tables.case` did not apply to the tables of `VACUUM`, `ANALYZE` and publications
+- The content of a parenthesis behind a comment (`NOT EXISTS -- why ⏎ (…)`, `INSERT -- why ⏎ INTO t (…)`) stood at the indent of the parenthesis and the closing one further left
 - PL/pgSQL: names, calls and aliases in expressions outside SQL statements (`v := (SELECT max(name) n …)`, `EXECUTE format(…)`) are written as in queries
 - `ON CONFLICT (…) WHERE … DO UPDATE SET`, `INSERT … DEFAULT VALUES`, `ROWS FROM (…)` and `INSERT … SELECT … RETURNING … INTO` were broken in the wrong places
 - A line could be one column longer than `line_length`: the semicolon was not counted

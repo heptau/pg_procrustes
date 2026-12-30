@@ -70,6 +70,7 @@ func markContextWords(tokens []rawToken, pos *astPositions, body bool) {
 			pos.words[tokens[i].start] = true
 		}
 	}
+	schema := false
 	var calls []string // the words in front of the open parentheses
 	for i := 0; i < len(tokens); i++ {
 		switch w, prev := low(i), low(i-1); {
@@ -85,6 +86,9 @@ func markContextWords(tokens []rawToken, pos *astPositions, body bool) {
 			mark(i)
 		case w == "path" && strings.HasPrefix(low(i+1), "'") && (slices.Contains(calls, "xmltable") || slices.Contains(calls, "json_table")):
 			mark(i)
+		case prev == "format" && (low(i-2) == "(" || low(i-2) == ",") && (w == "text" || w == "json" || w == "xml" || w == "yaml" || w == "binary"),
+			prev == "format" && w == "json" && len(calls) > 0: // EXPLAIN (FORMAT JSON), JSON_ARRAY(x FORMAT JSON)
+			mark(i)
 		case w == "json" && (prev == "is" || prev == "not" && low(i-2) == "is"): // (x IS JSON OBJECT)
 			mark(i)
 		case len(calls) > 0 && calls[len(calls)-1] == "options" && tokens[i].kind != pg_query.KeywordKind_NO_KEYWORD &&
@@ -96,8 +100,11 @@ func markContextWords(tokens []rawToken, pos *astPositions, body bool) {
 		switch low(i - 1) {
 		case "", ";", "begin", "then", "else", "loop", "in", "for", "query":
 		default:
-			continue
+			if low(i) != "create" || !schema { // (CREATE SCHEMA s CREATE TABLE …)
+				continue
+			}
 		}
+		schema = low(i) == "create" && (schema || low(i+1) == "schema")
 		word, kind := low(i), ""
 		switch word {
 		case "explain", "vacuum", "analyze", "reindex", "cluster":

@@ -359,6 +359,7 @@ type astPositions struct {
 	words                map[int]bool // words that are keywords only where they stand (markContextWords)
 	pendingAliases       []pendingAlias
 	subselectAliases     map[string]bool // lower-cased aliases of derived tables (FROM (SELECT …) x)
+	joinAliases          map[string]bool // the ones of joins in parentheses (FROM (a JOIN b …) x)
 	functionAliases      map[string]bool // lower-cased aliases of table functions (FROM unnest(…) AS a(x, y))
 	arithOps             map[int]bool    // operators of the binary arithmetic of the parsed text (A_Expr)
 	arithCovered         [][2]int        // the ranges of the text a tree was read for (arithOps is complete there)
@@ -383,6 +384,7 @@ func newASTPositions() *astPositions {
 		names:                make(map[int]bool),
 		words:                make(map[int]bool),
 		subselectAliases:     make(map[string]bool),
+		joinAliases:          make(map[string]bool),
 		functionAliases:      make(map[string]bool),
 	}
 }
@@ -2764,6 +2766,9 @@ func (p *astPositions) mergeShifted(src *astPositions, off int) {
 	for _, r := range src.arithCovered {
 		p.arithCovered = append(p.arithCovered, [2]int{r[0] + off, r[1] + off})
 	}
+	for n := range src.joinAliases {
+		p.joinAliases[n] = true
+	}
 	for n := range src.subselectAliases {
 		p.subselectAliases[n] = true
 	}
@@ -3047,6 +3052,9 @@ func walkNode(node *pg_query.Node, pos *astPositions) {
 		walkNode(je.Larg, pos)
 		walkNode(je.Rarg, pos)
 		walkNode(je.Quals, pos)
+		if je.Alias != nil && je.Alias.Aliasname != "" {
+			pos.joinAliases[strings.ToLower(je.Alias.Aliasname)] = true
+		}
 
 	case *pg_query.Node_RangeSubselect:
 		rs := n.RangeSubselect
@@ -3054,6 +3062,18 @@ func walkNode(node *pg_query.Node, pos *astPositions) {
 		if rs.Alias != nil && rs.Alias.Aliasname != "" {
 			pos.subselectAliases[strings.ToLower(rs.Alias.Aliasname)] = true
 		}
+
+	case *pg_query.Node_JsonTable:
+		if a := n.JsonTable.Alias; a != nil && a.Aliasname != "" {
+			pos.functionAliases[strings.ToLower(a.Aliasname)] = true
+		}
+		walkChildren(node, pos)
+
+	case *pg_query.Node_RangeTableFunc: // XMLTABLE
+		if a := n.RangeTableFunc.Alias; a != nil && a.Aliasname != "" {
+			pos.functionAliases[strings.ToLower(a.Aliasname)] = true
+		}
+		walkChildren(node, pos)
 
 	case *pg_query.Node_RangeFunction:
 		rf := n.RangeFunction
@@ -3501,7 +3521,7 @@ func isTriggerKeywordContext(prev string) bool {
 // carry no location, so the alias is found by matching the closing paren of a
 // "( SELECT|WITH|VALUES" group against the alias names reported by the AST.
 func resolveSubselectAliases(tokens []rawToken, pos *astPositions) {
-	if len(pos.subselectAliases) == 0 {
+	if len(pos.subselectAliases)+len(pos.joinAliases) == 0 {
 		return
 	}
 	isComment := func(t rawToken) bool { return strings.HasPrefix(t.text, "--") || strings.HasPrefix(t.text, "/*") }
@@ -3518,10 +3538,13 @@ func resolveSubselectAliases(tokens []rawToken, pos *astPositions) {
 		if n >= len(tokens) {
 			break
 		}
+		names, fromQuery := pos.subselectAliases, true
 		switch strings.ToLower(tokens[n].text) {
 		case "select", "with", "values":
 		default:
-			continue
+			if names, fromQuery = pos.joinAliases, false; len(names) == 0 || i == 0 {
+				continue
+			}
 		}
 		if i > 0 {
 			p := i - 1
@@ -3529,7 +3552,11 @@ func resolveSubselectAliases(tokens []rawToken, pos *astPositions) {
 				p--
 			}
 			switch strings.ToLower(tokens[p].text) {
-			case "from", "join", "lateral", ",", "using":
+			case "from", "join", "lateral", ",", "(": // (FROM ((SELECT …) a JOIN …))
+			case "using":
+				if !fromQuery {
+					continue // (a JOIN b USING (id) AS x: that AS is mandatory)
+				}
 			default:
 				continue
 			}
@@ -3549,7 +3576,7 @@ func resolveSubselectAliases(tokens []rawToken, pos *astPositions) {
 			if k < len(tokens) && strings.EqualFold(tokens[k].text, "as") {
 				k = next(k)
 			}
-			if k < len(tokens) && pos.subselectAliases[strings.ToLower(tokens[k].text)] {
+			if k < len(tokens) && names[strings.ToLower(tokens[k].text)] {
 				pos.aliases[tokens[k].start] = true
 			}
 			break

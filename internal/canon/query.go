@@ -655,11 +655,11 @@ func (p *printer) insert(c clause) {
 
 // parenList writes a parenthesised list with an item per line and ")" on a line of its own at ind.
 func (p *printer) parenList(open, end int, ind string) {
-	p.emit(open)
+	at := p.openAt(open, ind)
 	if end > open+1 {
-		p.nl(ind + p.unit)
-		p.list(p.splitCommas(open+1, end), ind+p.unit, false)
-		p.nlLead(ind, ind+p.unit)
+		p.nl(at + p.unit)
+		p.list(p.splitCommas(open+1, end), at+p.unit, false)
+		p.nlLead(at, at+p.unit)
 	}
 	p.emit(end)
 	p.base = ind
@@ -683,7 +683,41 @@ func (p *printer) mergeWhen(c clause, ind string) {
 	p.condition(c.kw, then, ind+p.unit, 5)
 	p.emit(then)
 	if mode == config.BreakAlways || (mode == config.BreakAuto || mode == "") && !fits {
-		p.nl(ind + p.unit)
+		ind += p.unit
+		p.nl(ind)
+		if p.mergeAction(then+1, c.to, ind) {
+			return
+		}
 	}
 	p.expr(then+1, c.to)
+}
+
+// mergeAction writes UPDATE SET … or INSERT … VALUES … of a MERGE that is too long for a line: an
+// assignment per line, VALUES on a line of its own.
+func (p *printer) mergeAction(from, to int, ind string) bool {
+	if p.fits(from, to, 0) {
+		return false
+	}
+	if p.low(from) == "update" && p.low(from+1) == "set" {
+		items := p.splitCommas(from+2, to)
+		if len(items) < 2 {
+			return false
+		}
+		p.run(from, from+2)
+		p.nl(ind + p.unit)
+		p.list(items, ind+p.unit, false)
+		return true
+	}
+	for i := from; i < to && p.low(from) == "insert"; i++ {
+		if j := p.match[i]; j > i {
+			i = j
+		} else if p.low(i) == "values" && i > from+1 {
+			p.base = ind
+			p.expr(from, i)
+			p.nl(ind)
+			p.expr(i, to)
+			return true
+		}
+	}
+	return false
 }
